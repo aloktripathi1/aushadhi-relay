@@ -21,7 +21,15 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from aushadhi_relay.agents.schema import strict_schema
-from aushadhi_relay.llm import LLMClient, LLMError, LLMRequest, Message, Role, ToolSpec
+from aushadhi_relay.llm import (
+    LLMClient,
+    LLMError,
+    LLMRequest,
+    LLMResponse,
+    Message,
+    Role,
+    ToolSpec,
+)
 
 
 class Evidence(BaseModel):
@@ -63,6 +71,91 @@ def parse_json(text: str) -> Any:
     return json.loads(_FENCE.sub("", text.strip()))
 
 
+def build_request(
+    *,
+    agent: str,
+    model: str,
+    messages: Sequence[Message],
+    tools: Sequence[Tool],
+    schema: dict[str, Any],
+    max_tokens: int,
+    case_id: str | None,
+) -> LLMRequest:
+    return LLMRequest(
+        agent=agent,
+        model=model,
+        messages=tuple(messages),
+        tools=tuple(t.spec for t in tools),
+        response_schema=schema,
+        max_tokens=max_tokens,
+        case_id=case_id,
+    )
+
+
+def call_model(client: LLMClient, request: LLMRequest) -> LLMResponse:
+    try:
+        return client.complete(request)
+    except LLMError as exc:
+        raise AgentFailure(f"{type(exc).__name__}: {exc}") from exc
+
+
+def execute_tool_calls(
+    resp: LLMResponse, by_name: Mapping[str, Tool], messages: list[Message], refs: set[str]
+) -> int:
+    """Append the assistant turn and one tool message per call. Returns how many calls ran."""
+    messages.append(Message(role=Role.ASSISTANT, content=resp.content, tool_calls=resp.tool_calls))
+    calls = resp.tool_calls[:MAX_TOOL_CALLS_PER_STEP]
+    for call in calls:
+        tool = by_name.get(call.name)
+        if tool is None:
+            text = f"error: no such tool '{call.name}'"
+        else:
+            try:
+                result = tool.fn(call.arguments)
+                refs.update(result.refs)
+                text = result.text
+            except (KeyError, ValueError, TypeError) as exc:
+                text = f"error: {exc}"
+        messages.append(Message(role=Role.TOOL, content=text, tool_call_id=call.id))
+    return len(calls)
+
+
+def judge_answer[T: BaseModel](
+    content: str,
+    output_model: type[T],
+    refs: set[str],
+    check: Callable[[T, frozenset[str]], list[str]] | None,
+) -> tuple[T | None, list[str]]:
+    """Validate a final answer: schema, evidence refs, then the agent's own check."""
+    problems: list[str] = []
+    output: T | None = None
+    try:
+        output = output_model.model_validate(parse_json(content))
+    except (ValueError, ValidationError) as exc:
+        problems.append(f"the reply is not valid JSON for the schema: {str(exc)[:300]}")
+    if output is not None:
+        problems += _unknown_refs(output, refs)
+        if check is not None:
+            problems += check(output, frozenset(refs))
+    return (output if not problems else None), problems
+
+
+def reject_and_ask_again(messages: list[Message], content: str, problems: list[str]) -> None:
+    messages.append(Message(role=Role.ASSISTANT, content=content))
+    messages.append(
+        Message(
+            role=Role.USER,
+            content="Your answer was rejected: "
+            + "; ".join(problems)
+            + ". Reply with corrected JSON only.",
+        )
+    )
+
+
+def opening_messages(system: str, user: str) -> list[Message]:
+    return [Message(role=Role.SYSTEM, content=system), Message(role=Role.USER, content=user)]
+
+
 def run_agent[T: BaseModel](
     client: LLMClient,
     *,
@@ -80,74 +173,30 @@ def run_agent[T: BaseModel](
 ) -> AgentRun[T]:
     by_name = {t.spec.name: t for t in tools}
     schema = strict_schema(output_model)
-    messages: list[Message] = [
-        Message(role=Role.SYSTEM, content=system),
-        Message(role=Role.USER, content=user),
-    ]
+    messages = opening_messages(system, user)
     refs: set[str] = set(seed_refs)
     n_tool_calls, repairs_left = 0, 1
 
     for step in range(1, max_steps + 1):
-        try:
-            resp = client.complete(
-                LLMRequest(
-                    agent=agent,
-                    model=model,
-                    messages=tuple(messages),
-                    tools=tuple(t.spec for t in tools),
-                    response_schema=schema,
-                    max_tokens=max_tokens,
-                    case_id=case_id,
-                )
-            )
-        except LLMError as exc:
-            raise AgentFailure(f"{type(exc).__name__}: {exc}") from exc
-
+        resp = call_model(
+            client,
+            build_request(
+                agent=agent, model=model, messages=messages, tools=tools, schema=schema,
+                max_tokens=max_tokens, case_id=case_id,
+            ),
+        )  # fmt: skip
         if resp.tool_calls:
-            messages.append(
-                Message(role=Role.ASSISTANT, content=resp.content, tool_calls=resp.tool_calls)
-            )
-            for call in resp.tool_calls[:MAX_TOOL_CALLS_PER_STEP]:
-                n_tool_calls += 1
-                tool = by_name.get(call.name)
-                if tool is None:
-                    text = f"error: no such tool '{call.name}'"
-                else:
-                    try:
-                        result = tool.fn(call.arguments)
-                        refs.update(result.refs)
-                        text = result.text
-                    except (KeyError, ValueError, TypeError) as exc:
-                        text = f"error: {exc}"
-                messages.append(Message(role=Role.TOOL, content=text, tool_call_id=call.id))
+            n_tool_calls += execute_tool_calls(resp, by_name, messages, refs)
             continue
-
         if not resp.content:
             raise AgentFailure("the model returned neither a tool call nor an answer")
-        problems: list[str] = []
-        output: T | None = None
-        try:
-            output = output_model.model_validate(parse_json(resp.content))
-        except (ValueError, ValidationError) as exc:
-            problems.append(f"the reply is not valid JSON for the schema: {str(exc)[:300]}")
+        output, problems = judge_answer(resp.content, output_model, refs, check)
         if output is not None:
-            problems += _unknown_refs(output, refs)
-            if check is not None:
-                problems += check(output, frozenset(refs))
-        if not problems and output is not None:
             return AgentRun(output, step, n_tool_calls, frozenset(refs), messages)
         if repairs_left == 0:
             raise AgentFailure("unusable answer after one repair: " + "; ".join(problems)[:400])
         repairs_left -= 1
-        messages.append(Message(role=Role.ASSISTANT, content=resp.content))
-        messages.append(
-            Message(
-                role=Role.USER,
-                content="Your answer was rejected: "
-                + "; ".join(problems)
-                + ". Reply with corrected JSON only.",
-            )
-        )
+        reject_and_ask_again(messages, resp.content, problems)
     raise AgentFailure(f"no final answer within {max_steps} steps")
 
 

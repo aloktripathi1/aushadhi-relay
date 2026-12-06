@@ -46,9 +46,12 @@ def _fallback(agent: str, why: str) -> Annotation:
 
 
 class AgentHooks:
-    def __init__(self, client: LLMClient, models: AgentModels | None = None) -> None:
+    def __init__(
+        self, client: LLMClient, models: AgentModels | None = None, engine: str = "native"
+    ) -> None:
         self._client = client
         self._models = models or AgentModels()
+        self._engine = engine  # "native" or "langgraph": the investigator's loop only (D-042)
 
     def _run(self, call: Callable[[str], AgentRun[Any]]) -> tuple[AgentRun[Any], str]:
         """Try each configured model in turn; raise AgentFailure when all of them fail."""
@@ -65,7 +68,12 @@ class AgentHooks:
         try:
             run, model = self._run(
                 lambda m: investigate(
-                    self._client, m, inputs, plan.assessment, case_id=case.case_id
+                    self._client,
+                    m,
+                    inputs,
+                    plan.assessment,
+                    case_id=case.case_id,
+                    engine=self._engine,
                 )
             )
         except AgentFailure as exc:

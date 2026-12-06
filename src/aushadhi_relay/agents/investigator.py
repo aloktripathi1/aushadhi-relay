@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from aushadhi_relay.agents.graph import run_agent_graph
 from aushadhi_relay.agents.runtime import AgentRun, Evidence, run_agent
 from aushadhi_relay.agents.tools import investigator_tools
 from aushadhi_relay.core.assess import ShortageAssessment
@@ -51,13 +52,15 @@ def investigate(
     assessment: ShortageAssessment,
     *,
     case_id: str | None = None,
+    engine: str = "native",
 ) -> AgentRun[Investigation]:
     user = (
         f"Shortage: {inputs.medicine.name} {inputs.medicine.strength} at facility "
         f"{inputs.recipient.id} ({inputs.recipient.name}); parent facility: "
         f"{inputs.recipient.parent_id}. Today is {inputs.now:%Y-%m-%d}. Investigate the cause."
     )
-    return run_agent(
+    runner = run_agent_graph if engine == "langgraph" else run_agent  # same guarantees (D-042)
+    return runner(
         client,
         agent="investigator",
         model=model,

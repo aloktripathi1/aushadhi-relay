@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     cassette_dir: str = "cassettes"
     # Agents are opt-in: off, the system runs on the deterministic rules alone (D-006).
     agents_enabled: bool = False
+    # Which loop runs the investigator: our own, or the same loop as a LangGraph graph (D-042).
+    agent_engine: str = Field(default="native", pattern="^(native|langgraph)$")
 
     # --- API and sign-in (M3b). Demo mode allows one-click personas; otherwise a password.
     secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode

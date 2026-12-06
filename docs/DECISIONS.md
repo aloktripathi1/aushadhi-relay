@@ -331,6 +331,18 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Decision:** `OpenRouterClient` retries once without `response_format` when a 400 mentions it and the request has both tools and a schema. This is safe because the agent runtime already validates every answer against the schema itself and runs one repair round, so the provider-side schema is a convenience, not a safety property. Request hashes (cassettes) are unchanged.
 - **Consequence:** the fallback path is now genuinely available for tool-using agents. Not re-measured live at scale; the live stress suites after this change are labelled in docs/07.
 
+### D-042: Optional LangGraph engine for the investigator's tool loop (D-012 revisited, narrowly)
+- **Status:** Accepted (you said "yeah sure" to the narrow option offered in chat).
+- **Context:** D-012 kept orchestration in our own code. You asked whether we use LangGraph; we do not. You agreed to try it in one place only.
+- **Decision:** the investigator's bounded tool loop can run on a LangGraph `StateGraph` (nodes: call model, run tools, judge answer; edges for tool use, repair and finish) selected by `AGENT_ENGINE=langgraph`. The default stays `native`. Scope is deliberately small:
+  1. **Only the investigator.** The case state machine, event log, approver matrix, verifier, planner and communicator are unchanged. LangGraph never owns case state and never sees an approval path.
+  2. **Same guarantees, shared code.** Tool execution, answer validation (schema, evidence refs, `check`) and repair messages are shared helpers used by both engines, so the guarantees cannot drift apart: at most 6 model calls, 4 tool calls per step, unknown tools refused, evidence must come from tools in the run, one repair round, then fall back to the rules.
+  3. **Same wire behaviour.** Both engines send identical requests, so recorded cassettes replay unchanged under either. This is tested.
+  4. **Equivalence is tested, not assumed.** The chaos suite runs under both engines and must pass identically; an eval replay under `langgraph` must reproduce the `native` results with zero cassette misses.
+- **Why bother:** a visible, inspectable graph of the agent loop (and a future path to LangGraph tooling) without handing it our safety envelope.
+- **Cost:** one extra dependency tree (`langgraph`, `langchain-core`), a second code path to keep equivalent. If the equivalence tests ever become a burden, drop the engine; nothing else depends on it.
+- **Not decided:** using LangGraph checkpointing, LangSmith, or LangGraph for the planner. D-012's reasons still hold for those.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

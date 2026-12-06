@@ -46,4 +46,6 @@ def build_hooks(
 ) -> AgentHooks | None:
     if not settings.agents_enabled:
         return None
-    return AgentHooks(build_client(settings, session, clock), AgentModels())
+    return AgentHooks(
+        build_client(settings, session, clock), AgentModels(), engine=settings.agent_engine
+    )

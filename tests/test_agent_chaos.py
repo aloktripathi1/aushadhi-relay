@@ -57,10 +57,13 @@ def _script(rng: random.Random) -> dict[str, list[Turn]]:
     }
 
 
+@pytest.mark.parametrize("loop", ["native", "langgraph"])
 @pytest.mark.parametrize("seed", SEEDS)
-def test_no_model_behaviour_can_break_the_safety_invariants(session: Session, seed: int) -> None:
+def test_no_model_behaviour_can_break_the_safety_invariants(
+    session: Session, seed: int, loop: str
+) -> None:
     client = ScriptedClient(**_script(random.Random(seed)))
-    svc, case, _ = run_case(session, SCENARIO, client)
+    svc, case, _ = run_case(session, SCENARIO, client, engine=loop)
     events = svc.store.events(case.case_id)
 
     # 1. The case still reaches the human gate, exactly as on the rules alone.

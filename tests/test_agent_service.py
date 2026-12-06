@@ -55,11 +55,15 @@ def pick(option_id: str, ref: str | None = None) -> dict[str, object]:
     return {"chosen_option_id": option_id, "rationale": "because", "concerns": [], "evidence": ev}
 
 
-def run_case(session: Session, sid: str, client: ScriptedClient, brief: bool = True):  # type: ignore[no-untyped-def]
+def run_case(
+    session: Session, sid: str, client: ScriptedClient, brief: bool = True, engine: str = "native"
+):  # type: ignore[no-untyped-def]
     sc = build_scenario(sid)
     seed_world(session, sc.world)
     session.flush()
-    svc = CaseService(session, POLICY, hooks=AgentHooks(client), observers=[chat_observer(session)])
+    svc = CaseService(
+        session, POLICY, hooks=AgentHooks(client, engine=engine), observers=[chat_observer(session)]
+    )
     case = svc.detect(sc.truth.recipient_id, sc.truth.medicine_id, sc.world.now)
     assert case is not None
     return svc, svc.advance(case.case_id, sc.world.now), sc

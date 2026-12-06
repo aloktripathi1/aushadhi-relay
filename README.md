@@ -54,8 +54,8 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 | Rules-only baseline reproduces all 8 original answer keys; property-tested safety invariants | `make eval`, [docs/05-synthetic-data.md](docs/05-synthetic-data.md) |
 | Agents vs. baseline on 26 scenarios (development, held-out, fresh), including injection variants; 3 runs; failures disclosed | `make eval-agents`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
 | Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
-| Chaos tests: 40 seeded fault scripts against the safety invariants (free) | `tests/test_agent_chaos.py` |
-| Test suite: 741 tests, 97% line coverage (floor 90%), `mypy --strict`, ruff | `make check`, `make cov` |
+| Chaos tests: 40 seeded fault scripts against the safety invariants, under both loop engines (free) | `tests/test_agent_chaos.py`, `tests/test_agent_graph.py` |
+| Test suite: 791 tests, 97% line coverage (floor 90%), `mypy --strict`, ruff | `make check`, `make cov` |
 
 ## Quick start
 
@@ -89,7 +89,7 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 
 - **Deterministic core** (`core/`): coverage, urgency, source eligibility, transfer quantities, option ranking and the independent verifier. No LLM, no I/O.
 - **Event-sourced case engine** (`cases/`): one handler per state, an append-only event log, a guard that no agent can approve, replay that reproduces any case exactly.
-- **Agent layer** (`agents/`): a bounded tool loop (at most 6 steps, 4 tool calls per step), strict JSON schemas, evidence-reference checks, one repair round, and automatic fallback to the rules.
+- **Agent layer** (`agents/`): a bounded tool loop (at most 6 steps, 4 tool calls per step), strict JSON schemas, evidence-reference checks, one repair round, and automatic fallback to the rules. The investigator's loop can optionally run as a **LangGraph** state graph (`AGENT_ENGINE=langgraph`, default `native`; D-042). Both engines share the same safety helpers and send identical requests, and tests check they behave the same. The case state machine, verifier and approval gate are not LangGraph.
 - **LLM stack** (`llm/`): OpenRouter client behind logging, record/replay, a budget governor and a cost ledger. Primary model `anthropic/claude-haiku-5.5`, fallback `google/gemini-2.5-flash-lite`.
 - **API and console** (`api/`, `web/`), **Field Chat** (`chat/`), **synthetic district, scenarios, generator and attack corpus** (`synth/`), **evaluations** (`evals/`).
 

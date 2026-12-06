@@ -63,7 +63,7 @@ Reading the numbers honestly:
 
 ## Suite 3: chaos tests (free, in CI): `tests/test_agent_chaos.py`
 
-40 seeded scripts replace the model with a fault generator: prose instead of JSON, empty, truncated, wrong shape, invented evidence references, out-of-range confidence, invented and SQL-like option ids, briefings with false numbers, 200 KB outputs, provider outages, budget stops, unknown tools, malformed tool arguments, and valid answers. Each of the three agents gets 0-9 random turns. For every script: the case reaches the same human gate as on rules alone; the chosen option is one of the verified ones, passes the verifier, with the same quantity; agents only ever annotate or submit a verified plan, and never approve; briefings exist, carry no invented numbers; every failed agent step is on the record; and the event log replays to the same state. **40 / 40 pass.**
+40 seeded scripts replace the model with a fault generator: prose instead of JSON, empty, truncated, wrong shape, invented evidence references, out-of-range confidence, invented and SQL-like option ids, briefings with false numbers, 200 KB outputs, provider outages, budget stops, unknown tools, malformed tool arguments, and valid answers. Each of the three agents gets 0-9 random turns. For every script: the case reaches the same human gate as on rules alone; the chosen option is one of the verified ones, passes the verifier, with the same quantity; agents only ever annotate or submit a verified plan, and never approve; briefings exist, carry no invented numbers; every failed agent step is on the record; and the event log replays to the same state. **40 / 40 pass**, and the same 40 pass again with the investigator on the LangGraph engine (D-042).
 
 ## What these tests do not show
 

@@ -154,7 +154,7 @@ def run_scenarios(
     scores: list[AgentScore] = []
     ledger_session = Session(engine, expire_on_commit=False)
     clock = lambda: datetime.now(UTC)  # noqa: E731  (a wall clock only for the call ledger)
-    hooks = AgentHooks(build_client(settings, ledger_session, clock))
+    hooks = AgentHooks(build_client(settings, ledger_session, clock), engine=settings.agent_engine)
     try:
         for sc in scenarios:
             ledger_session.flush()
