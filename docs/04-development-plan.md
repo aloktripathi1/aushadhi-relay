@@ -27,14 +27,14 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - **You decide** on the pending decisions (see `DECISIONS.md`).
 - **Exit:** every *Proposed* decision moved to *Accepted* (or changed), and deliverables (demo video, hosted link) confirmed. ✔
 
-### M1. Domain model and the synthetic world (CURRENT)  ·  M
+### M1. Domain model and the synthetic world (DONE)  ·  M
 - Project scaffold (uv, ruff, pytest, CI), Docker Compose Postgres, Alembic.
 - Domain entities and schema (including `as_of`/`confidence` on stock).
 - **Scenario generator:** a synthetic district + injected scenarios with ground truth.
-- Sub-steps: **M1a** scaffold + domain entities + quality gate ✔ · **M1b** Postgres schema + migrations + repository layer ✔ · **M1c** synthetic world generator + labelled scenarios with ground truth (next).
+- Sub-steps: **M1a** scaffold + domain entities + quality gate ✔ · **M1b** Postgres schema + migrations + repository layer ✔ · **M1c** synthetic world generator + 8 labelled scenarios with ground truth ✔ (see `docs/05-synthetic-data.md`).
 - **Exit:** `make seed` produces a district; tests load it; ≥6 labelled scenarios exist.
 
-### M2. Deterministic core and the rules-based baseline  ·  M
+### M2. Deterministic core and the rules-based baseline (CURRENT)  ·  M
 - Coverage, urgency, source eligibility, transfer quantity, option ranking, plan verifier.
 - Property tests for invariants (never below source reserve, no expired batch, pack multiples).
 - A CLI: given a shortage, print a ranked plan **with no LLM**. This is **baseline B2**.

@@ -32,6 +32,8 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | D-022 | Tooling: uv, ruff, mypy, pytest + hypothesis, Makefile, GitHub Actions | Accepted |
 | D-023 | Licence: Apache-2.0 | Accepted |
 | D-024 | Hosting on AWS (credits); start with a single-instance Docker Compose deployment | Accepted (approach), details at M8 |
+| D-025 | Scenarios: hand-authored ground truth, cross-checked by an independent oracle | Accepted |
+| D-026 | Add `ProcurementRecord` to the domain; generator lives in `src/aushadhi_relay/synth` | Accepted |
 
 ---
 
@@ -213,6 +215,19 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Access note:** I have no AWS credentials in this sandbox and shouldn't be given any in chat. I will write the deployment files and runbook; you run the apply step, or we set up a scoped credential through a secure form when we get there.
 
 ---
+
+## D-025. Scenarios: hand-authored ground truth, cross-checked by an independent oracle
+- **Status:** Accepted · 2026-12-06
+- **Context:** The answer key for evaluation must be trustworthy; if the key is wrong, every metric built on it is wrong.
+- **Decision:** Each scenario is a baseline district plus one injected problem, with ground truth **written by hand** as literals. A separate **oracle** (`tests/synth_oracle.py`) re-derives the numbers from raw records, and tests fail on any disagreement. We also **mutation-check** the tests by deliberately breaking scenarios.
+- **Alternatives:** Compute ground truth with the same code that will be evaluated (circular: it can only agree with itself); write only example tests (no scale, no answer key).
+- **Consequences:** Two sets of arithmetic to keep in sync, which is the point. Residual risk: both encode the same *policy assumptions* (documented in `docs/05-synthetic-data.md`).
+
+## D-026. Add `ProcurementRecord` to the domain; generator lives in `src/aushadhi_relay/synth`
+- **Status:** Accepted · 2026-12-06
+- **Context:** Root-cause investigation (FR-INV-01, FR-INV-02) needs procurement history ("is a replenishment overdue?"), which the domain lacked. Separately, the architecture sketch placed the generator in a top-level `scenarios/` folder.
+- **Decision:** Add `ProcurementRecord` (domain model with status/quantity consistency rules, DB table with CHECK constraints, repository methods, migration 0002). Put the generator inside the package (`src/aushadhi_relay/synth`) so it is typed, linted, importable by tests and the future demo mode, and ships with the app. The oracle stays in `tests/` because it is a verification tool, not product code.
+- **Consequences:** `docs/03` repo layout is updated accordingly.
 
 ## Resolved questions
 

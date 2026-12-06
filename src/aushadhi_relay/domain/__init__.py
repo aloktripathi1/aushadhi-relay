@@ -5,22 +5,41 @@ from aushadhi_relay.domain.entities import (
     ConsumptionRecord,
     Facility,
     Medicine,
+    ProcurementRecord,
     StockBatch,
 )
-from aushadhi_relay.domain.enums import Criticality, FacilityType, ProvenanceKind, StockStatus
+from aushadhi_relay.domain.enums import (
+    Classification,
+    Criticality,
+    Eligibility,
+    FacilityType,
+    IssueCode,
+    OrderStatus,
+    ProvenanceKind,
+    RootCause,
+    StockStatus,
+    Urgency,
+)
 from aushadhi_relay.domain.types import Confidence, Provenance, UtcDateTime
 
 __all__ = [
+    "Classification",
     "Commitment",
     "Confidence",
     "ConsumptionRecord",
     "Criticality",
+    "Eligibility",
     "Facility",
     "FacilityType",
+    "IssueCode",
     "Medicine",
+    "OrderStatus",
+    "ProcurementRecord",
     "Provenance",
     "ProvenanceKind",
+    "RootCause",
     "StockBatch",
     "StockStatus",
+    "Urgency",
     "UtcDateTime",
 ]

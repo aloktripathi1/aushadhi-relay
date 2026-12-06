@@ -17,6 +17,7 @@ from aushadhi_relay.db.models import (
     ConsumptionRow,
     FacilityRow,
     MedicineRow,
+    ProcurementOrderRow,
     StockSnapshotRow,
 )
 from aushadhi_relay.domain import (
@@ -25,6 +26,7 @@ from aushadhi_relay.domain import (
     Facility,
     FacilityType,
     Medicine,
+    ProcurementRecord,
     Provenance,
     StockBatch,
 )
@@ -89,6 +91,19 @@ class InventoryRepository:
 
     def add_commitments(self, items: Iterable[Commitment]) -> None:
         self._s.add_all(CommitmentRow(**c.model_dump()) for c in items)
+        self._s.flush()
+
+    def add_procurement(self, items: Iterable[ProcurementRecord]) -> None:
+        self._s.add_all(
+            ProcurementOrderRow(
+                **r.model_dump(exclude={"provenance"}),
+                prov_source=r.provenance.source,
+                prov_kind=r.provenance.kind,
+                prov_as_of=r.provenance.as_of,
+                prov_confidence=r.provenance.confidence,
+            )
+            for r in items
+        )
         self._s.flush()
 
     # ------------------------------------------------------------------- reads
@@ -175,6 +190,18 @@ class InventoryRepository:
             stmt = stmt.where(ConsumptionRow.period_end >= since)
         return [_consumption(r) for r in self._s.scalars(stmt)]
 
+    def procurement(self, to_node_id: str, medicine_id: str) -> list[ProcurementRecord]:
+        """Orders into a node for a medicine, oldest first."""
+        stmt = (
+            select(ProcurementOrderRow)
+            .where(
+                ProcurementOrderRow.to_node_id == to_node_id,
+                ProcurementOrderRow.medicine_id == medicine_id,
+            )
+            .order_by(ProcurementOrderRow.ordered_at)
+        )
+        return [_procurement(r) for r in self._s.scalars(stmt)]
+
     def active_commitments(
         self, node_id: str, medicine_id: str, *, at: datetime
     ) -> Sequence[Commitment]:
@@ -211,7 +238,7 @@ def _medicine(r: MedicineRow) -> Medicine:
     )
 
 
-def _prov(r: StockSnapshotRow | ConsumptionRow) -> Provenance:
+def _prov(r: StockSnapshotRow | ConsumptionRow | ProcurementOrderRow) -> Provenance:
     return Provenance(
         source=r.prov_source, kind=r.prov_kind, as_of=r.prov_as_of, confidence=r.prov_confidence
     )
@@ -247,4 +274,20 @@ def _commitment(r: CommitmentRow) -> Commitment:
         quantity=r.quantity,
         reason=r.reason,
         until=r.until,
+    )
+
+
+def _procurement(r: ProcurementOrderRow) -> ProcurementRecord:
+    return ProcurementRecord(
+        order_id=r.order_id,
+        medicine_id=r.medicine_id,
+        to_node_id=r.to_node_id,
+        from_node_id=r.from_node_id,
+        qty_ordered=r.qty_ordered,
+        qty_received=r.qty_received,
+        ordered_at=r.ordered_at,
+        expected_at=r.expected_at,
+        received_at=r.received_at,
+        status=r.status,
+        provenance=_prov(r),
     )

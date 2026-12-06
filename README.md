@@ -8,7 +8,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 ## Status
 
-**Phase: Build, milestone M1 (domain model and synthetic world).** Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
+**Phase: Build, milestone M2 (deterministic core and rules-based baseline).** M1 (domain model, Postgres layer, synthetic district with 8 ground-truthed scenarios) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
 ## Quick start (development)
 
@@ -16,6 +16,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 uv sync                    # install dependencies
 make db-up                 # local PostgreSQL (or: docker compose up -d db)
 make migrate               # apply the schema
+make seed SCENARIO=s04-near-expiry   # load a synthetic scenario (omit SCENARIO for the baseline)
 make check                 # lint + strict types + tests (the quality gate)
 ```
 
@@ -29,6 +30,7 @@ Copy `.env.example` to `.env` for local settings. Never commit real keys.
 | [docs/02-requirements.md](docs/02-requirements.md) | Numbered functional and non-functional requirements, MVP slice |
 | [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Proposed architecture, case state machine, stack options |
 | [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones M0–M7, risks, definition of done |
+| [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The synthetic district, the 8 scenarios, how ground truth is verified, known limits |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | **Decision log**: every decision, why, alternatives, status |
 | [docs/LEARNING.md](docs/LEARNING.md) | **Teaching notes**: the "why" behind each practice we use |
 

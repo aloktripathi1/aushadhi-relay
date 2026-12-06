@@ -34,3 +34,54 @@ class ProvenanceKind(StrEnum):
     REPORTED = "reported"  # reported by a facility/system, not independently checked
     DERIVED = "derived"  # computed by us from other facts
     VERIFIED = "verified"  # confirmed by a responsible human (e.g. physical count)
+
+
+class OrderStatus(StrEnum):
+    OPEN = "open"
+    PARTIALLY_RECEIVED = "partially_received"
+    RECEIVED = "received"
+    CANCELLED = "cancelled"
+
+
+class Urgency(StrEnum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class Eligibility(StrEnum):
+    """Whether a candidate source may supply stock (never assumed; see brief section 7)."""
+
+    ELIGIBLE = "eligible"
+    INELIGIBLE = "ineligible"
+    NEEDS_VERIFICATION = "needs_verification"
+
+
+class Classification(StrEnum):
+    """What we can honestly say about a reported shortage given data quality."""
+
+    CONFIRMED_SHORTAGE = "confirmed_shortage"
+    ALERT_NEEDS_VERIFICATION = "alert_needs_verification"
+    NO_SHORTAGE = "no_shortage"
+
+
+class RootCause(StrEnum):
+    DEMAND_SPIKE = "demand_spike"
+    DELAYED_REPLENISHMENT = "delayed_replenishment"
+    DISTRIBUTION_IMBALANCE = "distribution_imbalance"
+    RECORD_ERROR = "record_error"
+    UNKNOWN = "unknown"
+
+
+class IssueCode(StrEnum):
+    """Machine-readable reasons/data problems shared by evidence, eligibility and ground truth."""
+
+    STALE_READING = "stale_reading"
+    NEAR_EXPIRY = "near_expiry"
+    QUARANTINED = "quarantined"
+    COMMITTED_STOCK = "committed_stock"
+    BELOW_PROTECTED_LEVEL = "below_protected_level"
+    NO_STOCK = "no_stock"
+    UNRECORDED_RECEIPT = "unrecorded_receipt"
+    OVERDUE_ORDER = "overdue_order"

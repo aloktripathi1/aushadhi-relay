@@ -28,7 +28,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from aushadhi_relay.domain.enums import Criticality, FacilityType, ProvenanceKind, StockStatus
+from aushadhi_relay.domain.enums import (
+    Criticality,
+    FacilityType,
+    OrderStatus,
+    ProvenanceKind,
+    StockStatus,
+)
 
 
 def _enum[E: type](enum_cls: E, name: str) -> Enum:
@@ -140,3 +146,27 @@ class CommitmentRow(Base):
     quantity: Mapped[int] = mapped_column(BigInteger)
     reason: Mapped[str] = mapped_column(Text)
     until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ProcurementOrderRow(_ProvenanceMixin, Base):
+    __tablename__ = "procurement_order"
+    __table_args__ = (
+        CheckConstraint("qty_ordered > 0", name="ck_order_qty_pos"),
+        CheckConstraint(
+            "qty_received >= 0 AND qty_received <= qty_ordered", name="ck_order_received_range"
+        ),
+        CheckConstraint("expected_at >= ordered_at", name="ck_order_expected_after_ordered"),
+        CheckConstraint("prov_confidence BETWEEN 0 AND 1", name="ck_order_conf_range"),
+        Index("ix_order_node_med", "to_node_id", "medicine_id"),
+    )
+
+    order_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    medicine_id: Mapped[str] = mapped_column(ForeignKey("medicine.id"))
+    to_node_id: Mapped[str] = mapped_column(ForeignKey("facility.id"))
+    from_node_id: Mapped[str | None] = mapped_column(ForeignKey("facility.id"), nullable=True)
+    qty_ordered: Mapped[int] = mapped_column(BigInteger)
+    qty_received: Mapped[int] = mapped_column(BigInteger, default=0)
+    ordered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[OrderStatus] = mapped_column(_enum(OrderStatus, "order_status"))

@@ -240,7 +240,7 @@ aushadhi-relay/
     adapters/                # data sources (synthetic, future DVDMS), notifier
     api/                     # FastAPI routers, auth, schemas
     worker/                  # jobs, timers
-  scenarios/                 # synthetic world generator + injected scenarios + ground truth
+  # (the synthetic world generator and scenarios live in src/aushadhi_relay/synth, see D-026)
   evals/                     # metrics, baseline planner (B2), eval runner
   tests/
   web/                       # React UI (M6)

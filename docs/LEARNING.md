@@ -21,6 +21,7 @@ Short teaching notes placed at the points where the *why* matters most. Each les
 | 15 | Localisation without risking facts | M1 |
 | 16 | What property-based testing just taught us | M1a |
 | 17 | The database as a second line of defence | M1b |
+| 18 | Ground truth, oracles and mutation testing | M1c |
 
 ---
 
@@ -265,3 +266,23 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **The repository pattern.** Everything outside `db/repository.py` sees immutable domain objects, never SQLAlchemy rows. That keeps the business logic (M2) pure, testable without a database, and independent of the storage technology.
 
 **Check yourself.** If the "latest reading per batch" query returned *all* readings instead, which later feature would silently give wrong answers, and which test in `test_repository.py` would catch it?
+
+---
+
+## Lesson 18. Ground truth, oracles and mutation testing
+
+**The problem.** To evaluate an agent you need an *answer key*. But how do you know the key itself is right? If it is wrong, every accuracy number built on it is wrong, and wrong in a way that looks authoritative.
+
+**Ground truth by construction.** We don't discover the right answer from messy data; we *build the data so the answer is known*. Scenario s04 is a CHC holding 2,500 units that expire in 25 days and 2,400 good units, with 2,100 to protect. The answer, 300, is on the back of an envelope. A naive system says 2,800. Each scenario is designed so a specific kind of mistake gives a specific wrong number.
+
+**Two independent derivations.** The hand-written truth is checked against an **oracle**, simple separate code that recomputes the answer from the raw records. When two independent routes agree, an error would have to be made identically in both. When they disagree, you've found a bug in one of them before it can poison your metrics. (Residual risk: both encode the same *policy assumptions*; we document that openly.)
+
+**Mutation testing, by hand.** A test that has never failed has not proven it *can* fail. We deliberately broke two scenarios (made a near-expiry batch fresh, made a stale reading fresh) and watched exactly the right tests turn red, then restored the code. This takes two minutes and answers the question "would these tests notice a real bug?"
+
+**Make the data tell the story.** We also test that each scenario's world contains *evidence* for its stated cause: an overdue open order, a received order newer than the stock reading, a visible consumption jump. This matters later: the Investigator agent can only find a cause that is actually discoverable in the data.
+
+**Determinism is a feature.** `random.Random(seed)` plus an injected `now` means the same inputs always produce the same world. Failures reproduce; evaluations are comparable run to run.
+
+**In this project.** D-025, `docs/05-synthetic-data.md`, `tests/synth_oracle.py`.
+
+**Check yourself.** Scenario s07 says the PHC is *not* in shortage even though its reported stock gives 2 days of cover. Which two pieces of evidence in the data would let a careful system conclude that, and what should it do instead of requesting a transfer?

@@ -7,7 +7,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from aushadhi_relay.domain.enums import Criticality, FacilityType, StockStatus
+from aushadhi_relay.domain.enums import Criticality, FacilityType, OrderStatus, StockStatus
 from aushadhi_relay.domain.types import (
     DomainModel,
     Identifier,
@@ -91,3 +91,41 @@ class Commitment(DomainModel):
     quantity: PosInt
     reason: str = Field(min_length=1)
     until: UtcDateTime | None = None
+
+
+class ProcurementRecord(DomainModel):
+    """A replenishment order into a node. `from_node_id` is None for state-level procurement."""
+
+    order_id: Identifier
+    medicine_id: Identifier
+    to_node_id: Identifier
+    from_node_id: Identifier | None = None
+    qty_ordered: PosInt
+    qty_received: NonNegInt = 0
+    ordered_at: UtcDateTime
+    expected_at: UtcDateTime
+    received_at: UtcDateTime | None = None
+    status: OrderStatus
+    provenance: Provenance
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        if self.expected_at < self.ordered_at:
+            raise ValueError("expected_at must not be before ordered_at")
+        if self.qty_received > self.qty_ordered:
+            raise ValueError("qty_received must not exceed qty_ordered")
+        if self.received_at is not None and self.received_at < self.ordered_at:
+            raise ValueError("received_at must not be before ordered_at")
+        match self.status:
+            case OrderStatus.OPEN:
+                if self.qty_received != 0 or self.received_at is not None:
+                    raise ValueError("an open order has no receipts")
+            case OrderStatus.PARTIALLY_RECEIVED:
+                if not 0 < self.qty_received < self.qty_ordered or self.received_at is None:
+                    raise ValueError("partial receipt needs 0 < qty_received < qty_ordered")
+            case OrderStatus.RECEIVED:
+                if self.qty_received != self.qty_ordered or self.received_at is None:
+                    raise ValueError("a received order is fully received with a receipt time")
+            case OrderStatus.CANCELLED:
+                pass
+        return self

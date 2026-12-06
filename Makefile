@@ -1,4 +1,4 @@
-.PHONY: install lint format type test check db-up db-down migrate
+.PHONY: install lint format type test check db-up db-down migrate seed scenarios
 install:
 	uv sync
 lint:
@@ -19,3 +19,8 @@ db-down:
 	scripts/dev_postgres.sh stop
 migrate:
 	uv run alembic upgrade head
+# Seed the dev database. Usage: make seed [SCENARIO=s01-clean-transfer]
+seed:
+	uv run python -m aushadhi_relay.synth seed --reset $(if $(SCENARIO),--scenario $(SCENARIO),)
+scenarios:
+	uv run python -m aushadhi_relay.synth list
