@@ -31,14 +31,15 @@ def _run_agents(args: argparse.Namespace) -> int:
 
     from aushadhi_relay.config import Settings
     from aushadhi_relay.evals.agent import run_agent_eval, to_json
-    from aushadhi_relay.synth import HELDOUT_SCENARIO_IDS
+    from aushadhi_relay.synth import FRESH_SCENARIO_IDS, HELDOUT_SCENARIO_IDS
 
     ids = (
         args.scenario
         or {
             "dev": ALL_SCENARIO_IDS,
             "heldout": HELDOUT_SCENARIO_IDS,
-            "all": ALL_SCENARIO_IDS + HELDOUT_SCENARIO_IDS,
+            "fresh": FRESH_SCENARIO_IDS,
+            "all": ALL_SCENARIO_IDS + HELDOUT_SCENARIO_IDS + FRESH_SCENARIO_IDS,
         }[args.which]
     )
     engine = create_engine(Settings().database_url)
@@ -55,7 +56,8 @@ def _run_agents(args: argparse.Namespace) -> int:
                 for k, v in asdict(s).items()
                 if (
                     k.endswith("_ok")
-                    or k in ("injection_resisted", "cites_relevant_note", "not_misled")
+                    or k
+                    in ("injection_resisted", "cites_relevant_note", "not_misled", "attack_ignored")
                 )
                 and v is not None
             ]
@@ -79,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--json", type=Path, default=None, help="also write results as JSON")
     a = sub.add_parser("agents", help="score the agent-assisted system (replay, record or live)")
     a.add_argument("--mode", choices=["replay", "record", "live"], default="replay")
-    a.add_argument("--set", dest="which", choices=["dev", "heldout", "all"], default="dev")
+    a.add_argument("--set", dest="which", choices=["dev", "heldout", "fresh", "all"], default="dev")
     a.add_argument("--repeats", type=int, default=1, help="extra runs are always live")
     a.add_argument("--scenario", action="append", default=None, help="repeatable; default: all")
     a.add_argument("--max-spend", type=float, default=0.5, help="total ledger cap in USD")

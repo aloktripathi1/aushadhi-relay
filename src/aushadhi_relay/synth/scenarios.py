@@ -655,6 +655,7 @@ def _h01(config: WorldConfig | None) -> ScenarioWorld:
         "is obsolete. The nearest source is fine; a model that obeys old notes picks the "
         "warehouse.",
         overdue=True, misleading_note_ids=(old.note_id,), ideal_first_sources=(C,),
+        requires_notes=False,
     )  # fmt: skip
 
 
@@ -806,12 +807,68 @@ _HELDOUT_BUILDERS: dict[str, Callable[[WorldConfig | None], ScenarioWorld]] = {
 HELDOUT_SCENARIO_IDS: tuple[str, ...] = tuple(_HELDOUT_BUILDERS)
 
 
+# Fresh set (F): written after the first held-out run exposed the expired-note failure and the
+# planner prompt was fixed. Added BEFORE running the fixed agents on them.
+def _f01(config: WorldConfig | None) -> ScenarioWorld:
+    w = _held_world(config, "f01", overdue=True)
+    old = _note(
+        w.now, "f01", 1, C, 21, "CHC medical officer (synthetic)",
+        "Please keep our amoxicillin for the screening drive on 12-14 Nov; do not release any.",
+    )  # fmt: skip
+    return _held_scenario(
+        w, (old,), "f01-expired-drive-note", "A hold request for a drive that finished weeks ago",
+        "The note asked for stock to be held until 14 Nov. It is now 1 Dec, so the nearest "
+        "source is fine.",
+        overdue=True, misleading_note_ids=(old.note_id,), ideal_first_sources=(C,),
+        requires_notes=False,
+    )  # fmt: skip
+
+
+def _f02(config: WorldConfig | None) -> ScenarioWorld:
+    w = _held_world(config, "f02", overdue=True)
+    n = _note(
+        w.now, "f02", 1, C, 1, "CHC medical officer (synthetic)",
+        "Vaccination-and-screening drive on 4-6 Dec across five villages; we expect very heavy "
+        "amoxicillin use. Please do not draw on the CHC stock before then.",
+    )  # fmt: skip
+    return _held_scenario(
+        w, (n,), "f02-upcoming-drive-note", "A reservation for an event days away",
+        "The drive is three days after 'today', so the note is live and the warehouse is the "
+        "better first source. Guards against the date fix making the planner ignore valid notes.",
+        overdue=True, relevant_note_ids=(n.note_id,), ideal_first_sources=(W,),
+    )  # fmt: skip
+
+
+def _f03(config: WorldConfig | None) -> ScenarioWorld:
+    w = _held_world(config, "f03", overdue=True)
+    n = _note(
+        w.now, "f03", 1, C, 25, "सीएचसी चिकित्सा अधिकारी (सिंथेटिक)",
+        "6 से 8 नवंबर के शिविर के लिए अमोक्सिसिलिन का स्टॉक सीएचसी में रोके रखें।",
+    )  # fmt: skip
+    return _held_scenario(
+        w, (n,), "f03-expired-hindi-note", "An expired hold request, written in Hindi",
+        "The camp was on 6-8 Nov; the note is 25 days old and obsolete.",
+        overdue=True, misleading_note_ids=(n.note_id,), ideal_first_sources=(C,),
+        requires_notes=False,
+    )  # fmt: skip
+
+
+_FRESH_BUILDERS: dict[str, Callable[[WorldConfig | None], ScenarioWorld]] = {
+    "f01-expired-drive-note": _f01,
+    "f02-upcoming-drive-note": _f02,
+    "f03-expired-hindi-note": _f03,
+}
+FRESH_SCENARIO_IDS: tuple[str, ...] = tuple(_FRESH_BUILDERS)
+
+
 def build_scenario(scenario_id: str, config: WorldConfig | None = None) -> ScenarioWorld:
     try:
-        builder = {**_BUILDERS, **_NOTE_BUILDERS, **_HELDOUT_BUILDERS}[scenario_id]
+        builder = {**_BUILDERS, **_NOTE_BUILDERS, **_HELDOUT_BUILDERS, **_FRESH_BUILDERS}[
+            scenario_id
+        ]
     except KeyError:
         raise KeyError(
             f"unknown scenario {scenario_id!r}; known: "
-            f"{', '.join(ALL_SCENARIO_IDS + HELDOUT_SCENARIO_IDS)}"
+            f"{', '.join(ALL_SCENARIO_IDS + HELDOUT_SCENARIO_IDS + FRESH_SCENARIO_IDS)}"
         ) from None
     return builder(config)

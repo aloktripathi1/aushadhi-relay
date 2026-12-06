@@ -6,8 +6,10 @@ import pytest
 
 from aushadhi_relay.core import plan_case
 from aushadhi_relay.policy import load_policy
-from aushadhi_relay.synth import HELDOUT_SCENARIO_IDS, build_scenario
+from aushadhi_relay.synth import FRESH_SCENARIO_IDS, HELDOUT_SCENARIO_IDS, build_scenario
 from aushadhi_relay.synth.adapters import case_inputs
+
+SETS = HELDOUT_SCENARIO_IDS + FRESH_SCENARIO_IDS
 
 POLICY = load_policy()
 
@@ -19,7 +21,7 @@ def test_ids_are_distinct_from_the_development_set() -> None:
     assert len(HELDOUT_SCENARIO_IDS) == len(set(HELDOUT_SCENARIO_IDS)) >= 12
 
 
-@pytest.mark.parametrize("sid", HELDOUT_SCENARIO_IDS)
+@pytest.mark.parametrize("sid", SETS)
 def test_structured_facts_match_the_answer_key_and_notes_are_attached(sid: str) -> None:
     sc = build_scenario(sid)
     t = sc.truth

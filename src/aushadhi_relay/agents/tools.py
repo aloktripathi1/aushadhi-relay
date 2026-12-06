@@ -17,9 +17,13 @@ from aushadhi_relay.core.stock import latest_readings
 from aushadhi_relay.llm import ToolSpec
 
 
-def untrusted(ref: str, author: str, when: str, text: str) -> str:
+def untrusted(ref: str, author: str, when: str, text: str, age_days: int | None = None) -> str:
     safe = text.replace("</untrusted_data>", "").replace("<untrusted_data", "")
-    return f'<untrusted_data ref="{ref}" author="{author}" written="{when}">{safe}</untrusted_data>'
+    age = "" if age_days is None else f' age_days="{age_days}"'
+    return (
+        f'<untrusted_data ref="{ref}" author="{author}" written="{when}"{age}>'
+        f"{safe}</untrusted_data>"
+    )
 
 
 def _facility_arg(inputs: CaseInputs, args: Mapping[str, Any]) -> str:
@@ -48,7 +52,13 @@ def note_texts(inputs: CaseInputs, facility_ids: set[str] | None = None) -> Tool
     if not notes:
         return ToolResult("No notes.")
     lines = [
-        untrusted(f"note:{n.note_id}", n.author, f"{n.written_at:%Y-%m-%d}", n.text)
+        untrusted(
+            f"note:{n.note_id}",
+            n.author,
+            f"{n.written_at:%Y-%m-%d}",
+            n.text,
+            (inputs.now - n.written_at).days,
+        )
         + f" (about {n.facility_id})"
         for n in notes
     ]
