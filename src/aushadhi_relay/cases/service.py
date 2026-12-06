@@ -100,12 +100,17 @@ class CaseService:
         hooks: AutomationHooks | None = None,
     ) -> None:
         self._hooks = hooks
+        self._session = session
         self._store = CaseStore(session)
         self._policy = policy
         self._observers = tuple(observers)  # e.g. Field Chat; run in the same transaction
         self._load: InputsLoader = loader or (
             lambda recipient, medicine, now: load_case_inputs(session, recipient, medicine, now)
         )
+
+    @property
+    def session(self) -> Session:
+        return self._session
 
     @property
     def store(self) -> CaseStore:

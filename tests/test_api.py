@@ -73,6 +73,7 @@ def test_health_is_open_and_says_everything_is_synthetic(client: TestClient) -> 
     body = client.get("/health").json()
     assert body["status"] == "ok" and body["data"] == "synthetic"
     assert body["policy"]["provenance"] == "synthetic"
+    assert body["agents"]["enabled"] is False and body["agents"]["models"] == []  # off by default
 
 
 def test_endpoints_need_a_valid_session(client: TestClient) -> None:
@@ -244,6 +245,19 @@ def test_lists_for_forms(client: TestClient) -> None:
         "district_officer",
     }
     assert datetime.now(UTC).year >= 2026
+
+
+def test_stats_and_usage_are_readable_and_need_sign_in(client: TestClient) -> None:
+    assert client.get("/stats").status_code == 401
+    cid = open_case(client)
+    officer = login(client, "u-district")
+    stats = client.get("/stats", headers=officer).json()
+    assert stats["cases"] == 1 and stats["live"] == 1 and stats["by_state"]["awaiting_approval"] == 1
+    assert set(stats["ai"]) == {"calls", "cost_usd", "replayed", "failed"}
+    body = client.get(f"/cases/{cid}", headers=officer).json()
+    assert set(body["usage"]) == {"calls", "tokens", "cost_usd", "replayed"}
+    listed = client.get("/cases", headers=officer).json()
+    assert listed[0]["usage"] == {}  # the list stays cheap: usage only on the detail view
 
 
 # ------------------------------------------------ the web console

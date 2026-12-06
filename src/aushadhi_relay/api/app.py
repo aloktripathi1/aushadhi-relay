@@ -15,9 +15,10 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import Engine
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from aushadhi_relay.agents.driver import AgentModels
 from aushadhi_relay.agents.factory import build_hooks
 from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
 from aushadhi_relay.cases import (
@@ -38,6 +39,7 @@ from aushadhi_relay.chat.model import ChatMessage, MessageStatus
 from aushadhi_relay.config import Settings
 from aushadhi_relay.db.case_store import CaseNotFound, ConcurrentUpdate
 from aushadhi_relay.db.chat_store import ChatStore, MessageNotFound
+from aushadhi_relay.db.models import LlmCallRow
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.domain import Facility, Medicine, Role
 from aushadhi_relay.policy import Policy, load_policy
@@ -73,6 +75,7 @@ class CaseView(BaseModel):
     events: list[CaseEvent] | None = None
     # latest agent commentary by kind: investigation, plan_choice, briefing, agent_fallback
     insights: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    usage: dict[str, Any] = Field(default_factory=dict)  # model calls made for this case
 
 
 def create_app(
@@ -152,7 +155,24 @@ def create_app(
             plan=plan_event.payload if plan_event else None,
             events=all_events if full else None,
             insights=insights,
+            usage=ai_usage(svc, case.case_id) if full else {},
         )
+
+    def ai_usage(svc: CaseService, case_id: str) -> dict[str, Any]:
+        row = svc.session.execute(
+            select(
+                func.count(LlmCallRow.id),
+                func.coalesce(func.sum(LlmCallRow.prompt_tokens + LlmCallRow.completion_tokens), 0),
+                func.coalesce(func.sum(LlmCallRow.cost_usd), 0.0),
+                func.count(LlmCallRow.id).filter(LlmCallRow.cached.is_(True)),
+            ).where(LlmCallRow.case_id == case_id)
+        ).one()
+        return {
+            "calls": row[0],
+            "tokens": int(row[1]),
+            "cost_usd": float(row[2]),
+            "replayed": row[3],
+        }
 
     def human_actions(case: Case, user: User) -> list[Action]:
         return [
@@ -205,6 +225,11 @@ def create_app(
                 "provenance": "synthetic",
             },
             "data": "synthetic",
+            "agents": {
+                "enabled": settings.agents_enabled,
+                "mode": settings.llm_mode,
+                "models": AgentModels().order() if settings.agents_enabled else [],
+            },
         }
 
     @app.get("/auth/personas")
@@ -245,6 +270,38 @@ def create_app(
         svc = service(session)
         cases = svc.store.list_cases([state] if state else None, live_only=live)
         return [view(svc, c, user) for c in cases]
+
+    @app.get("/stats")
+    def stats(user: UserDep, session: SessionDep) -> dict[str, Any]:
+        """Counts for the overview page. Read-only and cheap."""
+        svc = service(session)
+        cases = svc.store.list_cases()
+        by_state: dict[str, int] = {}
+        by_urgency: dict[str, int] = {}
+        for c in cases:
+            by_state[c.state.value] = by_state.get(c.state.value, 0) + 1
+            if not c.is_terminal and c.urgency:
+                by_urgency[c.urgency.value] = by_urgency.get(c.urgency.value, 0) + 1
+        calls = session.execute(
+            select(
+                func.count(LlmCallRow.id),
+                func.coalesce(func.sum(LlmCallRow.cost_usd), 0.0),
+                func.count(LlmCallRow.id).filter(LlmCallRow.cached.is_(True)),
+                func.count(LlmCallRow.id).filter(LlmCallRow.ok.is_(False)),
+            )
+        ).one()
+        return {
+            "cases": len(cases),
+            "live": sum(not c.is_terminal for c in cases),
+            "by_state": by_state,
+            "live_by_urgency": by_urgency,
+            "ai": {
+                "calls": calls[0],
+                "cost_usd": float(calls[1]),
+                "replayed": calls[2],
+                "failed": calls[3],
+            },
+        }
 
     @app.get("/inbox")
     def inbox(user: UserDep, session: SessionDep) -> list[CaseView]:

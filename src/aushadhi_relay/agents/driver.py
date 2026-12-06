@@ -14,7 +14,7 @@ from typing import Any
 from aushadhi_relay.agents.communicator import Briefing, draft_briefing, template_briefing
 from aushadhi_relay.agents.investigator import Investigation, investigate
 from aushadhi_relay.agents.planner import PlanChoice, choose_option
-from aushadhi_relay.agents.runtime import AgentFailure, AgentRun
+from aushadhi_relay.agents.runtime import AgentFailure, AgentRun, tool_trace
 from aushadhi_relay.cases import SYSTEM_ACTOR, Actor, ActorKind, Case
 from aushadhi_relay.cases.service import Annotation, Choice, Finding
 from aushadhi_relay.core import CasePlan, ResolutionOption
@@ -82,6 +82,7 @@ class AgentHooks:
                 "data_issues": out.data_issues,
                 "model": model,
                 "tool_calls": run.tool_calls,
+                "trace": tool_trace(run.transcript),
             },
             reason=out.summary,
             evidence_refs=tuple(e.ref for e in out.evidence),
@@ -123,6 +124,15 @@ class AgentHooks:
             "evidence": [e.model_dump() for e in out.evidence],
             "rules_first_choice": options[0].option_id,
             "chosen_rank": rank,
+            "options": [
+                {
+                    "option_id": o.option_id,
+                    "rank": o.rank,
+                    "units": o.total_qty,
+                    "source_ids": list(o.source_ids),
+                }
+                for o in options
+            ],
         }
         note = Annotation(
             agent_actor("planner"),

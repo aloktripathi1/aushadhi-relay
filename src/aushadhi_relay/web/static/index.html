@@ -3,17 +3,32 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Aushadhi Relay</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header id="topbar">
-    <div class="brand"><span class="logo">+</span> Aushadhi Relay <span class="badge synthetic">synthetic data</span></div>
-    <div id="who"></div>
-  </header>
-  <nav id="tabs" hidden></nav>
-  <main id="app" aria-live="polite"></main>
-  <footer>Decision support only. A human with authority approves every transfer. Demo data and rules are invented.</footer>
+  <a class="skip" href="#app">Skip to content</a>
+  <div id="shell">
+    <aside id="side" aria-label="Main">
+      <div class="brand"><span class="logo" aria-hidden="true">+</span><span>Aushadhi Relay</span></div>
+      <nav id="tabs" aria-label="Sections" hidden></nav>
+      <div id="agentstatus" class="side-foot"></div>
+    </aside>
+    <div id="col">
+      <header id="topbar">
+        <div id="crumb" class="crumb"></div>
+        <div id="who" class="row"></div>
+      </header>
+      <main id="app" tabindex="-1" aria-live="polite"></main>
+      <footer>
+        <span class="badge synthetic">synthetic data</span>
+        Decision support only. A person with authority approves every transfer. All people,
+        stock and rules shown here are invented.
+      </footer>
+    </div>
+  </div>
+  <div id="toasts" role="status" aria-live="polite"></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

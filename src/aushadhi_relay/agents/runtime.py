@@ -151,6 +151,26 @@ def run_agent[T: BaseModel](
     raise AgentFailure(f"no final answer within {max_steps} steps")
 
 
+def tool_trace(
+    transcript: Sequence[Message], preview: int = 500, limit: int = 12
+) -> list[dict[str, Any]]:
+    """What the agent looked at: each tool call with its arguments and a short result preview."""
+    answers = {m.tool_call_id: (m.content or "") for m in transcript if m.role is Role.TOOL}
+    steps: list[dict[str, Any]] = []
+    for m in transcript:
+        for call in m.tool_calls:
+            result = answers.get(call.id, "")
+            steps.append(
+                {
+                    "tool": call.name,
+                    "args": call.arguments,
+                    "result": result[:preview],
+                    "failed": result.startswith("error:"),
+                }
+            )
+    return steps[:limit]
+
+
 def _unknown_refs(output: BaseModel, seen: set[str]) -> list[str]:
     cited = [e.ref for e in getattr(output, "evidence", [])]
     bad = sorted({r for r in cited if r not in seen})

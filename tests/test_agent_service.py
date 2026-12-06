@@ -96,6 +96,11 @@ def test_planner_uses_a_note_to_pick_the_better_source_and_code_still_decides_th
     assert submit.payload["planner"]["rules_first_choice"] == "opt-chc-01:560"
     assert submit.payload["verifier_violations"] == []
     assert [n["kind"] for n in notes_of(svc, case.case_id, "briefing")] == ["briefing"]
+    # what the console shows: the tool calls behind the finding, and the options the planner saw
+    trace = notes_of(svc, case.case_id, "investigation")[0]["trace"]
+    assert trace[0]["tool"] == "get_notes" and not trace[0]["failed"]
+    choice = notes_of(svc, case.case_id, "plan_choice")[0]
+    assert {o["option_id"] for o in choice["options"]} >= {"opt-chc-01:560", "opt-wh-01:560"}
     assert replay(events) == case  # commentary did not change what replay computes
 
 
