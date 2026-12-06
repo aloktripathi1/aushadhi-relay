@@ -249,6 +249,7 @@ def create_app(
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
+            "build": settings.build_sha,
             "demo_mode": settings.demo_mode,
             "policy": {
                 "id": policy.policy_id,

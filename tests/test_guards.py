@@ -323,13 +323,14 @@ def test_repeated_bad_passwords_lock_that_user_from_that_address(engine: Engine)
     locked = c.post("/auth/login", json={**bad, "password": "correct-horse-battery"})
     assert locked.status_code == 429 and int(locked.headers["Retry-After"]) > 0
     # ... but only that user from that address
-    other = c.post(
-        "/auth/login", json={"user_id": "u-phc-01-02", "password": "correct-horse-battery"}
+    other = c.post("/auth/login", json={"user_id": "u-chc-01", "password": "correct-horse-battery"})
+    assert other.status_code == 200
+    assert (
+        c.post(
+            "/auth/login", json={"user_id": "u-district", "password": "correct-horse-battery"}
+        ).status_code
+        == 200
     )
-    assert other.status_code in (200, 401)
-    assert c.post(
-        "/auth/login", json={"user_id": "u-dho-01", "password": "correct-horse-battery"}
-    ).status_code in (200, 401)
 
 
 def test_a_correct_password_signs_in_and_clears_the_failures(engine: Engine) -> None:

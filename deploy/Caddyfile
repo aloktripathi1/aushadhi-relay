@@ -1,0 +1,37 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+	servers {
+		protocols h1 h2 h3
+		timeouts {
+			read_header 10s
+			read_body   30s
+			idle        2m
+		}
+	}
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 512KB
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	}
+	reverse_proxy app:8000 {
+		health_uri /healthz
+		health_interval 10s
+		health_timeout 3s
+		fail_duration 30s
+		transport http {
+			dial_timeout 3s
+			response_header_timeout 60s
+		}
+	}
+	log {
+		output stdout
+		format json
+	}
+}

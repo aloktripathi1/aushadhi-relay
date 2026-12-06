@@ -1,0 +1,12 @@
+# Allow-list: the image gets only what it runs. Secrets, tests, docs and history stay out.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!alembic.ini
+!migrations/
+!src/
+!cassettes/
+**/__pycache__
+**/*.pyc

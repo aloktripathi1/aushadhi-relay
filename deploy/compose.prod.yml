@@ -1,0 +1,111 @@
+# Production stack on the single instance (D-043). Run through deploy/scripts/apply.sh, which renders
+# the secret env files under /run/aushadhi (tmpfs) from SSM Parameter Store and sets IMAGE.
+# Invariants (production mode, rate limits, JSON logs, proxy trust) live HERE, not in SSM, so a
+# changed parameter can never loosen them: `environment:` beats `env_file:`.
+name: aushadhi
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION:-ap-south-1}
+    awslogs-group: ${LOG_GROUP:-/aushadhi/prod}
+    tag: "{{.Name}}"
+    mode: non-blocking   # a logging outage must never stall the app
+    max-buffer-size: 4m
+
+
+services:
+  db:
+    <<: *hardening
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    cap_add: [CHOWN, SETUID, SETGID, FOWNER, DAC_OVERRIDE]  # the image entrypoint needs these once
+    env_file:
+      - path: ${SECRETS_DIR:-/run/aushadhi}/db.env
+        format: raw
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    command: >
+      postgres -c max_connections=50 -c shared_buffers=128MB -c password_encryption=scram-sha-256
+      -c log_min_duration_statement=500 -c log_connections=off -c idle_in_transaction_session_timeout=60000
+    volumes:
+      - ${DATA_DIR:-/var/lib/aushadhi}/pgdata:/var/lib/postgresql/data
+    shm_size: 128mb
+    mem_limit: 512m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relay -d relay"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [backend]   # internal: the database has no route to the internet
+    logging: *logging
+
+  migrate:
+    <<: *hardening
+    image: ${IMAGE:?set by apply.sh}
+    restart: "no"
+    command: ["alembic", "upgrade", "head"]
+    env_file:
+      - path: ${SECRETS_DIR:-/run/aushadhi}/app.env
+        format: raw
+    environment: &app_env
+      ENVIRONMENT: production
+      LOG_FORMAT: json
+      RATE_LIMIT_ENABLED: "true"
+      TRUSTED_PROXIES: 172.16.0.0/12
+      API_HOST: 0.0.0.0
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      db: {condition: service_healthy}
+    networks: [backend]
+    logging: *logging
+
+  app:
+    <<: *hardening
+    image: ${IMAGE:?set by apply.sh}
+    env_file:
+      - path: ${SECRETS_DIR:-/run/aushadhi}/app.env
+        format: raw
+    environment: *app_env
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 640m
+    pids_limit: 256
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [backend, edge]   # edge for outbound HTTPS (LLM provider in pilot mode)
+    logging: *logging
+
+  caddy:
+    <<: *hardening
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    cap_add: [NET_BIND_SERVICE]
+    env_file:
+      - path: ${SECRETS_DIR:-/run/aushadhi}/caddy.env
+        format: raw
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${DATA_DIR:-/var/lib/aushadhi}/caddy:/data   # certificates survive redeploys (rate limits)
+    read_only: true
+    tmpfs: [/config]
+    mem_limit: 192m
+    pids_limit: 100
+    depends_on:
+      app: {condition: service_healthy}
+    networks: [edge]
+    logging: *logging
+
+networks:
+  backend:
+    internal: true
+  edge: {}

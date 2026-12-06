@@ -1,10 +1,12 @@
 from __future__ import annotations
 
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from aushadhi_relay.db.models import FacilityRow, StockSnapshotRow
 from aushadhi_relay.db.repository import InventoryRepository
+from aushadhi_relay.db.session import session_scope
 from aushadhi_relay.synth import build_baseline_world, build_scenario, reset_tables, seed_world
 
 
@@ -42,3 +44,31 @@ def test_reset_clears_everything_so_reseeding_works(session: Session) -> None:
     assert session.scalar(select(func.count()).select_from(FacilityRow)) == 0
     seed_world(session, build_scenario("s02-demand-spike").world)  # no primary-key clash
     assert session.scalar(select(func.count()).select_from(FacilityRow)) == 31
+
+
+# ------------------------------------------------ the CLI's production-safe options
+def test_cli_if_empty_seeds_once_and_never_resets(
+    engine: Engine, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aushadhi_relay.synth.__main__ import main
+    from conftest import TEST_DB_URL
+
+    with session_scope(engine) as s:
+        reset_tables(s)
+    try:
+        args = ["seed", "--scenario", "s09-note-reserves-stock", "--database-url", TEST_DB_URL]
+        assert main([*args, "--if-empty"]) == 0
+        assert "seeded s09-note-reserves-stock" in capsys.readouterr().out
+        assert main([*args, "--if-empty"]) == 0
+        assert "nothing to do" in capsys.readouterr().out
+        # an empty-guard and a reset together make no sense, so refuse
+        assert main([*args, "--if-empty", "--reset"]) == 2
+        # in production a reset is refused outright
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        assert main([*args, "--reset"]) == 2
+        assert "refusing" in capsys.readouterr().err
+        with session_scope(engine) as s:
+            assert InventoryRepository(s).list_facilities()  # data survived both refusals
+    finally:
+        with session_scope(engine) as s:
+            reset_tables(s)

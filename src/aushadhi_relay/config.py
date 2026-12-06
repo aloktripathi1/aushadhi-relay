@@ -41,6 +41,7 @@ class Settings(BaseSettings):
 
     # --- Production guardrails (D-044). `production` makes unsafe settings a start-up error.
     environment: str = Field(default="development", pattern="^(development|production)$")
+    build_sha: str = "dev"  # set by the image build; shown in /health so a deploy can be verified
     api_host: str = "127.0.0.1"
     api_port: int = Field(default=8000, ge=1, le=65535)
     log_format: str = Field(default="text", pattern="^(text|json)$")

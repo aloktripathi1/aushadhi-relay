@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import sys
 
+from aushadhi_relay.config import get_settings
+from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.db.session import make_engine, session_scope
 from aushadhi_relay.synth import (
     ALL_SCENARIO_IDS,
@@ -14,6 +16,10 @@ from aushadhi_relay.synth import (
     reset_tables,
     seed_world,
 )
+
+
+def is_production() -> bool:
+    return get_settings().environment == "production"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -30,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         if name == "seed":
             p.add_argument("--reset", action="store_true", help="delete existing data first")
+            p.add_argument(
+                "--if-empty",
+                action="store_true",
+                help="do nothing if the database already has facilities (safe to repeat)",
+            )
             p.add_argument("--database-url", default=None)
     args = parser.parse_args(argv)
 
@@ -40,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     config = WorldConfig(seed=args.seed)
+    if args.cmd == "seed" and args.reset and (args.if_empty or is_production()):
+        print("refusing: --reset deletes data and is not allowed here", file=sys.stderr)
+        return 2
     if args.cmd == "truth":
         print(build_scenario(args.scenario, config).truth.model_dump_json(indent=2))
         return 0
@@ -50,6 +64,9 @@ def main(argv: list[str] | None = None) -> int:
         else build_baseline_world(config)
     )
     with session_scope(make_engine(args.database_url)) as session:
+        if args.if_empty and InventoryRepository(session).list_facilities():
+            print("database already has data; nothing to do")
+            return 0
         if args.reset:
             reset_tables(session)
         seed_world(session, world)
