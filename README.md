@@ -1,0 +1,29 @@
+# Aushadhi Relay
+
+An agentic decision-support and coordination system that **investigates and resolves medicine shortages** across public healthcare facilities (initial context: district-level supply network, Uttar Pradesh, India).
+
+It does not just say *"stock is low"*. It works a shortage case from detection through investigation, source discovery, feasibility checks, human approval, transfer tracking, and verified receipt, and it keeps an auditable record of every step.
+
+> Aushadhi Relay is an operational supply-chain decision-support system. It is **not** a clinical system. It never approves transfers on its own. Humans with authority always decide.
+
+## Status
+
+**Phase: Discovery and design (SDLC stage 1–2).** No application code yet. We are deliberately settling the problem, requirements, architecture and plan first.
+
+## Where to start reading
+
+| Read this | To learn |
+|---|---|
+| [docs/01-problem-understanding.md](docs/01-problem-understanding.md) | What the task actually is, the domain, the hard parts |
+| [docs/02-requirements.md](docs/02-requirements.md) | Numbered functional and non-functional requirements, MVP slice |
+| [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Proposed architecture, case state machine, stack options |
+| [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones M0–M7, risks, definition of done |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | **Decision log**: every decision, why, alternatives, status |
+| [docs/LEARNING.md](docs/LEARNING.md) | **Teaching notes**: the "why" behind each practice we use |
+
+## Working agreements
+
+- Docs first, then code. Each milestone ends with updated docs.
+- Every non-trivial decision goes in `docs/DECISIONS.md` *before* it is built.
+- Every concept worth understanding gets a note in `docs/LEARNING.md`.
+- No real patient data. No claims of integration with government systems without verified access.
