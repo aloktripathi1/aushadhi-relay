@@ -1,4 +1,4 @@
-.PHONY: install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
 install:
 	uv sync
 lint:
@@ -11,6 +11,8 @@ type:
 	uv run mypy
 test:
 	uv run pytest
+cov:
+	uv run pytest --cov=aushadhi_relay --cov-report=term-missing:skip-covered
 check: lint type test
 # Local PostgreSQL without Docker (sandbox/dev). With Docker, `docker compose up -d db` is equivalent.
 db-up:
