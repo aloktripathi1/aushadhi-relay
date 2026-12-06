@@ -60,6 +60,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Dispatch/transit/receipt simulation, reconciliation, delay detection.
 - Failure paths: rejection, stale source stock, transport unavailable, quantity mismatch, escalation, authorised closure.
 - **Exit:** failure-injection scenarios recover; cases cannot silently stall.
+- **Pre-deployment hardening (done):** stress suites and chaos tests (`07-stress-testing.md`), an agentic console (pipeline, agent activity, option comparison, AI usage, overview), one-handler-per-state refactor of the case engine, coverage gate (97%, floor 90%), README and CONTRIBUTING rewrite.
 
 ### M6. Product UI and reporting  ·  M
 - Polish the console into the React product UI: case board, case timeline with evidence, approval inbox, facility availability view, basic recurring-shortage report.
