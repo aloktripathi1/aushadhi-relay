@@ -201,20 +201,16 @@ def test_replays_work_even_with_no_budget_left(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------ database ledger
-def test_database_ledger_sums_only_live_spend(session: Session) -> None:
-    db = DbCallLog(session)
-    stack = LoggedClient(Counting(cost=0.25), db, lambda: NOW)
-    stack.complete(req("a"))
-    stack.complete(req("b"))
-    replay = (
-        LoggedClient(ReplayClient(_one_entry_cassette(session)), db, lambda: NOW) if False else None
-    )
-    assert replay is None
+def test_database_ledger_sums_only_live_spend(session: Session, tmp_path: Path) -> None:
+    db, cassettes = DbCallLog(session), CassetteDir(tmp_path)
+    live = LoggedClient(RecordingClient(Counting(cost=0.25), cassettes), db, lambda: NOW)
+    live.complete(req("a"))
+    live.complete(req("b"))
+    live.complete(req("a"))  # served from the cassette: logged, but free
     assert db.live_spend_usd() == pytest.approx(0.5)
-
-
-def _one_entry_cassette(session: Session) -> CassetteDir:  # pragma: no cover
-    raise NotImplementedError
+    replay_only = LoggedClient(ReplayClient(cassettes), db, lambda: NOW)
+    assert replay_only.complete(req("b")).cached
+    assert db.live_spend_usd() == pytest.approx(0.5)
 
 
 def test_database_refuses_a_replay_that_claims_a_cost(session: Session) -> None:
