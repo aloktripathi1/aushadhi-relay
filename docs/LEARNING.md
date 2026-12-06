@@ -20,6 +20,7 @@ Short teaching notes placed at the points where the *why* matters most. Each les
 | 14 | Scaffolding and the quality gate | M1a |
 | 15 | Localisation without risking facts | M1 |
 | 16 | What property-based testing just taught us | M1a |
+| 17 | The database as a second line of defence | M1b |
 
 ---
 
@@ -244,3 +245,23 @@ This is the "LLM proposes, code verifies" mantra applied to language.
 **In this project.** `tests/test_domain_types.py`. Property tests will carry the heaviest load in M2 (transfer quantity must never push a source below its reserve).
 
 **Check yourself.** Why do we compare `p.as_of.timestamp() == dt.timestamp()` rather than just truncating or ignoring the timezone?
+
+---
+
+## Lesson 17. The database as a second line of defence
+
+**The idea.** Our Python models already reject a negative quantity. So why also put `CHECK (quantity >= 0)` in the database? Because **code is not the only thing that talks to the database**: a future script, a bad migration, a hand-typed SQL fix at 2 a.m., or a bug in a different service. Rules that matter should be enforced at *every* layer that can be reached independently. If the Python layer is bypassed, the database still says no.
+
+We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL**, skipping all our Python validation, and asserts the database refuses them.
+
+**Migrations are code.** Alembic migrations are versioned, reviewable steps that evolve the schema. Two habits make them trustworthy:
+1. **Never trust autogenerate blindly.** It drafts a migration by diffing models against a database. We read it before committing.
+2. **Test for drift.** `test_migrations_match_models` fails if someone edits `models.py` without writing a migration. The tests build the database by running the *real* migrations, so if they are broken we find out immediately.
+
+**Append-only facts.** Stock readings are stored as snapshots keyed by `(facility, medicine, batch, as_of)`. Nothing is overwritten, so we can ask "what did we believe on Tuesday?" (`known_at`) and compare a facility's successive reports. That history is exactly the evidence needed to spot stale or inconsistent data, and to explain a recommendation later.
+
+**Test against the real thing.** Tests run on actual PostgreSQL, not a stand-in like SQLite, because behaviours we rely on (`DISTINCT ON`, `JSONB`, timezone-aware timestamps, CHECK enforcement) differ between engines. Each test runs in a transaction that is rolled back, so tests stay fast and isolated. In CI the database is **required** (`REQUIRE_DB=1`): a green build can never mean "the database tests were silently skipped".
+
+**The repository pattern.** Everything outside `db/repository.py` sees immutable domain objects, never SQLAlchemy rows. That keeps the business logic (M2) pure, testable without a database, and independent of the storage technology.
+
+**Check yourself.** If the "latest reading per batch" query returned *all* readings instead, which later feature would silently give wrong answers, and which test in `test_repository.py` would catch it?

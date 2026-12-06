@@ -10,6 +10,17 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 **Phase: Build, milestone M1 (domain model and synthetic world).** Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
+## Quick start (development)
+
+```bash
+uv sync                    # install dependencies
+make db-up                 # local PostgreSQL (or: docker compose up -d db)
+make migrate               # apply the schema
+make check                 # lint + strict types + tests (the quality gate)
+```
+
+Copy `.env.example` to `.env` for local settings. Never commit real keys.
+
 ## Where to start reading
 
 | Read this | To learn |
@@ -27,3 +38,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 - Every non-trivial decision goes in `docs/DECISIONS.md` *before* it is built.
 - Every concept worth understanding gets a note in `docs/LEARNING.md`.
 - No real patient data. No claims of integration with government systems without verified access.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE). All data in this repository is **synthetic**; policy rules are invented and labelled as such.

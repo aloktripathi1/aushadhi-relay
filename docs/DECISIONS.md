@@ -30,6 +30,8 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | D-020 | Hindi + English outward messages; facts only ever come from structured data | Accepted |
 | D-021 | Deliverables: public repo, deployed link, demo video | Accepted |
 | D-022 | Tooling: uv, ruff, mypy, pytest + hypothesis, Makefile, GitHub Actions | Accepted |
+| D-023 | Licence: Apache-2.0 | Accepted |
+| D-024 | Hosting on AWS (credits); start with a single-instance Docker Compose deployment | Accepted (approach), details at M8 |
 
 ---
 
@@ -194,6 +196,24 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 
 ---
 
+## D-023. Licence: Apache-2.0
+- **Status:** Accepted · 2026-12-06 (your answer to Q11)
+- **Decision:** Apache-2.0, using the official licence text verbatim in `LICENSE`; declared in `pyproject.toml`.
+- **Why it suits us:** permissive, includes an explicit patent grant, widely accepted by organisations that might later deploy or fork it (relevant to a government-facing project).
+- **Alternatives:** MIT (shorter, no patent grant); a source-available licence (discourages reuse).
+
+## D-024. Hosting on AWS (credits); start with a single-instance Docker Compose deployment
+- **Status:** Accepted for the direction · 2026-12-06 (you have AWS credits). Specific service choices are finalised at M8.
+- **Context:** Credits are finite and expire, there is no real traffic, and the public demo runs in demo mode (D-019), so load is tiny. We want a deployment that is cheap, reproducible and understandable.
+- **Direction:**
+  1. **Phase A (default):** one small instance (EC2 or Lightsail, ARM) running the same `docker compose` stack we use locally: app, Postgres, and a reverse proxy (Caddy) for automatic HTTPS. Same artefacts in dev and prod, so fewer surprises.
+  2. **Phase B (if time allows):** infrastructure-as-code (Terraform or CDK) so the whole deployment is one reviewable, repeatable command, a strong "deployable" signal.
+  3. **Not now:** ECS Fargate + RDS or App Runner. More "enterprise", but costlier and more setup than a demo needs. They remain the documented scale-up path.
+- **Guardrails:** an **AWS Budgets alarm** (like the LLM cap, a belt-and-braces limit), least-privilege IAM, secrets in SSM Parameter Store or env files that are never committed, automated backups of the DB volume.
+- **Access note:** I have no AWS credentials in this sandbox and shouldn't be given any in chat. I will write the deployment files and runbook; you run the apply step, or we set up a scoped credential through a secure form when we get there.
+
+---
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |
@@ -208,12 +228,13 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | Q8 | Team | Solo (yes) | D-015 |
 | Q9 | LLM budget | $3–4 max | D-019 |
 | ALL | Proposed decisions D-006 … D-017 | "Accept all" | all now Accepted |
+| Q10 | Hosting | AWS credits available | D-024 |
+| Q11 | Licence | Apache-2.0 | D-023 |
+| Q13 | OpenRouter key limit | Agreed to set a $4 limit on the key and keep it out of chat | D-019 |
 
 ## Pending decisions (need your input)
 
 | # | Question | Why it matters | My default if you have no preference |
 |---|---|---|---|
-| Q10 | **Hosting**: any hosting budget, or free tiers only? Any provider you already have an account with (Render, Fly.io, Railway, Vercel, Hugging Face Spaces, a VPS)? | M8 deployment; free tiers sleep when idle and have small DBs | Free tiers: a free web host + free managed Postgres, with a warm-up note in the README |
-| Q11 | **Licence** for the public repo (MIT, Apache-2.0, or all-rights-reserved with source visible) | Must be chosen before first public push | Apache-2.0 (patent grant, widely accepted) |
-| Q12 | **GitHub repo**: your username/org and repo name, and may I create it and push? (The sandbox is ephemeral, so an off-box copy is overdue.) | Backup, CI, public visibility | `aushadhi-relay`, created under your account only after you say go |
-| Q13 | **OpenRouter key hygiene**: please set a **credit limit of $4 on the key** in the OpenRouter dashboard, and never paste it in chat | Belt-and-braces for D-019 | n/a, this one is yours to do (needed by M4) |
+| Q12 | **GitHub repo creation.** You gave the name "Ausadhi-relay"; I assume that's a typo of *Aushadhi* and plan to use **`aushadhi-relay`** to match the package and docs (a rename later is cheap). GitHub is **not connected** to this session (no repos visible, the `gh` token is invalid). | Off-box backup, CI, public visibility | You: connect GitHub at claude.ai/connect-github, create an **empty public** repo, tell me its `owner/name`; then I attach it with `add_repo` and push |
+| Q14 | **AWS account details**: which region (for India users, `ap-south-1` Mumbai is the natural fit), and a domain name (optional; otherwise the instance's default hostname with a free HTTPS-capable name) | M8 | `ap-south-1`; no custom domain at first |

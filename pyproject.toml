@@ -3,10 +3,15 @@ name = "aushadhi-relay"
 version = "0.1.0"
 description = "Agentic system for investigating and resolving medicine shortages across public healthcare facilities."
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0",
 ]
 
 [dependency-groups]

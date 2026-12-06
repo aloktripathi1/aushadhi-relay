@@ -31,7 +31,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Project scaffold (uv, ruff, pytest, CI), Docker Compose Postgres, Alembic.
 - Domain entities and schema (including `as_of`/`confidence` on stock).
 - **Scenario generator:** a synthetic district + injected scenarios with ground truth.
-- Sub-steps: **M1a** scaffold + domain entities + quality gate (uv, ruff, mypy, pytest, CI) · **M1b** Postgres schema + migrations + repository layer · **M1c** synthetic world generator + labelled scenarios with ground truth.
+- Sub-steps: **M1a** scaffold + domain entities + quality gate ✔ · **M1b** Postgres schema + migrations + repository layer ✔ · **M1c** synthetic world generator + labelled scenarios with ground truth (next).
 - **Exit:** `make seed` produces a district; tests load it; ≥6 labelled scenarios exist.
 
 ### M2. Deterministic core and the rules-based baseline  ·  M
@@ -70,7 +70,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - **Exit:** metrics report vs. baselines; zero unauthorised actions across suite.
 
 ### M8. Deployment and demo package  ·  M
-- Containerised build, CI/CD, hosted staging with synthetic data, authentication, secrets, backups, basic monitoring and cost dashboards for LLM spend.
+- Containerised build, CI/CD, **AWS deployment** (D-024: single-instance Docker Compose + Caddy HTTPS first, IaC if time allows), authentication, secrets, backups, an **AWS Budgets alarm**, basic monitoring and a cost view for LLM spend.
 - **Demo mode** on the public deployment (recorded runs, rate limits, no live spend); live mode behind a toggle with its own tiny cap.
 - Scripted demo run (automatable with Playwright) → demo video; one-page architecture, results summary, honest limitations. Public README, licence, secret scan.
 - **Real-data readiness checklist:** what must be true (access, permissions, validated rules, domain review, security review) before touching live data. Deployment with *synthetic* data is straightforward; deployment with *real* data is a separate gate.
