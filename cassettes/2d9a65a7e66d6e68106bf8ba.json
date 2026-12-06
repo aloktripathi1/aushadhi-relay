@@ -52,13 +52,13 @@
   },
   "response": {
     "cached": false,
-    "content": "{\"headline_en\":\"Amoxicillin transfer for approval\",\"body_en\":\"A transfer of 560 units of Amoxicillin is requested from Sampleganj District Medical Store (synthetic) to PHC Sample-1.1 (synthetic). The recipient's need is 560 units. The transfer covers 2.0 days. The applicable rule is AP-2. The approver is store_manager.\",\"headline_hi\":\"अमोक्सिसिलिन स्थानांतरण स्वीकृति हेतु\",\"body_hi\":\"सैंपलगंज जिला मेडिकल स्टोर (synthetic) से PHC Sample-1.1 (synthetic) को अमोक्सिसिलिन की 560 इकाइयों के स्थानांतरण का अनुरोध है। प्राप्तकर्ता की आवश्यकता 560 इकाइयाँ है। इस स्थानांतरण से 2.0 दिनों की आपूर्ति होगी। लागू नियम AP-2 है। स्वीकृतकर्ता store_manager है।\"}",
+    "content": "{\"headline_en\":\"Amoxicillin transfer request: 560 units to PHC Sample-1.1 (synthetic)\",\"body_en\":\"The request is to transfer 560 units of Amoxicillin from Sampleganj District Medical Store (synthetic) to PHC Sample-1.1 (synthetic). The stated need is 560 units, which matches the number of units requested. The transfer is expected to cover 2.0 days. The applicable rule is AP-2. The approver listed for this decision is the store manager.\",\"headline_hi\":\"एमोक्सिसिलिन हस्तांतरण अनुरोध: PHC Sample-1.1 (synthetic) को 560 इकाई\",\"body_hi\":\"अनुरोध यह है कि Sampleganj District Medical Store (synthetic) से PHC Sample-1.1 (synthetic) को एमोक्सिसिलिन की 560 इकाई हस्तांतरित की जाएँ। बताई गई आवश्यकता 560 इकाई है, जो अनुरोधित इकाइयों की संख्या से मेल खाती है। इससे 2.0 दिन की आपूर्ति होने का अनुमान है। लागू नियम AP-2 है। इस निर्णय के लिए सूचीबद्ध स्वीकृतकर्ता स्टोर प्रबंधक है।\"}",
     "model": "anthropic/claude-haiku-5.5",
-    "provider_id": "gen-1796533406-v4yQQTwMfQAz8bl5sNwM",
+    "provider_id": "gen-1796534781-L9trXgc0Kcpg9SwHQLhf",
     "tool_calls": [],
     "usage": {
-      "completion_tokens": 1138,
-      "cost_usd": 0.0006215,
+      "completion_tokens": 767,
+      "cost_usd": 0.000436,
       "prompt_tokens": 525
     }
   }

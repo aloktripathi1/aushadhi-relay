@@ -164,59 +164,59 @@
     "cached": false,
     "content": null,
     "model": "anthropic/claude-haiku-5.5",
-    "provider_id": "gen-1796533346-CUkdsNG7zTjNgK6EBPrH",
+    "provider_id": "gen-1796534728-AKVBoukAMcjQGHQ7HBUS",
     "tool_calls": [
       {
         "arguments": {},
-        "id": "toolu_014dP33bBVt7PE23U4Edu4d1",
+        "id": "toolu_013vZfDRZ66mdXjR4qhJm2PU",
         "name": "get_assessment"
       },
       {
         "arguments": {
           "facility_id": "phc-01-01"
         },
-        "id": "toolu_01TB8PiGE2BaxP3MGgibWLwk",
+        "id": "toolu_01EySnSCvZzRpQbvRhWHXaVZ",
         "name": "get_stock"
       },
       {
         "arguments": {
           "facility_id": "phc-01-01"
         },
-        "id": "toolu_01AzDcrg6CXr98Ee72f6eKwq",
+        "id": "toolu_013xPvACUt1FXvTF2Gy2Jzoh",
         "name": "get_consumption"
       },
       {
         "arguments": {
           "facility_id": "phc-01-01"
         },
-        "id": "toolu_01NbrMtuDbos3Xq3pNoSRLa1",
+        "id": "toolu_01SWjta3woeak4rCx67ZEJmi",
         "name": "get_orders"
       },
       {
         "arguments": {
           "facility_id": "phc-01-01"
         },
-        "id": "toolu_01Nq7kWYAEpkyabHFevAShXJ",
+        "id": "toolu_018tHmMuHkc3kHnFm8Mx7417",
         "name": "get_notes"
       },
       {
         "arguments": {
           "facility_id": "chc-01"
         },
-        "id": "toolu_01BRZWPR2JY3wQYS3dfjVpp5",
+        "id": "toolu_01NAFgGmGdGDnBjFYhCZirfH",
         "name": "get_stock"
       },
       {
         "arguments": {
           "facility_id": "chc-01"
         },
-        "id": "toolu_01CrXwkSK92XxXNwSVVjLk2Q",
+        "id": "toolu_01FxTsdmwPJE6thd86kSwdUd",
         "name": "get_orders"
       }
     ],
     "usage": {
-      "completion_tokens": 430,
-      "cost_usd": 0.0003883,
+      "completion_tokens": 428,
+      "cost_usd": 0.0003873,
       "prompt_tokens": 1733
     }
   }

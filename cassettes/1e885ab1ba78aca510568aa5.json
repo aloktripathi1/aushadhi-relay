@@ -52,13 +52,13 @@
   },
   "response": {
     "cached": false,
-    "content": "{\"headline_en\":\"Amoxicillin transfer for approval\",\"body_en\":\"Proposed transfer of 560 units of Amoxicillin from CHC Sample-1 (synthetic) to PHC Sample-1.1 (synthetic). The recipient need is 560 units, and the transfer covers 2.0 days. Rule AP-3 applies. Approver: chc_medical_officer.\",\"headline_hi\":\"एमोक्सिसिलिन हस्तांतरण स्वीकृति के लिए\",\"body_hi\":\"CHC Sample-1 (synthetic) से PHC Sample-1.1 (synthetic) को एमोक्सिसिलिन की 560 इकाइयों के हस्तांतरण का प्रस्ताव है। प्राप्तकर्ता की आवश्यकता 560 इकाइयाँ है, और यह हस्तांतरण 2.0 दिनों के लिए पर्याप्त है। नियम AP-3 लागू होता है। अनुमोदक: chc_medical_officer.\"}",
+    "content": "{\"headline_en\":\"Amoxicillin Transfer: Summary for Approval\",\"body_en\":\"A transfer of 560 units of Amoxicillin is proposed from CHC Sample-1 (synthetic) to PHC Sample-1.1 (synthetic). The recipient's need is 560 units, which matches the proposed quantity. The transfer covers 2.0 days. Rule applied: AP-3. Approver: chc_medical_officer. Please approve or reject the transfer.\",\"headline_hi\":\"एमोक्सिसिलिन स्थानांतरण: स्वीकृति हेतु सारांश\",\"body_hi\":\"CHC Sample-1 (synthetic) से PHC Sample-1.1 (synthetic) को Amoxicillin की 560 इकाइयों के स्थानांतरण का प्रस्ताव है। प्राप्तकर्ता की आवश्यकता 560 इकाई है, जो प्रस्तावित मात्रा के बराबर है। यह स्थानांतरण 2.0 दिनों तक का कवरेज देता है। लागू नियम: AP-3। अनुमोदक: chc_medical_officer। कृपया स्थानांतरण को स्वीकृत या अस्वीकृत करें।\"}",
     "model": "anthropic/claude-haiku-5.5",
-    "provider_id": "gen-1796533362-PeXHyEbP70eiFFcRTUyK",
+    "provider_id": "gen-1796534742-f0QIETZVRxR1bBtCsPEZ",
     "tool_calls": [],
     "usage": {
-      "completion_tokens": 932,
-      "cost_usd": 0.0005186,
+      "completion_tokens": 1070,
+      "cost_usd": 0.0005876,
       "prompt_tokens": 526
     }
   }
