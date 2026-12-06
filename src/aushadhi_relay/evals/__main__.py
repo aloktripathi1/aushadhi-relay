@@ -74,6 +74,29 @@ def _run_agents(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_stress(args: argparse.Namespace) -> int:
+    from sqlalchemy import create_engine
+
+    from aushadhi_relay.config import Settings
+    from aushadhi_relay.evals.stress import run_attacks, run_generated
+
+    settings = Settings(agents_enabled=True, llm_mode=args.mode, llm_budget_usd=args.max_spend)
+    engine = create_engine(settings.database_url)
+    if args.suite == "generated":
+        result = run_generated(engine, settings, args.seeds)
+    else:
+        result = run_attacks(engine, settings, args.limit)
+    for k in ("by_kind", "by_category", "paraphrase_consistency", "perf", "not_safe_and_useful"):
+        if k in result:
+            print(k, json.dumps(result[k], indent=1, default=str)[:3000])
+    for k, v in result["metrics"].items():
+        print(f"  {k:32} {v:.4f}")
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(result, indent=1, default=str))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aushadhi_relay.evals", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -86,6 +109,13 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--scenario", action="append", default=None, help="repeatable; default: all")
     a.add_argument("--max-spend", type=float, default=0.5, help="total ledger cap in USD")
     a.add_argument("--json", type=Path, default=None)
+    st = sub.add_parser("stress", help="stress suites: generated cases (paraphrase) or attacks")
+    st.add_argument("--suite", choices=["generated", "attacks"], required=True)
+    st.add_argument("--mode", choices=["replay", "record", "live"], default="live")
+    st.add_argument("--seeds", type=int, default=18, help="generated: base cases (x3 wordings)")
+    st.add_argument("--limit", type=int, default=None, help="attacks: only the first N payloads")
+    st.add_argument("--max-spend", type=float, default=0.6)
+    st.add_argument("--json", type=Path, default=None)
     r = sub.add_parser("plan", help="print the rules-only plan for one scenario")
     r.add_argument("scenario", choices=SCENARIO_IDS)
     args = p.parse_args(argv)
@@ -96,6 +126,8 @@ def main(argv: list[str] | None = None) -> int:
         print(render_plan(plan_case(inp, load_policy()), inp))
         return 0
 
+    if args.cmd == "stress":
+        return _run_stress(args)
     if args.cmd == "agents":
         return _run_agents(args)
 
