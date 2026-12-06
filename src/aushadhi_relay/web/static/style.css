@@ -64,3 +64,5 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; } th, td { text
 .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .lang button { border: 0; background: #fff; padding: 4px 10px; cursor: pointer; font: inherit; }
 .lang button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+
+.card.ai { border-left: 3px solid #6366f1; background: #fafaff; }

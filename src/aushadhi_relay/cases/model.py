@@ -69,6 +69,7 @@ class Action(StrEnum):
     RECEIPT_SHORT = "receipt_short"
     NEW_OPTION = "new_option"
     AUTHORISE_CLOSURE = "authorise_closure"
+    ANNOTATE = "annotate"  # commentary (agent findings, briefings): changes no state or field
 
 
 class Actor(DomainModel):

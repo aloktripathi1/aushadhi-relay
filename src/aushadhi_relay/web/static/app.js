@@ -143,6 +143,8 @@ async function renderCase(app, id) {
     h("p", { class: "muted" }, `Case ${c.case_id} · needs ${c.need_qty} units · opened ${when(c.opened_at)}`),
     c.required_approver ? h("p", { class: "small" }, `Approver: ${human(c.required_approver)} (rule ${c.approver_rule_id})` + (c.approved_by ? ` · approved by ${c.approved_by}` : "")) : null));
   if (v.plan) wrap.append(planCard(v.plan));
+  const ai = assistantCard(v.insights || {});
+  if (ai) wrap.append(ai);
   if (v.my_actions.length) wrap.append(actionsCard(c, v));
   wrap.append(h("div", { class: "card" }, h("h2", {}, "What happened (audit trail)"), timeline(v.events)));
   app.replaceChildren(wrap);
@@ -157,6 +159,30 @@ function planCard(p) {
     p.requires_verification.length ? h("div", { class: "notice" }, "Verify stock physically first at: " + p.requires_verification.map(fname).join(", ")) : null,
     h("h3", {}, "Trade-offs"), h("ul", {}, p.tradeoffs.map((t) => h("li", { class: "small" }, t))),
     h("p", { class: "small muted" }, `Approver rule ${p.approver_rule_id}: ${p.approver_rule}`));
+}
+
+// What the AI agents said. Always labelled, always secondary to the verified plan above:
+// agents explain and choose among verified options; they never approve or change quantities.
+function assistantCard(ins) {
+  const parts = [];
+  const b = ins.briefing;
+  if (b) {
+    const hi = state.lang === "hi";
+    parts.push(h("div", {}, h("strong", {}, hi ? b.headline_hi : b.headline_en), h("p", { class: "small" }, hi ? b.body_hi : b.body_en),
+      h("span", { class: "muted small" }, b.source === "agent" ? "Drafted by AI; check against the plan above." : "Standard summary (AI unavailable).")));
+  }
+  const inv = ins.investigation;
+  if (inv) parts.push(h("div", {}, h("h3", {}, "Why it happened (AI analysis)"),
+    h("p", { class: "small" }, `${human(inv.root_cause)} · confidence ${Math.round(inv.confidence * 100)}%. ${inv.summary}`),
+    (inv.evidence || []).map((e) => h("div", { class: "small muted" }, `• ${e.claim} `, h("span", { class: "mono" }, e.ref)))));
+  const pc = ins.plan_choice;
+  if (pc) parts.push(h("div", {}, h("h3", {}, "Why this option (AI planner)"),
+    h("p", { class: "small" }, pc.rationale + (pc.chosen_rank > 1 ? ` (rules' default was ${pc.rules_first_choice})` : "")),
+    (pc.concerns || []).map((t) => h("div", { class: "small" }, "⚠ " + t)),
+    (pc.evidence || []).map((e) => h("div", { class: "small muted" }, `• ${e.claim} `, h("span", { class: "mono" }, e.ref)))));
+  if (ins.agent_fallback) parts.push(h("div", { class: "notice small" }, `AI step skipped (${ins.agent_fallback.agent}); the deterministic rules were used.`));
+  if (!parts.length) return null;
+  return h("div", { class: "card ai" }, h("div", { class: "row spread" }, h("h2", {}, "Assistant notes"), h("span", { class: "badge" }, "AI · advisory only")), parts);
 }
 
 function actionsCard(c, v) {
@@ -194,6 +220,12 @@ function describe(e) {
   }
   if (e.action === "sources_found") for (const s of p.sources || []) bits.push(`${fname(s.facility_id)}: ${human(s.eligibility)}, ${s.transferable_qty} transferable. ${s.calc}`);
   if (e.action === "submit_plan") bits.push(`Option ${p.option_id}: ${p.total_qty} units from ${(p.source_ids || []).map(fname).join(", ")}. Approver: ${human(p.required_approver)} (${p.approver_rule_id}). Independent check: ${p.verifier_violations.length ? "FAILED" : "passed"}.`);
+  if (e.action === "annotate") {
+    if (p.kind === "investigation") bits.push(`AI analysis: ${human(p.root_cause)} (${Math.round(p.confidence * 100)}%). ${p.summary}`);
+    else if (p.kind === "plan_choice") bits.push(`AI planner chose ${p.option_id}: ${p.rationale}`);
+    else if (p.kind === "briefing") bits.push(p.headline_en);
+    else if (p.kind === "agent_fallback") bits.push(`${p.agent} unavailable: ${p.reason}`);
+  }
   if (e.action === "confirm_receipt") bits.push(`Received ${p.received_qty} units.`);
   return bits.filter(Boolean);
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -257,3 +258,25 @@ def test_console_is_served_and_never_uses_innerhtml(client: TestClient) -> None:
     src = Path(__file__).resolve().parent.parent / "src/aushadhi_relay/web/static/app.js"
     # Record text is data, not markup: the console must build the DOM with textContent only.
     assert "innerHTML" not in src.read_text() and "insertAdjacentHTML" not in src.read_text()
+
+
+# ------------------------------------------------ agents are optional and fail safe
+def test_with_agents_on_but_no_recordings_the_case_runs_on_rules_and_says_so(
+    seeded: Engine, tmp_path: Path
+) -> None:
+    with seeded.begin() as conn:
+        conn.execute(text("TRUNCATE case_event, shortage_case, llm_call CASCADE"))
+    settings = Settings(
+        demo_mode=True, agents_enabled=True, llm_mode="replay", cassette_dir=str(tmp_path)
+    )
+    client = TestClient(create_app(seeded, settings, clock=lambda: NOW))
+    cid = open_case(client)
+    officer = login(client, "u-district")
+    body = client.get(f"/cases/{cid}", headers=officer).json()
+    assert body["case"]["state"] == "awaiting_approval" and body["plan"]["total_qty"] == 560
+    assert {"agent_fallback", "briefing"} <= set(body["insights"])
+    assert body["insights"]["briefing"]["source"] == "template"
+    assert body["insights"]["briefing"]["body_hi"]  # bilingual even without the model
+    with seeded.connect() as conn:  # every attempted call is on the ledger, at zero cost
+        cost = conn.execute(text("SELECT coalesce(sum(cost_usd), 0) FROM llm_call")).scalar_one()
+    assert cost == 0

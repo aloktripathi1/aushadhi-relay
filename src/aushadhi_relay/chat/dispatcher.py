@@ -15,6 +15,8 @@ def chat_observer(session: Session):  # type: ignore[no-untyped-def]
     store, cases, inventory = ChatStore(session), CaseStore(session), InventoryRepository(session)
 
     def on_event(case: Case, event: CaseEvent) -> None:
+        if event.action is Action.ANNOTATE:
+            return  # commentary must not supersede an open question or send anything
         store.supersede_open(case.case_id)
         plan = next(
             (

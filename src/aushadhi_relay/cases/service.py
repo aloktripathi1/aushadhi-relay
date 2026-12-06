@@ -9,8 +9,9 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -20,6 +21,7 @@ from aushadhi_relay.cases.model import (
     SYSTEM_ACTOR,
     Action,
     Actor,
+    ActorKind,
     Case,
     CaseEvent,
     CaseState,
@@ -30,6 +32,46 @@ from aushadhi_relay.db.case_store import CaseStore
 from aushadhi_relay.db.inputs import load_case_inputs
 from aushadhi_relay.domain import Classification
 from aushadhi_relay.policy import Policy
+
+
+@dataclass(frozen=True)
+class Annotation:
+    """Commentary an automation hook wants recorded (never a decision)."""
+
+    actor: Actor
+    payload: dict[str, Any]
+    reason: str = ""
+    evidence_refs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Finding:
+    root_cause: str | None  # None: the hook failed and the rules' cause stands
+    notes: list[Annotation] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Choice:
+    option_id: str | None  # None: the hook failed and the rules' first option stands
+    notes: list[Annotation] = field(default_factory=list)
+    extra: dict[str, Any] = field(default_factory=dict)  # recorded on the plan event
+
+
+class AutomationHooks(Protocol):
+    """Where LLM agents plug in. They can annotate and choose among verified options only.
+
+    A hook that fails returns `None` fields plus an explanatory annotation: the case then
+    proceeds on the deterministic rules (graceful degradation, D-006).
+    """
+
+    def investigate(self, case: Case, inputs: CaseInputs, plan: CasePlan) -> Finding: ...
+
+    def choose(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, options: list[ResolutionOption]
+    ) -> Choice: ...
+
+    def brief(self, case: Case, inputs: CaseInputs, facts: dict[str, Any]) -> list[Annotation]: ...
+
 
 InputsLoader = Callable[[str, str, datetime], CaseInputs]
 Observer = Callable[[Case, CaseEvent], None]
@@ -55,7 +97,9 @@ class CaseService:
         policy: Policy,
         loader: InputsLoader | None = None,
         observers: Sequence[Observer] = (),
+        hooks: AutomationHooks | None = None,
     ) -> None:
+        self._hooks = hooks
         self._store = CaseStore(session)
         self._policy = policy
         self._observers = tuple(observers)  # e.g. Field Chat; run in the same transaction
@@ -141,6 +185,22 @@ class CaseService:
         )
         return self._commit(case, event)
 
+    def annotate(self, case_id: str, note: Annotation, now: datetime) -> Case:
+        return self.act(
+            case_id,
+            Action.ANNOTATE,
+            note.actor,
+            now,
+            reason=note.reason,
+            payload=note.payload,
+            evidence_refs=note.evidence_refs,
+        )
+
+    def _annotate_all(self, case: Case, notes: Sequence[Annotation], now: datetime) -> Case:
+        for note in notes:
+            case = self.annotate(case.case_id, note, now)
+        return case
+
     def _commit(self, before: Case, event: CaseEvent) -> Case:
         after = apply(before, event)
         self._store.append(before, event, after)
@@ -152,7 +212,12 @@ class CaseService:
             observer(case, event)
 
     def submit_plan(
-        self, case_id: str, option: ResolutionOption, actor: Actor, now: datetime
+        self,
+        case_id: str,
+        option: ResolutionOption,
+        actor: Actor,
+        now: datetime,
+        extra: Mapping[str, Any] | None = None,
     ) -> Case:
         """Verify `option` independently, name its approver, and put it before a human.
 
@@ -184,6 +249,8 @@ class CaseService:
             "approver_rule_id": approver.rule_id,
             "approver_rule": approver.description,
         }
+        for key, value in (extra or {}).items():  # who chose it and why: never overrides facts
+            payload.setdefault(key, value)
         refs = [f"stock:{ln.source_id}:{ln.batch_no}" for ln in option.lines]
         return self.act(
             case_id, Action.SUBMIT_PLAN, actor, now, payload=payload, evidence_refs=refs
@@ -239,13 +306,19 @@ class CaseService:
             return self.act(case.case_id, Action.BEGIN_INVESTIGATION, actor, now)
         if state is CaseState.INVESTIGATING:
             rc = plan.root_cause
+            finding = Finding(None)
+            if self._hooks is not None:
+                finding = self._hooks.investigate(case, inputs, plan)
+                case = self._annotate_all(case, finding.notes, now)
             return self.act(
                 case.case_id,
                 Action.RECORD_FINDINGS,
                 actor,
                 now,
                 payload={
-                    "root_cause": rc.primary.value,
+                    "root_cause": finding.root_cause or rc.primary.value,
+                    "rules_root_cause": rc.primary.value,
+                    "root_cause_by": "agent" if finding.root_cause else "rules",
                     "findings": [
                         {"cause": f.cause.value, "evidence": list(f.evidence)} for f in rc.findings
                     ],
@@ -282,7 +355,7 @@ class CaseService:
             nxt = self._untried(case, plan)
             if not nxt:  # pragma: no cover  (guarded by SOURCING / REPLANNING)
                 return self.act(case.case_id, Action.OPTIONS_EXHAUSTED, actor, now)
-            return self.submit_plan(case.case_id, nxt[0], actor, now)
+            return self._plan_step(case, inputs, plan, nxt, actor, now)
         if state is CaseState.REPLANNING:
             if self._untried(case, plan):
                 return self.act(case.case_id, Action.REPLAN, actor, now)
@@ -306,6 +379,47 @@ class CaseService:
                 reason="received less than the approved quantity",
             )
         raise AssertionError(f"no automatic step from {state}")  # pragma: no cover
+
+    def _plan_step(
+        self,
+        case: Case,
+        inputs: CaseInputs,
+        plan: CasePlan,
+        options: list[ResolutionOption],
+        actor: Actor,
+        now: datetime,
+    ) -> Case:
+        chosen, extra, submitter = options[0], {}, actor
+        if self._hooks is not None:
+            choice = self._hooks.choose(case, inputs, plan, options)
+            case = self._annotate_all(case, choice.notes, now)
+            by_id = {o.option_id: o for o in options}
+            if choice.option_id in by_id:  # only ever one of the verified, untried options
+                chosen, extra = by_id[choice.option_id], dict(choice.extra)
+                submitter = next(
+                    (n.actor for n in choice.notes if n.actor.kind is ActorKind.AGENT), actor
+                )
+        case = self.submit_plan(case.case_id, chosen, submitter, now, extra)
+        if self._hooks is not None:
+            facts = self._briefing_facts(case, inputs, plan, chosen)
+            case = self._annotate_all(case, self._hooks.brief(case, inputs, facts), now)
+        return case
+
+    def _briefing_facts(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, option: ResolutionOption
+    ) -> dict[str, Any]:
+        names = {fid: f.name for fid, f in inputs.facilities.items()}
+        cover = plan.assessment.reported_cover_days
+        return {
+            "medicine": inputs.medicine.name,
+            "recipient": inputs.recipient.name,
+            "units": option.total_qty,
+            "need": option.need_qty,
+            "cover_days": "unknown" if cover is None else f"{cover:.1f}",
+            "sources": ", ".join(names.get(s, s) for s in option.source_ids),
+            "rule": case.approver_rule_id or "",
+            "approver": case.required_approver.value if case.required_approver else "",
+        }
 
     def _untried(self, case: Case, plan: CasePlan) -> list[ResolutionOption]:
         """Verified options not yet put before an approver, best first."""

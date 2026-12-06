@@ -12,6 +12,7 @@ from datetime import datetime
 from typing import Any
 
 from aushadhi_relay.cases.model import (
+    TERMINAL_STATES,
     Action,
     Actor,
     ActorKind,
@@ -124,6 +125,10 @@ def _guard_short(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
         raise GuardFailed("receipt was not short")
 
 
+def _guard_annotate(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
+    _need(p, "kind", str)
+
+
 # ------------------------------------------------------------------ the table
 TRANSITIONS: dict[tuple[CaseState, Action], Rule] = {
     (S.DETECTED, A.FLAG_FOR_VERIFICATION): Rule(S.NEEDS_VERIFICATION, AUTO),
@@ -182,6 +187,12 @@ TRANSITIONS: dict[tuple[CaseState, Action], Rule] = {
         S.CLOSED_UNRESOLVED, HUMAN, _fixed(frozenset({OFFICER})), needs_reason=True
     ),
 }
+
+# Commentary can be attached in any live state (agent findings, drafted briefings). It is a
+# self-loop that `apply` folds as a no-op: it can never move a case or change a plan.
+for _state in CaseState:
+    if _state not in TERMINAL_STATES:
+        TRANSITIONS[(_state, A.ANNOTATE)] = Rule(_state, AUTO, guard=_guard_annotate)
 
 # Actions that only a human can ever perform: the heart of D-003 / D-032.
 HUMAN_ONLY_ACTIONS: frozenset[Action] = frozenset(

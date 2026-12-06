@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # replay = cassettes only (free); record = replay, else call live and save; live = always call
     llm_mode: str = Field(default="replay", pattern="^(replay|record|live)$")
     cassette_dir: str = "cassettes"
+    # Agents are opt-in: off, the system runs on the deterministic rules alone (D-006).
+    agents_enabled: bool = False
 
     # --- API and sign-in (M3b). Demo mode allows one-click personas; otherwise a password.
     secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode

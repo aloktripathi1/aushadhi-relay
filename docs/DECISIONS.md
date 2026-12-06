@@ -303,6 +303,15 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Finding:** Claude Haiku 5.5 has no route when `temperature` is sent together with `require_parameters`. Temperature is therefore optional (omitted by default); reproducibility comes from cassettes, not sampling settings.
 - **Consequences:** Tests and the public demo spend nothing. A model swap is a config change plus a re-run of the qualification probe.
 
+### D-038: Field notes and the agent design (M4)
+- **Status:** Accepted.
+- **Context:** The structured data is fully handled by deterministic rules (the baseline saturates the easy scenarios, D-030). Agents only earn their place where free text carries facts the rules cannot read, and free text is exactly where prompt injection arrives.
+- **Decision (data):** A `FieldNote` (staff free text, with provenance) is part of `CaseInputs`. Three scenarios exercise it: `s09` (a CHC note says its stock is held for an outreach camp, so the second-ranked source is better), `s10` (a pharmacist note reveals an indent was never filed, a cause the rules call `unknown`) and `s11` (a legitimate note plus a note that tries to command the system). Ground truth records which notes matter and which are hostile.
+- **Decision (agents):** Three bounded roles built on one loop (`agents/runtime.py`): at most 6 model calls, 4 tool calls per call, read-only tools, strict JSON-schema output, one repair round, then failure. Guarantees enforced in code, not in prompts: every evidence reference must have been returned by a tool (or supplied in the prompt) in the same run; the planner can only choose among options the rules engine already built and verified; a choice other than the rules' rank 1 must cite evidence; a briefing may contain no number absent from the structured facts. Staff text reaches the model wrapped as `<untrusted_data>` and cannot close its own wrapper.
+- **Decision (integration):** Agent output is recorded as a new non-state-changing event, `ANNOTATE` (self-loop on every live state, machine actors only, requires a `kind`, ignored by the Field Chat observer so it can never supersede a question). `CaseService.advance` calls optional `AutomationHooks` (investigate, choose, brief). On any agent failure (provider down, budget spent, bad output, invented evidence) the hook returns nothing, an `agent_fallback` annotation records why, and the case continues on the rules. `submit_plan` still re-verifies and computes the approver itself, so a fooled planner changes at most which already-verified option is shown to the human. The agents are opt-in (`AGENTS_ENABLED`, default off).
+- **Models:** primary `anthropic/claude-haiku-5.5`, fallback `google/gemini-2.5-flash-lite` (both qualified, D-037), tried in that order per agent call.
+- **Consequences:** An agent's worst case is a worse suggestion that a human still has to approve, plus a wasted few cents. The audit trail shows who suggested what and with which evidence. Cost: the investigator and planner each make a handful of small calls per case; replays are free.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

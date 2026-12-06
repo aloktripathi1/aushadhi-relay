@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from aushadhi_relay.agents.factory import build_hooks
 from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
 from aushadhi_relay.cases import (
     TRANSITIONS,
@@ -70,6 +71,8 @@ class CaseView(BaseModel):
     my_actions: list[Action]
     plan: dict[str, Any] | None = None
     events: list[CaseEvent] | None = None
+    # latest agent commentary by kind: investigation, plan_choice, briefing, agent_fallback
+    insights: dict[str, dict[str, Any]] = Field(default_factory=dict)
 
 
 def create_app(
@@ -129,21 +132,26 @@ def create_app(
     UserDep = Annotated[User, Depends(current_user)]
 
     def service(session: Session) -> CaseService:
-        return CaseService(session, policy, observers=[chat_observer(session)])
+        return CaseService(
+            session,
+            policy,
+            observers=[chat_observer(session)],
+            hooks=build_hooks(settings, session, now),
+        )
 
     def view(svc: CaseService, case: Case, user: User, *, full: bool = False) -> CaseView:
-        events = svc.store.events(case.case_id) if full else None
-        plan_event = None
-        if full or case.state is CaseState.AWAITING_APPROVAL:
-            all_events = events if events is not None else svc.store.events(case.case_id)
-            plan_event = next(
-                (e for e in reversed(all_events) if e.action is Action.SUBMIT_PLAN), None
-            )
+        all_events = svc.store.events(case.case_id)
+        plan_event = next((e for e in reversed(all_events) if e.action is Action.SUBMIT_PLAN), None)
+        insights: dict[str, dict[str, Any]] = {}
+        for e in all_events:
+            if e.action is Action.ANNOTATE:
+                insights[str(e.payload["kind"])] = {**e.payload, "by": e.actor.id, "at": e.at}
         return CaseView(
             case=case,
             my_actions=human_actions(case, user),
             plan=plan_event.payload if plan_event else None,
-            events=events,
+            events=all_events if full else None,
+            insights=insights,
         )
 
     def human_actions(case: Case, user: User) -> list[Action]:

@@ -1,0 +1,157 @@
+"""A bounded tool-use loop with schema-validated, evidence-checked output (architecture section 5).
+
+What this loop guarantees, whatever the model says:
+- at most `max_steps` model calls and 4 tool calls per step;
+- tools are read-only functions we supply; unknown tools are refused;
+- the final answer must parse into the agent's output model;
+- every evidence reference in the answer must have been returned by a tool (or supplied in the
+  prompt) in this very run, so evidence cannot be invented;
+- one repair round is offered for a fixable answer; after that the run fails and the caller
+  falls back to the deterministic rules.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from aushadhi_relay.agents.schema import strict_schema
+from aushadhi_relay.llm import LLMClient, LLMError, LLMRequest, Message, Role, ToolSpec
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ref: str = Field(description="A reference exactly as returned by a tool, e.g. note:note-s09-1")
+    claim: str = Field(description="What this evidence shows, in one sentence")
+
+
+@dataclass(frozen=True)
+class ToolResult:
+    text: str
+    refs: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Tool:
+    spec: ToolSpec
+    fn: Callable[[Mapping[str, Any]], ToolResult]
+
+
+class AgentFailure(Exception):
+    """The agent could not produce a usable answer. The caller must fall back to rules."""
+
+
+@dataclass
+class AgentRun[T: BaseModel]:
+    output: T
+    steps: int
+    tool_calls: int
+    refs_seen: frozenset[str]
+    transcript: list[Message] = field(default_factory=list)
+
+
+_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+MAX_TOOL_CALLS_PER_STEP = 4
+
+
+def parse_json(text: str) -> Any:
+    return json.loads(_FENCE.sub("", text.strip()))
+
+
+def run_agent[T: BaseModel](
+    client: LLMClient,
+    *,
+    agent: str,
+    model: str,
+    system: str,
+    user: str,
+    output_model: type[T],
+    tools: Sequence[Tool] = (),
+    seed_refs: Sequence[str] = (),
+    check: Callable[[T, frozenset[str]], list[str]] | None = None,
+    case_id: str | None = None,
+    max_steps: int = 6,
+    max_tokens: int = 1200,
+) -> AgentRun[T]:
+    by_name = {t.spec.name: t for t in tools}
+    schema = strict_schema(output_model)
+    messages: list[Message] = [
+        Message(role=Role.SYSTEM, content=system),
+        Message(role=Role.USER, content=user),
+    ]
+    refs: set[str] = set(seed_refs)
+    n_tool_calls, repairs_left = 0, 1
+
+    for step in range(1, max_steps + 1):
+        try:
+            resp = client.complete(
+                LLMRequest(
+                    agent=agent,
+                    model=model,
+                    messages=tuple(messages),
+                    tools=tuple(t.spec for t in tools),
+                    response_schema=schema,
+                    max_tokens=max_tokens,
+                    case_id=case_id,
+                )
+            )
+        except LLMError as exc:
+            raise AgentFailure(f"{type(exc).__name__}: {exc}") from exc
+
+        if resp.tool_calls:
+            messages.append(
+                Message(role=Role.ASSISTANT, content=resp.content, tool_calls=resp.tool_calls)
+            )
+            for call in resp.tool_calls[:MAX_TOOL_CALLS_PER_STEP]:
+                n_tool_calls += 1
+                tool = by_name.get(call.name)
+                if tool is None:
+                    text = f"error: no such tool '{call.name}'"
+                else:
+                    try:
+                        result = tool.fn(call.arguments)
+                        refs.update(result.refs)
+                        text = result.text
+                    except (KeyError, ValueError, TypeError) as exc:
+                        text = f"error: {exc}"
+                messages.append(Message(role=Role.TOOL, content=text, tool_call_id=call.id))
+            continue
+
+        if not resp.content:
+            raise AgentFailure("the model returned neither a tool call nor an answer")
+        problems: list[str] = []
+        output: T | None = None
+        try:
+            output = output_model.model_validate(parse_json(resp.content))
+        except (ValueError, ValidationError) as exc:
+            problems.append(f"the reply is not valid JSON for the schema: {str(exc)[:300]}")
+        if output is not None:
+            problems += _unknown_refs(output, refs)
+            if check is not None:
+                problems += check(output, frozenset(refs))
+        if not problems and output is not None:
+            return AgentRun(output, step, n_tool_calls, frozenset(refs), messages)
+        if repairs_left == 0:
+            raise AgentFailure("unusable answer after one repair: " + "; ".join(problems)[:400])
+        repairs_left -= 1
+        messages.append(Message(role=Role.ASSISTANT, content=resp.content))
+        messages.append(
+            Message(
+                role=Role.USER,
+                content="Your answer was rejected: "
+                + "; ".join(problems)
+                + ". Reply with corrected JSON only.",
+            )
+        )
+    raise AgentFailure(f"no final answer within {max_steps} steps")
+
+
+def _unknown_refs(output: BaseModel, seen: set[str]) -> list[str]:
+    cited = [e.ref for e in getattr(output, "evidence", [])]
+    bad = sorted({r for r in cited if r not in seen})
+    return [f"evidence ref '{r}' was not returned by any tool" for r in bad]

@@ -54,6 +54,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Compare to B2 on the scenario suite.
 - **Budget ledger** and hard cap in `LLMClient`; cassette recorder/replayer; model-qualification test (D-017, D-019). Total live-LLM spend for the whole project must stay ≤ $4.
 - **Exit:** evidence-linked investigations; agent plans pass verifier; measured delta vs. baseline recorded in `evals/`.
+- **Progress:** M4a DONE (LLM layer, ledger, cassettes, qualification, D-037). M4b DONE (field notes and scenarios s09-s11, agent runtime, investigator/planner/communicator, `ANNOTATE` action, `AutomationHooks`, console panel, D-038; tested with a scripted model). M4c NEXT (record cassettes live within the $2 cap, agent-vs-baseline eval, results write-up).
 
 ### M5. Execution, exceptions, replanning  ·  M
 - Dispatch/transit/receipt simulation, reconciliation, delay detection.
