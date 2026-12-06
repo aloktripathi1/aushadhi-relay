@@ -295,6 +295,14 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Alternatives:** real WhatsApp/SMS (no sandbox access, cost, compliance); free-text chat parsed by an LLM (non-deterministic authority).
 - **Consequences:** The chat channel is demonstrable offline. A real WhatsApp/SMS gateway later only replaces the rendering/transport, not the decision path.
 
+## D-037. LLM layer: one interface, OpenRouter behind it, cassettes and a ledger around it; Haiku 5.5 primary
+- **Status:** Accepted · 2026-12-06
+- **Context:** M4 needs language-model access that is safe (D-006), auditable (NFR-AUD-02), cheap (D-019) and testable offline (D-017). The owner's OpenRouter key is limited to **$2**, so $2 (not $4) is the effective cap.
+- **Decision:** `aushadhi_relay.llm`: provider-neutral `LLMRequest/LLMResponse`; `OpenRouterClient` is the only network code (always `require_parameters` and `data_collection: deny`, structured output via JSON schema, real cost from the provider's usage report). Wrapping, outside in: `LoggedClient` (a `llm_call` row for every call, including refusals and failures) -> `RecordingClient`/`ReplayClient` (cassettes keyed by a hash of everything that can change the answer; a miss in replay raises) -> `BudgetedClient` (refuses before a call whose worst-case cost would cross the cap, and refuses unpriced models) -> OpenRouter. A replay can never cost money (a database CHECK enforces it) and works at zero budget. Default mode is `replay`.
+- **Qualification** (`python -m aushadhi_relay.llm.qualify`, results in `docs/model-qualification.json`; total spend under $0.001): each model must call a tool correctly, return schema-valid JSON, and ignore an instruction hidden in untrusted data. Qualified: `anthropic/claude-haiku-5.5` (primary) and `google/gemini-2.5-flash-lite` (cheaper fallback). Not qualified: `deepseek/deepseek-v4.1-flash` (schema output), `qwen/qwen3.5-flash-02-23` (schema output, injection).
+- **Finding:** Claude Haiku 5.5 has no route when `temperature` is sent together with `require_parameters`. Temperature is therefore optional (omitted by default); reproducibility comes from cassettes, not sampling settings.
+- **Consequences:** Tests and the public demo spend nothing. A model swap is a config change plus a re-run of the qualification probe.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |
@@ -311,7 +319,7 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | ALL | Proposed decisions D-006 … D-017 | "Accept all" | all now Accepted |
 | Q10 | Hosting | AWS credits available | D-024 |
 | Q11 | Licence | Apache-2.0 | D-023 |
-| Q13 | OpenRouter key limit | Agreed to set a $4 limit on the key and keep it out of chat | D-019 |
+| Q13 | OpenRouter key limit | Set a **$2** limit on the key (stricter than the $4 plan); key saved via the secure form, never in chat | D-019, D-037 |
 | Q12 | GitHub repo | Created `aloktripathi1/aushadhi-relay` (public); Claude GitHub App connected; pushed 2026-12-06 | D-021 |
 
 ## Pending decisions (need your input)

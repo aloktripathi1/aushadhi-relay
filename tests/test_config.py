@@ -8,7 +8,7 @@ def test_defaults_are_safe(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.delenv(k, raising=False)
     s = Settings(_env_file=None)  # type: ignore[call-arg]
     assert s.demo_mode is True
-    assert s.llm_budget_usd == 4.0
+    assert s.llm_budget_usd == 2.0
     assert s.openrouter_api_key is None
 
 

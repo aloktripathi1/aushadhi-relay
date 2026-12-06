@@ -20,9 +20,13 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     # Budget governance (D-019). The cap is total project spend in USD.
-    llm_budget_usd: float = Field(default=4.0, gt=0)
+    # The project plan allows $4; the owner's key is limited to $2, so $2 is the effective cap.
+    llm_budget_usd: float = Field(default=2.0, gt=0)
     # Public deployments default to replaying recorded runs: zero live LLM spend.
     demo_mode: bool = True
+    # replay = cassettes only (free); record = replay, else call live and save; live = always call
+    llm_mode: str = Field(default="replay", pattern="^(replay|record|live)$")
+    cassette_dir: str = "cassettes"
 
     # --- API and sign-in (M3b). Demo mode allows one-click personas; otherwise a password.
     secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode

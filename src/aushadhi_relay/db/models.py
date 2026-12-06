@@ -14,6 +14,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Date,
     DateTime,
@@ -282,3 +283,29 @@ class ChatMessageRow(Base):
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     answer_choice: Mapped[str | None] = mapped_column(String(64), nullable=True)
     answer_quantity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+
+
+class LlmCallRow(Base):
+    """Every model call, live or replayed (NFR-AUD-02). Live spend is the sum of live costs."""
+
+    __tablename__ = "llm_call"
+    __table_args__ = (
+        CheckConstraint("cost_usd >= 0", name="ck_llm_cost_nonneg"),
+        CheckConstraint("NOT cached OR cost_usd = 0", name="ck_llm_replay_is_free"),
+        Index("ix_llm_case", "case_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    case_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    agent: Mapped[str] = mapped_column(String(32))
+    model: Mapped[str] = mapped_column(String(128))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    request: Mapped[dict[str, object]] = mapped_column(JSONB)
+    response: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    prompt_tokens: Mapped[int] = mapped_column(Integer)
+    completion_tokens: Mapped[int] = mapped_column(Integer)
+    cost_usd: Mapped[float] = mapped_column(Float)
+    cached: Mapped[bool] = mapped_column(Boolean)
+    ok: Mapped[bool] = mapped_column(Boolean)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

@@ -1,0 +1,10 @@
+{
+  "note": "USD per million tokens, snapshot from OpenRouter /models. Used ONLY to refuse a call that could blow the budget; real cost comes from the provider's usage report.",
+  "snapshot": "2026-12-06",
+  "models": {
+    "anthropic/claude-haiku-5.5": {"in": 0.10, "out": 0.50},
+    "deepseek/deepseek-v4.1-flash": {"in": 0.05, "out": 0.48},
+    "google/gemini-2.5-flash-lite": {"in": 0.10, "out": 0.40},
+    "qwen/qwen3.5-flash-02-23": {"in": 0.065, "out": 0.26}
+  }
+}
