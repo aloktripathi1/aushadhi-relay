@@ -231,10 +231,10 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | Q10 | Hosting | AWS credits available | D-024 |
 | Q11 | Licence | Apache-2.0 | D-023 |
 | Q13 | OpenRouter key limit | Agreed to set a $4 limit on the key and keep it out of chat | D-019 |
+| Q12 | GitHub repo | Created `aloktripathi1/aushadhi-relay` (public); Claude GitHub App connected; pushed 2026-12-06 | D-021 |
 
 ## Pending decisions (need your input)
 
 | # | Question | Why it matters | My default if you have no preference |
 |---|---|---|---|
-| Q12 | **GitHub repo creation.** You gave the name "Ausadhi-relay"; I assume that's a typo of *Aushadhi* and plan to use **`aushadhi-relay`** to match the package and docs (a rename later is cheap). GitHub is **not connected** to this session (no repos visible, the `gh` token is invalid). | Off-box backup, CI, public visibility | You: connect GitHub at claude.ai/connect-github, create an **empty public** repo, tell me its `owner/name`; then I attach it with `add_repo` and push |
 | Q14 | **AWS account details**: which region (for India users, `ap-south-1` Mumbai is the natural fit), and a domain name (optional; otherwise the instance's default hostname with a free HTTPS-capable name) | M8 | `ap-south-1`; no custom domain at first |
