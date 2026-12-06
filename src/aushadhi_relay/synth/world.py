@@ -15,6 +15,7 @@ from aushadhi_relay.domain import (
     ConsumptionRecord,
     Facility,
     FacilityType,
+    FieldNote,
     Medicine,
     OrderStatus,
     ProcurementRecord,
@@ -60,6 +61,7 @@ class World:
     consumption: tuple[ConsumptionRecord, ...] = ()
     commitments: tuple[Commitment, ...] = ()
     procurement: tuple[ProcurementRecord, ...] = ()
+    notes: tuple[FieldNote, ...] = ()
 
     def facility(self, facility_id: str) -> Facility:
         return next(f for f in self.facilities if f.id == facility_id)

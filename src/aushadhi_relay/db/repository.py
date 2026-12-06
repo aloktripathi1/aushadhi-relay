@@ -16,6 +16,7 @@ from aushadhi_relay.db.models import (
     CommitmentRow,
     ConsumptionRow,
     FacilityRow,
+    FieldNoteRow,
     MedicineRow,
     ProcurementOrderRow,
     StockSnapshotRow,
@@ -25,6 +26,7 @@ from aushadhi_relay.domain import (
     ConsumptionRecord,
     Facility,
     FacilityType,
+    FieldNote,
     Medicine,
     ProcurementRecord,
     Provenance,
@@ -103,6 +105,19 @@ class InventoryRepository:
                 prov_confidence=r.provenance.confidence,
             )
             for r in items
+        )
+        self._s.flush()
+
+    def add_notes(self, items: Iterable[FieldNote]) -> None:
+        self._s.add_all(
+            FieldNoteRow(
+                **n.model_dump(exclude={"provenance"}),
+                prov_source=n.provenance.source,
+                prov_kind=n.provenance.kind,
+                prov_as_of=n.provenance.as_of,
+                prov_confidence=n.provenance.confidence,
+            )
+            for n in items
         )
         self._s.flush()
 
@@ -223,6 +238,15 @@ class InventoryRepository:
         )
         return [_procurement(r) for r in self._s.scalars(stmt)]
 
+    def medicine_notes(self, medicine_id: str) -> list[FieldNote]:
+        """Notes about this medicine, plus general notes about a facility (medicine unset)."""
+        stmt = (
+            select(FieldNoteRow)
+            .where(or_(FieldNoteRow.medicine_id == medicine_id, FieldNoteRow.medicine_id.is_(None)))
+            .order_by(FieldNoteRow.written_at, FieldNoteRow.note_id)
+        )
+        return [_note(r) for r in self._s.scalars(stmt)]
+
     def active_commitments(
         self, node_id: str, medicine_id: str, *, at: datetime
     ) -> Sequence[Commitment]:
@@ -285,6 +309,20 @@ def _consumption(r: ConsumptionRow) -> ConsumptionRecord:
         period_end=r.period_end,
         quantity=r.quantity,
         provenance=_prov(r),
+    )
+
+
+def _note(r: FieldNoteRow) -> FieldNote:
+    return FieldNote(
+        note_id=r.note_id,
+        facility_id=r.facility_id,
+        medicine_id=r.medicine_id,
+        written_at=r.written_at,
+        author=r.author,
+        text=r.text,
+        provenance=Provenance(
+            source=r.prov_source, kind=r.prov_kind, as_of=r.prov_as_of, confidence=r.prov_confidence
+        ),
     )
 
 

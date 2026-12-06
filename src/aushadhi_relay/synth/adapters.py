@@ -17,4 +17,5 @@ def case_inputs(world: World, recipient_id: str, medicine_id: str) -> CaseInputs
         consumption=[c for c in world.consumption if c.medicine_id == medicine_id],
         commitments=[c for c in world.commitments if c.medicine_id == medicine_id],
         procurement=[p for p in world.procurement if p.medicine_id == medicine_id],
+        notes=[n for n in world.notes if n.medicine_id in (None, medicine_id)],
     )

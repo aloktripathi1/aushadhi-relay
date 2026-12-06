@@ -14,6 +14,7 @@ from aushadhi_relay.domain import (
     Commitment,
     ConsumptionRecord,
     Facility,
+    FieldNote,
     Medicine,
     ProcurementRecord,
     StockBatch,
@@ -30,3 +31,4 @@ class CaseInputs:
     consumption: Sequence[ConsumptionRecord]  # this medicine, every facility
     commitments: Sequence[Commitment]
     procurement: Sequence[ProcurementRecord]
+    notes: Sequence[FieldNote] = ()  # untrusted free text; only agents read it

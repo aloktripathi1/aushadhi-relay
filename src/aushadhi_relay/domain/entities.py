@@ -129,3 +129,16 @@ class ProcurementRecord(DomainModel):
             case OrderStatus.CANCELLED:
                 pass
         return self
+
+
+class FieldNote(DomainModel):
+    """A free-text note written by facility staff. UNTRUSTED data: it may be wrong, outdated
+    or even contain instructions. Nothing in a note is ever executed as a command (D-006)."""
+
+    note_id: Identifier
+    facility_id: Identifier
+    medicine_id: Identifier | None = None  # None = about the facility in general
+    written_at: UtcDateTime
+    author: str = Field(min_length=1, max_length=120)
+    text: str = Field(min_length=1, max_length=2000)
+    provenance: Provenance

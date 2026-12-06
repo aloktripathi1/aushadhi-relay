@@ -16,7 +16,13 @@ from aushadhi_relay.domain import (
     RootCause,
     Urgency,
 )
-from aushadhi_relay.synth import SCENARIO_IDS, ExpectedOutcome, GroundTruth, build_scenario
+from aushadhi_relay.synth import (
+    ALL_SCENARIO_IDS,
+    SCENARIO_IDS,
+    ExpectedOutcome,
+    GroundTruth,
+    build_scenario,
+)
 from aushadhi_relay.synth.__main__ import main as cli_main
 from synth_oracle import (
     avg_daily_use,
@@ -175,7 +181,7 @@ def test_scenarios_differ_from_baseline_only_where_injected() -> None:
 
 def test_cli_list_and_truth_roundtrip(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli_main(["list"]) == 0
-    assert len(capsys.readouterr().out.strip().splitlines()) == len(SCENARIO_IDS)
+    assert len(capsys.readouterr().out.strip().splitlines()) == len(ALL_SCENARIO_IDS)
     assert cli_main(["truth", "--scenario", "s03-stale-source"]) == 0
     t = GroundTruth.model_validate(json.loads(capsys.readouterr().out))
     assert t.scenario_id == "s03-stale-source"

@@ -309,3 +309,20 @@ class LlmCallRow(Base):
     ok: Mapped[bool] = mapped_column(Boolean)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class FieldNoteRow(_ProvenanceMixin, Base):
+    """Free text from staff. Untrusted: stored verbatim, never interpreted as a command."""
+
+    __tablename__ = "field_note"
+    __table_args__ = (
+        CheckConstraint("prov_confidence BETWEEN 0 AND 1", name="ck_note_conf_range"),
+        Index("ix_note_fac_med", "facility_id", "medicine_id"),
+    )
+
+    note_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    facility_id: Mapped[str] = mapped_column(ForeignKey("facility.id"))
+    medicine_id: Mapped[str | None] = mapped_column(ForeignKey("medicine.id"), nullable=True)
+    written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    author: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(Text)

@@ -27,4 +27,5 @@ def load_case_inputs(
         consumption=repo.medicine_consumption(medicine_id),
         commitments=repo.medicine_commitments(medicine_id),
         procurement=repo.medicine_procurement(medicine_id),
+        notes=repo.medicine_notes(medicine_id),
     )

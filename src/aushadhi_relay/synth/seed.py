@@ -10,7 +10,7 @@ from aushadhi_relay.synth.world import World
 
 _TABLES = (
     "case_event, shortage_case, stock_snapshot, consumption, commitment, "
-    "procurement_order, medicine, facility"
+    "procurement_order, field_note, medicine, facility"
 )
 
 
@@ -28,3 +28,4 @@ def seed_world(session: Session, world: World) -> None:
     repo.add_consumption(world.consumption)
     repo.add_commitments(world.commitments)
     repo.add_procurement(world.procurement)
+    repo.add_notes(world.notes)

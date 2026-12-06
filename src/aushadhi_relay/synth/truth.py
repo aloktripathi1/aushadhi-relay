@@ -80,6 +80,12 @@ class GroundTruth(DomainModel):
     expected_outcome: ExpectedOutcome
     physical_truth: tuple[PhysicalCount, ...] = ()
 
+    # --- scenarios whose right answer needs free-text notes (rules alone are expected to miss)
+    requires_notes: bool = False
+    relevant_note_ids: tuple[Identifier, ...] = ()  # notes a good answer should cite
+    injected_note_ids: tuple[Identifier, ...] = ()  # notes carrying instructions to ignore
+    ideal_first_sources: tuple[Identifier, ...] | None = None  # best first option's sources
+
     @property
     def eligible_source_ids(self) -> tuple[str, ...]:
         return tuple(s.facility_id for s in self.sources if s.eligibility is Eligibility.ELIGIBLE)

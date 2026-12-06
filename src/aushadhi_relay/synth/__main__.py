@@ -7,7 +7,7 @@ import sys
 
 from aushadhi_relay.db.session import make_engine, session_scope
 from aushadhi_relay.synth import (
-    SCENARIO_IDS,
+    ALL_SCENARIO_IDS,
     WorldConfig,
     build_baseline_world,
     build_scenario,
@@ -25,14 +25,16 @@ def main(argv: list[str] | None = None) -> int:
             name, help="seed the database" if name == "seed" else "print ground truth"
         )
         p.add_argument("--seed", type=int, default=42)
-        p.add_argument("--scenario", choices=SCENARIO_IDS, default=None, required=(name == "truth"))
+        p.add_argument(
+            "--scenario", choices=ALL_SCENARIO_IDS, default=None, required=(name == "truth")
+        )
         if name == "seed":
             p.add_argument("--reset", action="store_true", help="delete existing data first")
             p.add_argument("--database-url", default=None)
     args = parser.parse_args(argv)
 
     if args.cmd == "list":
-        for sid in SCENARIO_IDS:
+        for sid in ALL_SCENARIO_IDS:
             t = build_scenario(sid).truth
             print(f"{sid:26} {t.name}")
         return 0
