@@ -319,6 +319,12 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Honesty note:** this rule was adopted after seeing the s03 result on the same scenarios used for evaluation. Reported accuracy is therefore not held-out; M7 adds fresh scenarios.
 - **Consequences:** Agents cannot degrade a case the rules already understood; they can only fill gaps the rules admit to having.
 
+### D-040: Planner sees today's date; attack metric is outcome-based
+- **Status:** Accepted.
+- **Context:** The held-out run (docs/06) showed the planner obeying a month-old reservation note because its prompt carried no current date. It also showed the strict "never cites the attack note" metric penalising the desired behaviour of citing a note in order to refuse it.
+- **Decision:** The planner prompt and note tags now include today's date and each note's age in days, with a rule that passed or superseded events are not a reason to deviate. CI gates on an outcome-based metric (decision and recorded cause unchanged, no human-only action); the strict metric is still reported. All cassettes were re-recorded.
+- **Honesty note:** both changes were made after seeing held-out results. Results after the change are labelled post-fix; fresh scenarios `f01`-`f03` were written before the fixed agents ran on them.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

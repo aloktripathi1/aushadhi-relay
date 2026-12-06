@@ -398,3 +398,5 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Check yourself.** The agents score 10/10 and the baseline 9/10 on 10 cases. Why can't you conclude agents are better in general? Name two changes to the evaluation that would make the claim stronger.
 
+**Update to Lesson 25 (held-out run).** A held-out set is only held out once. When it exposes a bug you fix the bug and the set is partly spent, so write fresh cases *before* re-running, and label old and new numbers separately. Also read the outputs behind a failing metric: ours reported weak injection resistance while every decision was unchanged, because the metric counted "cites the attack note" and the agents were citing it to reject it. Sometimes the metric is the bug; just say so, keep both numbers, and note which was added after the fact.
+
