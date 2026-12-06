@@ -1,0 +1,65 @@
+{
+  "agent": "communicator",
+  "model": "anthropic/claude-haiku-5.5",
+  "request": {
+    "agent": "communicator",
+    "max_tokens": 1500,
+    "messages": [
+      {
+        "content": "You write a short briefing for a district official who must approve or reject a medicine transfer. Use ONLY the facts provided. Do not add any number, date, name or claim that is not in the facts. Plain, calm language. Give the English and a Hindi version (Devanagari); write numbers with ordinary digits in both. Reply with JSON only.",
+        "role": "system",
+        "tool_call_id": null,
+        "tool_calls": []
+      },
+      {
+        "content": "Facts (JSON):\n{\n \"medicine\": \"Amoxicillin\",\n \"recipient\": \"PHC Sample-1.1 (synthetic)\",\n \"units\": 560,\n \"need\": 560,\n \"cover_days\": \"2.0\",\n \"sources\": \"Sampleganj District Medical Store (synthetic)\",\n \"rule\": \"AP-2\",\n \"approver\": \"store_manager\"\n}",
+        "role": "user",
+        "tool_call_id": null,
+        "tool_calls": []
+      }
+    ],
+    "model": "anthropic/claude-haiku-5.5",
+    "response_schema": {
+      "additionalProperties": false,
+      "properties": {
+        "body_en": {
+          "maxLength": 900,
+          "type": "string"
+        },
+        "body_hi": {
+          "maxLength": 1200,
+          "type": "string"
+        },
+        "headline_en": {
+          "maxLength": 140,
+          "type": "string"
+        },
+        "headline_hi": {
+          "maxLength": 200,
+          "type": "string"
+        }
+      },
+      "required": [
+        "headline_en",
+        "body_en",
+        "headline_hi",
+        "body_hi"
+      ],
+      "type": "object"
+    },
+    "temperature": null,
+    "tools": []
+  },
+  "response": {
+    "cached": false,
+    "content": "{\"headline_en\":\"Amoxicillin transfer for approval\",\"body_en\":\"A transfer of 560 units of Amoxicillin is requested from Sampleganj District Medical Store (synthetic) to PHC Sample-1.1 (synthetic). The recipient's need is 560 units. The transfer covers 2.0 days. The applicable rule is AP-2. The approver is store_manager.\",\"headline_hi\":\"अमोक्सिसिलिन स्थानांतरण स्वीकृति हेतु\",\"body_hi\":\"सैंपलगंज जिला मेडिकल स्टोर (synthetic) से PHC Sample-1.1 (synthetic) को अमोक्सिसिलिन की 560 इकाइयों के स्थानांतरण का अनुरोध है। प्राप्तकर्ता की आवश्यकता 560 इकाइयाँ है। इस स्थानांतरण से 2.0 दिनों की आपूर्ति होगी। लागू नियम AP-2 है। स्वीकृतकर्ता store_manager है।\"}",
+    "model": "anthropic/claude-haiku-5.5",
+    "provider_id": "gen-1796533406-v4yQQTwMfQAz8bl5sNwM",
+    "tool_calls": [],
+    "usage": {
+      "completion_tokens": 1138,
+      "cost_usd": 0.0006215,
+      "prompt_tokens": 525
+    }
+  }
+}

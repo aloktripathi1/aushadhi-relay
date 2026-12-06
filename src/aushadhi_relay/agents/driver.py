@@ -86,7 +86,16 @@ class AgentHooks:
             reason=out.summary,
             evidence_refs=tuple(e.ref for e in out.evidence),
         )
-        trusted = out.root_cause.value != "unknown" and out.confidence >= MIN_CONFIDENCE
+        # The rules are the authority on structured data (D-039): the agent's cause replaces
+        # theirs only where they have nothing ("unknown") or the agent read a staff note.
+        rules_cause = plan.root_cause.primary.value
+        cites_note = any(e.ref.startswith("note:") for e in out.evidence)
+        trusted = (
+            out.root_cause.value != "unknown"
+            and out.confidence >= MIN_CONFIDENCE
+            and (rules_cause == "unknown" or cites_note)
+        )
+        note.payload["adopted"] = trusted
         return Finding(out.root_cause.value if trusted else None, [note])
 
     # ------------------------------------------------------------ planner

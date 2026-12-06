@@ -48,15 +48,15 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - **Exit:** a scripted run drives a case from DETECTED to RESOLVED with humans simulated by test calls; history reconstructable from events; **agent-side approval is impossible** (tested).
 - **Progress:** M3a DONE (state machine, event log with append-only trigger, approver matrix, orchestrator, DB adapter; exit criteria above met at the service level). M3b DONE (FastAPI, signed-token auth with synthetic personas, inbox, actions, detect). M3c DONE (Field Chat outbox with bilingual templates and quick replies, thin web console at `/ui`; `make run`).
 
-### M4. Agentic layer (CURRENT)  ·  L
+### M4. Agentic layer (DONE)  ·  L
 - `LLMClient` interface + logging. Investigator, Planner, Communicator as bounded tool-use loops with structured output.
 - Prompt-injection and hallucination guards; verifier gates every proposal.
 - Compare to B2 on the scenario suite.
 - **Budget ledger** and hard cap in `LLMClient`; cassette recorder/replayer; model-qualification test (D-017, D-019). Total live-LLM spend for the whole project must stay ≤ $4.
 - **Exit:** evidence-linked investigations; agent plans pass verifier; measured delta vs. baseline recorded in `evals/`.
-- **Progress:** M4a DONE (LLM layer, ledger, cassettes, qualification, D-037). M4b DONE (field notes and scenarios s09-s11, agent runtime, investigator/planner/communicator, `ANNOTATE` action, `AutomationHooks`, console panel, D-038; tested with a scripted model). M4c NEXT (record cassettes live within the $2 cap, agent-vs-baseline eval, results write-up).
+- **Progress:** M4a DONE (LLM layer, ledger, cassettes, qualification, D-037). M4b DONE (field notes and scenarios s09-s11, agent runtime, investigator/planner/communicator, `ANNOTATE` action, `AutomationHooks`, console panel, D-038; tested with a scripted model). M4c DONE (live recording within the $2 cap, 42 checked-in cassettes, `evals agents`, replay test in CI, results in `docs/06-agent-evaluation.md`, D-039).
 
-### M5. Execution, exceptions, replanning  ·  M
+### M5. Execution, exceptions, replanning (CURRENT)  ·  M
 - Dispatch/transit/receipt simulation, reconciliation, delay detection.
 - Failure paths: rejection, stale source stock, transport unavailable, quantity mismatch, escalation, authorised closure.
 - **Exit:** failure-injection scenarios recover; cases cannot silently stall.

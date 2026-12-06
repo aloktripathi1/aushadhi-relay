@@ -76,7 +76,7 @@ def run_agent[T: BaseModel](
     check: Callable[[T, frozenset[str]], list[str]] | None = None,
     case_id: str | None = None,
     max_steps: int = 6,
-    max_tokens: int = 1200,
+    max_tokens: int = 2000,
 ) -> AgentRun[T]:
     by_name = {t.spec.name: t for t in tools}
     schema = strict_schema(output_model)

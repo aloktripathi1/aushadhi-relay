@@ -312,6 +312,13 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Models:** primary `anthropic/claude-haiku-5.5`, fallback `google/gemini-2.5-flash-lite` (both qualified, D-037), tried in that order per agent call.
 - **Consequences:** An agent's worst case is a worse suggestion that a human still has to approve, plus a wasted few cents. The audit trail shows who suggested what and with which evidence. Cost: the investigator and planner each make a handful of small calls per case; replays are free.
 
+### D-039: Rules stay the authority on structured data; agents earn overrides
+- **Status:** Accepted.
+- **Context:** In the first recorded evaluation run the investigator replaced a correct rules-based root cause (s03, `distribution_imbalance`) with a plausible but wrong one. Where the data is structured and complete, deterministic code is the more reliable judge; the model's advantage is reading free text.
+- **Decision:** The investigator's root cause becomes the recorded finding only if it is not `unknown`, has confidence >= 0.5 **and** (the rules' cause is `unknown` **or** the agent cites a staff note). Otherwise the rules' cause is recorded and the agent's view stays visible as an unadopted annotation (`adopted: false`). Separately, agent token caps were raised to 2,000 after a recorded truncation (see `docs/06-agent-evaluation.md`).
+- **Honesty note:** this rule was adopted after seeing the s03 result on the same scenarios used for evaluation. Reported accuracy is therefore not held-out; M7 adds fresh scenarios.
+- **Consequences:** Agents cannot degrade a case the rules already understood; they can only fill gaps the rules admit to having.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

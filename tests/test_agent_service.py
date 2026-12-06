@@ -117,6 +117,23 @@ def test_the_agents_cause_is_recorded_when_confident_and_the_rules_one_is_kept_a
     assert found.payload["root_cause_by"] == "agent"
 
 
+def test_the_agent_does_not_override_the_rules_cause_without_a_note(session: Session) -> None:
+    client = ScriptedClient(
+        investigator=[
+            call("get_assessment"),
+            say(investigation("demand_spike", "assessment", confidence=0.95)),
+        ],
+        planner=[say(pick("opt-chc-01:560"))],
+        communicator=[say(BRIEF)],
+    )
+    svc, case, _ = run_case(session, "s01-clean-transfer", client)
+    found = next(e for e in svc.store.events(case.case_id) if e.action is Action.RECORD_FINDINGS)
+    assert found.payload["root_cause"] == "delayed_replenishment"  # the rules' answer stands
+    assert found.payload["root_cause_by"] == "rules"
+    shown = notes_of(svc, case.case_id, "investigation")[0]
+    assert shown["root_cause"] == "demand_spike" and shown["adopted"] is False  # still visible
+
+
 def test_a_low_confidence_cause_is_shown_but_not_recorded(session: Session) -> None:
     client = ScriptedClient(
         investigator=[
