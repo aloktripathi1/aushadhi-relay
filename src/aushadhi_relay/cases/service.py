@@ -11,7 +11,7 @@ import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 from sqlalchemy.orm import Session
 
@@ -285,105 +285,118 @@ class CaseService:
         raise RuntimeError(f"case {case_id} did not settle in 64 steps")  # pragma: no cover
 
     def _step(self, case: Case, now: datetime, actor: Actor) -> Case:
+        """One automatic transition. Each state has exactly one handler (see `_STEPS`)."""
+        handler = self._STEPS.get(case.state)
+        if handler is None:
+            raise AssertionError(f"no automatic step from {case.state}")  # pragma: no cover
         inputs = self._load(case.recipient_id, case.medicine_id, now)
-        plan = plan_case(inputs, self._policy)
-        state = case.state
-        if state is CaseState.DETECTED:
-            if plan.assessment.classification is Classification.NO_SHORTAGE:
-                return self.act(
-                    case.case_id,
-                    Action.FLAG_FOR_VERIFICATION,
-                    actor,
-                    now,
-                    reason="evidence no longer shows a shortage; facility should confirm",
-                )
-            if plan.assessment.classification is Classification.ALERT_NEEDS_VERIFICATION:
-                return self.act(
-                    case.case_id,
-                    Action.FLAG_FOR_VERIFICATION,
-                    actor,
-                    now,
-                    reason="stock data is stale or inconsistent; the facility must confirm",
-                    payload={"issues": [i.value for i in plan.issues]},
-                )
-            return self.act(case.case_id, Action.CONFIRM_SHORTAGE, actor, now)
-        if state is CaseState.TRIAGED:
-            return self.act(case.case_id, Action.BEGIN_INVESTIGATION, actor, now)
-        if state is CaseState.INVESTIGATING:
-            rc = plan.root_cause
-            finding = Finding(None)
-            if self._hooks is not None:
-                finding = self._hooks.investigate(case, inputs, plan)
-                case = self._annotate_all(case, finding.notes, now)
+        return handler(self, case, inputs, plan_case(inputs, self._policy), actor, now)
+
+    def _step_detected(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        verdict = plan.assessment.classification
+        if verdict is Classification.NO_SHORTAGE:
+            reason = "evidence no longer shows a shortage; facility should confirm"
+            return self.act(case.case_id, Action.FLAG_FOR_VERIFICATION, actor, now, reason=reason)
+        if verdict is Classification.ALERT_NEEDS_VERIFICATION:
             return self.act(
                 case.case_id,
-                Action.RECORD_FINDINGS,
+                Action.FLAG_FOR_VERIFICATION,
                 actor,
                 now,
-                payload={
-                    "root_cause": finding.root_cause or rc.primary.value,
-                    "rules_root_cause": rc.primary.value,
-                    "root_cause_by": "agent" if finding.root_cause else "rules",
-                    "findings": [
-                        {"cause": f.cause.value, "evidence": list(f.evidence)} for f in rc.findings
-                    ],
-                },
+                reason="stock data is stale or inconsistent; the facility must confirm",
+                payload={"issues": [i.value for i in plan.issues]},
             )
-        if state is CaseState.SOURCING:
-            if self._untried(case, plan):
-                return self.act(
-                    case.case_id,
-                    Action.SOURCES_FOUND,
-                    actor,
-                    now,
-                    payload={
-                        "sources": [
-                            {
-                                "facility_id": s.facility.id,
-                                "eligibility": s.eligibility.value,
-                                "transferable_qty": s.transferable_qty,
-                                "issues": [i.value for i in s.issues],
-                                "calc": s.calc,
-                            }
-                            for s in plan.sources
-                        ]
-                    },
-                )
-            return self.act(
-                case.case_id,
-                Action.NO_FEASIBLE_SOURCE,
-                actor,
-                now,
-                reason="no source can safely give stock",
-            )
-        if state is CaseState.PLANNING:
-            nxt = self._untried(case, plan)
-            if not nxt:  # pragma: no cover  (guarded by SOURCING / REPLANNING)
-                return self.act(case.case_id, Action.OPTIONS_EXHAUSTED, actor, now)
-            return self._plan_step(case, inputs, plan, nxt, actor, now)
-        if state is CaseState.REPLANNING:
-            if self._untried(case, plan):
-                return self.act(case.case_id, Action.REPLAN, actor, now)
-            return self.act(
-                case.case_id,
-                Action.OPTIONS_EXHAUSTED,
-                actor,
-                now,
-                reason="every verified option has been tried or turned down",
-            )
-        if state is CaseState.RECEIVED:
-            return self.act(case.case_id, Action.RECONCILE, actor, now)
-        if state is CaseState.RECONCILED:
-            if case.received_qty is not None and case.received_qty >= case.plan_qty:
-                return self.act(case.case_id, Action.RESOLVE, actor, now)
-            return self.act(
-                case.case_id,
-                Action.RECEIPT_SHORT,
-                actor,
-                now,
-                reason="received less than the approved quantity",
-            )
-        raise AssertionError(f"no automatic step from {state}")  # pragma: no cover
+        return self.act(case.case_id, Action.CONFIRM_SHORTAGE, actor, now)
+
+    def _step_triaged(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        return self.act(case.case_id, Action.BEGIN_INVESTIGATION, actor, now)
+
+    def _step_investigating(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        rc = plan.root_cause
+        finding = Finding(None)
+        if self._hooks is not None:
+            finding = self._hooks.investigate(case, inputs, plan)
+            case = self._annotate_all(case, finding.notes, now)
+        return self.act(
+            case.case_id,
+            Action.RECORD_FINDINGS,
+            actor,
+            now,
+            payload={
+                "root_cause": finding.root_cause or rc.primary.value,
+                "rules_root_cause": rc.primary.value,
+                "root_cause_by": "agent" if finding.root_cause else "rules",
+                "findings": [
+                    {"cause": f.cause.value, "evidence": list(f.evidence)} for f in rc.findings
+                ],
+            },
+        )
+
+    def _step_sourcing(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        if not self._untried(case, plan):
+            reason = "no source can safely give stock"
+            return self.act(case.case_id, Action.NO_FEASIBLE_SOURCE, actor, now, reason=reason)
+        sources = [
+            {
+                "facility_id": s.facility.id,
+                "eligibility": s.eligibility.value,
+                "transferable_qty": s.transferable_qty,
+                "issues": [i.value for i in s.issues],
+                "calc": s.calc,
+            }
+            for s in plan.sources
+        ]
+        return self.act(
+            case.case_id, Action.SOURCES_FOUND, actor, now, payload={"sources": sources}
+        )
+
+    def _step_planning(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        untried = self._untried(case, plan)
+        if not untried:  # pragma: no cover  (guarded by SOURCING / REPLANNING)
+            return self.act(case.case_id, Action.OPTIONS_EXHAUSTED, actor, now)
+        return self._plan_step(case, inputs, plan, untried, actor, now)
+
+    def _step_replanning(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        if self._untried(case, plan):
+            return self.act(case.case_id, Action.REPLAN, actor, now)
+        reason = "every verified option has been tried or turned down"
+        return self.act(case.case_id, Action.OPTIONS_EXHAUSTED, actor, now, reason=reason)
+
+    def _step_received(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        return self.act(case.case_id, Action.RECONCILE, actor, now)
+
+    def _step_reconciled(
+        self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
+    ) -> Case:
+        if case.received_qty is not None and case.received_qty >= case.plan_qty:
+            return self.act(case.case_id, Action.RESOLVE, actor, now)
+        reason = "received less than the approved quantity"
+        return self.act(case.case_id, Action.RECEIPT_SHORT, actor, now, reason=reason)
+
+    _STEPS: ClassVar[dict[CaseState, Callable[..., Case]]] = {
+        CaseState.DETECTED: _step_detected,
+        CaseState.TRIAGED: _step_triaged,
+        CaseState.INVESTIGATING: _step_investigating,
+        CaseState.SOURCING: _step_sourcing,
+        CaseState.PLANNING: _step_planning,
+        CaseState.REPLANNING: _step_replanning,
+        CaseState.RECEIVED: _step_received,
+        CaseState.RECONCILED: _step_reconciled,
+    }
 
     def _plan_step(
         self,
