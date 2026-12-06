@@ -1,0 +1,27 @@
+#!/bin/bash
+# First boot only. Writes the host settings, fetches the deploy files and hands over to the
+# bootstrap script in the repository. Re-run that script (through Session Manager) if it fails.
+set -Eeuo pipefail
+exec > >(tee -a /var/log/aushadhi-bootstrap.log) 2>&1
+
+install -d -m 755 /etc/aushadhi
+cat >/etc/aushadhi/host.env <<'HOSTENV'
+AWS_REGION=${region}
+LOG_GROUP=${log_group}
+BACKUP_BUCKET=${backup_bucket}
+IMAGE_REPO=${image_repo}
+GIT_REPO_URL=${git_repo_url}
+SEED_SCENARIO=${seed_scenario}
+DATA_VOLUME_ID=${data_volume}
+PARAM_PATH=/aushadhi/prod
+HOSTENV
+chmod 644 /etc/aushadhi/host.env
+
+dnf install -y git
+install -d -m 755 /opt/aushadhi
+git init -q /opt/aushadhi/repo
+git -C /opt/aushadhi/repo remote add origin '${git_repo_url}'
+git -C /opt/aushadhi/repo fetch --depth 1 --quiet origin '${git_ref}'
+git -C /opt/aushadhi/repo checkout --detach --quiet FETCH_HEAD
+
+bash /opt/aushadhi/repo/deploy/scripts/bootstrap-host.sh

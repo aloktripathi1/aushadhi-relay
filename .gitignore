@@ -31,3 +31,13 @@ dist/
 eval-results/
 .coverage
 htmlcov/
+
+# Terraform (state and variables never go in git; the provider lock is generated per machine)
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+*.auto.tfvars
+backend.hcl
+.terraform.lock.hcl
+crash.log

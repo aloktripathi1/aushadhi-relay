@@ -1,0 +1,31 @@
+# Checks we have looked at and decided not to satisfy. Everything else must pass (CI enforces it).
+framework:
+  - terraform
+quiet: true
+compact: true
+skip-check:
+  # Public web server: ports 80/443 are open to the world by design (ACME challenge, redirect,
+  # the site itself). Restrict with var.web_ingress_cidrs for a private pilot.
+  - CKV_AWS_260
+  # One region by design (D-043). Backups and state are versioned and encrypted, not replicated;
+  # a region loss is an accepted, documented risk for a synthetic-data demo (docs/08).
+  - CKV_AWS_144
+  # SSE-S3 (AES-256) at rest is deliberate for the three buckets and EBS: a customer-managed KMS
+  # key adds cost and a key-policy failure mode with no extra protection against our threat model.
+  - CKV_AWS_145
+  - CKV_AWS_189
+  - CKV_AWS_35
+  - CKV_AWS_158
+  - CKV_AWS_337
+  # S3 server-access logging and event notifications: single-writer private buckets; CloudTrail
+  # management events and versioning already give the audit trail we need.
+  - CKV_AWS_18
+  - CKV2_AWS_62
+  # Application logs hold client addresses, so they are kept 30 days on purpose (privacy), not a year.
+  - CKV_AWS_338
+  # SNS topic: alert text contains no secrets, and the AWS-managed SNS key cannot be used by
+  # CloudWatch alarms, so encrypting it needs a customer key (cost) for no real gain.
+  - CKV_AWS_26
+  - CKV_AWS_252
+  # GuardDuty and CloudTrail checks that assume an AWS Organization.
+  - CKV2_AWS_3

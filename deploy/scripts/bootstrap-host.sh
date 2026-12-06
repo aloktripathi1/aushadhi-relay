@@ -48,7 +48,7 @@ JSON
 mount_data_volume() {
   local dev uuid
   dev=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${DATA_VOLUME_ID//-/}
-  for _ in $(seq 1 60); do [ -b "$dev" ] && break; sleep 1; done
+  for _ in $(seq 1 180); do [ -b "$dev" ] && break; sleep 1; done
   [ -b "$dev" ] || die "data volume $DATA_VOLUME_ID is not attached"
   blkid "$dev" >/dev/null 2>&1 || { mkfs.xfs -L aushadhi-data "$dev"; log "formatted the new data volume"; }
   install -d "$DATA_DIR"

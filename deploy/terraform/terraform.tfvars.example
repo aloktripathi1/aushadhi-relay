@@ -1,0 +1,12 @@
+# Copy to terraform.tfvars (git-ignored). Only alarm_email is required.
+alarm_email = "you@example.org"   # alarms, budget alerts and security findings go here
+
+# region        = "ap-south-1"
+# domain        = ""              # e.g. "relay.example.org" (then create an A record to the output ip)
+# instance_type = "t4g.small"
+# monthly_budget_usd = 25
+# git_ref       = "main"          # pin a tag or commit for stricter control
+# web_ingress_cidrs = ["0.0.0.0/0"]  # restrict for a private pilot, e.g. your office range
+
+# Deploy from GitHub with a human approval (no stored AWS keys): see docs/08-deployment.md
+# enable_github_deploy = true
