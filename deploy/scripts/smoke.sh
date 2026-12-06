@@ -39,7 +39,11 @@ docker run -d --name smoke-registry -p "$REG_PORT:5000" registry:2 >/dev/null
 IMAGE_LOCAL=${1:-}
 if [ -z "$IMAGE_LOCAL" ]; then
   build_args=(--build-arg BUILD_SHA=smoke)
-  [ -f /root/.ccr/ca-bundle.crt ] && build_args+=(--secret "id=cabundle,src=/root/.ccr/ca-bundle.crt")
+  # a sandbox behind a TLS-inspecting proxy: trust its CA for the build and skip the OS upgrade
+  # (the Debian mirrors are not reachable there); CI does neither
+  if [ -f /root/.ccr/ca-bundle.crt ]; then
+    build_args+=(--secret "id=cabundle,src=/root/.ccr/ca-bundle.crt" --build-arg OS_UPGRADE=skip)
+  fi
   docker build -q -t aushadhi-relay:smoke "${build_args[@]}" . >/dev/null
   IMAGE_LOCAL=aushadhi-relay:smoke
 fi

@@ -1,0 +1,76 @@
+name: Deploy
+# A person starts this and a second gate (the "production" environment's required reviewers)
+# approves it. Only an image that image.yml built from main, scanned and signed will be accepted.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character commit id to deploy (it must already have a signed image)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  deploy:
+    name: Deploy to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://${{ vars.SITE_ADDRESS }}
+    permissions:
+      contents: read
+      id-token: write # exchange for a short-lived AWS role (no stored AWS keys)
+    env:
+      SHA: ${{ inputs.sha }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      INSTANCE_ID: ${{ vars.AWS_INSTANCE_ID }}
+      SITE_ADDRESS: ${{ vars.SITE_ADDRESS }}
+    steps:
+      - name: Check the inputs
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "sha must be 40 lowercase hex characters"; exit 1; }
+          for v in AWS_REGION INSTANCE_ID SITE_ADDRESS; do
+            [ -n "${!v}" ] || { echo "repository variable for $v is not set (see docs/08-deployment.md)"; exit 1; }
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Find the image digest and verify who built it
+        id: image
+        run: |
+          digest=$(docker buildx imagetools inspect "$IMAGE:sha-$SHA" --format '{{.Manifest.Digest}}')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no image for $SHA (did the Image workflow finish?)"; exit 1; }
+          cosign verify "$IMAGE@$digest" \
+            --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/image.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            -a "sha=$SHA" >/dev/null
+          echo "verified signature for $IMAGE@$digest"
+          echo "ref=$IMAGE@$digest" >>"$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: aushadhi-deploy
+      - name: Deploy through SSM (backs up first; rolls back by itself if the new release is unhealthy)
+        env:
+          IMAGE_REF: ${{ steps.image.outputs.ref }}
+        run: deploy/scripts/deploy-remote.sh --instance "$INSTANCE_ID" --region "$AWS_REGION" --sha "$SHA" --image "$IMAGE_REF"
+      - name: Confirm the public site runs this commit
+        run: |
+          for _ in $(seq 1 30); do
+            build=$(curl -fsS --max-time 10 "https://$SITE_ADDRESS/health" | jq -r .build || true)
+            [ "$build" = "$SHA" ] && { echo "live build is $build"; exit 0; }
+            sleep 10
+          done
+          echo "site reports build '$build', expected $SHA"; exit 1

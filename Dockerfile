@@ -32,6 +32,18 @@ LABEL org.opencontainers.image.title="aushadhi-relay" \
       org.opencontainers.image.source="${SOURCE_URL}" \
       org.opencontainers.image.revision="${BUILD_SHA}" \
       org.opencontainers.image.licenses="Apache-2.0"
+# Security fixes released since the pinned base image was built, and no package manager left for
+# an attacker to use: the venv below is all the app needs, so pip and setuptools go.
+# OS_UPGRADE=skip exists only for machines that cannot reach the Debian mirrors (CI never skips it,
+# and a failed update is an error, not a warning).
+ARG OS_UPGRADE=required
+RUN if [ "$OS_UPGRADE" = required ]; then \
+      apt-get -o APT::Update::Error-Mode=any update \
+      && apt-get upgrade -y --no-install-recommends \
+      && apt-get clean \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi \
+ && python -m pip uninstall -y pip setuptools wheel
 RUN groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
 COPY --from=build /opt/venv /opt/venv

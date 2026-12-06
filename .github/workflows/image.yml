@@ -1,0 +1,90 @@
+name: Image
+# Builds the release image only from a commit on main whose CI run passed, scans it, and signs it.
+# The signature is the proof that both happened: the deploy workflow refuses unsigned images.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+  TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # v0.77.0
+
+jobs:
+  build:
+    name: Build, scan, sign
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # keyless signing (cosign) with this workflow's identity
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push (arm64 for the instance, amd64 for laptops)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/arm64,linux/amd64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: |
+            ${{ env.IMAGE }}:sha-${{ env.SHA }}
+            ${{ env.IMAGE }}:main
+          build-args: |
+            BUILD_SHA=${{ env.SHA }}
+            OS_UPGRADE=required
+          labels: |
+            org.opencontainers.image.revision=${{ env.SHA }}
+      - name: Scan the pushed image (fails on fixable HIGH or CRITICAL findings)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          docker run --rm \
+            -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+            "$TRIVY_IMAGE" image \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --scanners vuln,secret "$IMAGE@$DIGEST"
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign the digest (only reached when the scan passed)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes -a "sha=$SHA" "$IMAGE@$DIGEST"
+      - name: Summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          {
+            echo "### Release image"
+            echo
+            echo "- commit: \`$SHA\`"
+            echo "- image: \`$IMAGE@$DIGEST\`"
+            echo "- scanned (Trivy) and signed (cosign, keyless)"
+            echo
+            echo "Deploy it from Actions → Deploy → Run workflow with this commit."
+          } >>"$GITHUB_STEP_SUMMARY"

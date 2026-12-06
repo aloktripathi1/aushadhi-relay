@@ -1,0 +1,6 @@
+# Dockerfile lint rules we have decided to relax (CI runs hadolint on the Dockerfile).
+ignored:
+  # Debian package versions are deliberately not pinned: the point of `apt-get upgrade` there is to
+  # pick up whatever security fix is newest. Reproducibility comes from the pinned base digest and
+  # the deploy-by-digest rule instead.
+  - DL3008
