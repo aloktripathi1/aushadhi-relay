@@ -11,15 +11,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from aushadhi_relay.agents.driver import AgentModels
 from aushadhi_relay.agents.factory import build_hooks
+from aushadhi_relay.api.guards import GuardMiddleware, LoginGuard, SlidingWindow
 from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
 from aushadhi_relay.cases import (
     TRANSITIONS,
@@ -39,6 +40,7 @@ from aushadhi_relay.chat.model import ChatMessage, MessageStatus
 from aushadhi_relay.config import Settings
 from aushadhi_relay.db.case_store import CaseNotFound, ConcurrentUpdate
 from aushadhi_relay.db.chat_store import ChatStore, MessageNotFound
+from aushadhi_relay.db.health import check_database
 from aushadhi_relay.db.models import LlmCallRow
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.domain import Facility, Medicine, Role
@@ -47,24 +49,27 @@ from aushadhi_relay.policy import Policy, load_policy
 Clock = Callable[[], datetime]
 
 
+ShortId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
+
+
 class LoginBody(BaseModel):
-    user_id: str
-    password: str | None = None
+    user_id: ShortId
+    password: Annotated[str, StringConstraints(max_length=256)] | None = None
 
 
 class DetectBody(BaseModel):
-    recipient_id: str
-    medicine_id: str
+    recipient_id: ShortId
+    medicine_id: ShortId
 
 
 class ActionBody(BaseModel):
     action: Action
-    reason: str = ""
+    reason: Annotated[str, StringConstraints(max_length=2000)] = ""
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
 class ReplyBody(BaseModel):
-    choice: str
+    choice: ShortId
     quantity: int | None = Field(default=None, ge=0)
 
 
@@ -85,6 +90,9 @@ def create_app(
     policy: Policy | None = None,
     clock: Clock | None = None,
 ) -> FastAPI:
+    problems = settings.production_problems()
+    if problems:
+        raise RuntimeError("unsafe production settings: " + "; ".join(problems))
     policy = policy or load_policy()
     users = load_users()
     factory = sessionmaker(engine, expire_on_commit=False)
@@ -102,11 +110,17 @@ def create_app(
             return clock()
         return settings.simulated_now or datetime.now(UTC)
 
+    production = settings.environment == "production"
     app = FastAPI(
         title="Aushadhi Relay",
         description="Decision support for medicine shortages. Synthetic data only.",
         version="0.1.0",
+        docs_url=None if production else "/docs",
+        redoc_url=None,
+        openapi_url=None if production else "/openapi.json",
     )
+    app.add_middleware(GuardMiddleware, settings=settings, limiter=SlidingWindow())
+    login_guard = LoginGuard(settings)
 
     # ------------------------------------------------------------------ dependencies
     def get_session() -> Iterator[Session]:
@@ -120,7 +134,9 @@ def create_app(
 
     SessionDep = Annotated[Session, Depends(get_session)]
 
-    def current_user(authorization: Annotated[str | None, Header()] = None) -> User:
+    def current_user(
+        request: Request, authorization: Annotated[str | None, Header()] = None
+    ) -> User:
         if not authorization or not authorization.lower().startswith("bearer "):
             raise HTTPException(401, "sign in first")
         try:
@@ -130,6 +146,7 @@ def create_app(
         user = users.get(user_id)
         if user is None:
             raise HTTPException(401, "unknown user")
+        request.state.user_id = user.id
         return user
 
     UserDep = Annotated[User, Depends(current_user)]
@@ -214,6 +231,20 @@ def create_app(
         return RedirectResponse("/ui/")
 
     # ------------------------------------------------------------------ open endpoints
+    @app.get("/healthz", include_in_schema=False)
+    def healthz() -> dict[str, str]:
+        """Liveness: the process is up and answering. Says nothing about the database."""
+        return {"status": "alive"}
+
+    @app.get("/readyz", include_in_schema=False)
+    def readyz() -> Any:
+        """Readiness: the database answers and its schema is the one this code expects."""
+        ready, details = check_database(engine)
+        return JSONResponse(
+            status_code=200 if ready else 503,
+            content={"status": "ready" if ready else "not_ready", **details},
+        )
+
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
@@ -239,14 +270,27 @@ def create_app(
         return list(users.values())
 
     @app.post("/auth/login")
-    def login(body: LoginBody) -> dict[str, Any]:
+    def login(body: LoginBody, request: Request) -> Any:
+        ip = request.state.client_ip
+        wait = login_guard.retry_after(ip, body.user_id)
+        if wait:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "too many failed sign-ins; wait and try again"},
+                headers={"Retry-After": str(int(wait))},
+            )
         user = users.get(body.user_id)
         if user is None:
+            login_guard.failed(ip, body.user_id)
             raise HTTPException(401, "unknown user")
         if not settings.demo_mode:
             expected = settings.demo_password.get_secret_value() if settings.demo_password else ""
-            if not body.password or not hmac.compare_digest(body.password, expected):
+            # Compare bytes: str comparison raises on non-ASCII input, which would be a 500.
+            offered = (body.password or "").encode()
+            if not body.password or not hmac.compare_digest(offered, expected.encode()):
+                login_guard.failed(ip, body.user_id)
                 raise HTTPException(401, "wrong password")
+            login_guard.succeeded(ip, body.user_id)
         ttl = timedelta(minutes=settings.token_ttl_minutes)
         return {"token": issue_token(secret, user.id, now(), ttl), "user": user}
 

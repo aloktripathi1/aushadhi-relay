@@ -39,6 +39,46 @@ class Settings(BaseSettings):
     # Synthetic data carries a fixed "now". Set this to run the app inside that moment.
     simulated_now: datetime | None = None
 
+    # --- Production guardrails (D-044). `production` makes unsafe settings a start-up error.
+    environment: str = Field(default="development", pattern="^(development|production)$")
+    api_host: str = "127.0.0.1"
+    api_port: int = Field(default=8000, ge=1, le=65535)
+    log_format: str = Field(default="text", pattern="^(text|json)$")
+    # Only a direct peer inside these networks may tell us the client's address (X-Forwarded-For).
+    trusted_proxies: str = ""  # comma-separated CIDRs, e.g. "172.16.0.0/12"
+    max_body_bytes: int = Field(default=262_144, ge=1_024)
+    # Per client address, per minute. Off in development so local work and tests are not throttled.
+    rate_limit_enabled: bool = False
+    rate_limit_per_minute: int = Field(default=300, ge=1)  # everything except static files/health
+    rate_limit_write_per_minute: int = Field(default=30, ge=1)  # POST requests
+    rate_limit_login_per_minute: int = Field(default=10, ge=1)  # sign-in attempts
+    login_lockout_failures: int = Field(default=5, ge=1)  # bad passwords per (address, user)
+    login_lockout_seconds: int = Field(default=300, ge=1)
+
+    def production_problems(self) -> list[str]:
+        """Everything wrong with these settings for a public deployment (empty means fine)."""
+        if self.environment != "production":
+            return []
+        problems: list[str] = []
+        key = self.secret_key.get_secret_value() if self.secret_key else ""
+        if len(key) < 32:
+            problems.append("SECRET_KEY must be set to at least 32 characters")
+        if self.database_url == Settings.model_fields["database_url"].default or (
+            "relay:relay@" in self.database_url
+        ):
+            problems.append("DATABASE_URL still uses the development credentials")
+        if self.demo_mode and self.llm_mode != "replay":
+            problems.append("a public demo must use LLM_MODE=replay (it must not be able to spend)")
+        if not self.demo_mode:
+            pw = self.demo_password.get_secret_value() if self.demo_password else ""
+            if len(pw) < 12:
+                problems.append("DEMO_PASSWORD must be at least 12 characters when DEMO_MODE=false")
+        if not self.rate_limit_enabled:
+            problems.append("RATE_LIMIT_ENABLED must be true")
+        if self.log_format != "json":
+            problems.append("LOG_FORMAT must be json")
+        return problems
+
 
 def get_settings() -> Settings:
     return Settings()

@@ -343,6 +343,33 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Cost:** one extra dependency tree (`langgraph`, `langchain-core`), a second code path to keep equivalent. If the equivalence tests ever become a burden, drop the engine; nothing else depends on it.
 - **Not decided:** using LangGraph checkpointing, LangSmith, or LangGraph for the planner. D-012's reasons still hold for those.
 
+### D-043: Production defaults for AWS (resolves Q14) and the two run modes
+- **Status:** Accepted · 2026-12-06 (your answer to Q14: "go with defaults, but make it top tier production level").
+- **Decision:** region `ap-south-1` (Mumbai); one `t4g.small` (ARM) EC2 instance in a dedicated VPC, with an Elastic IP; **no custom domain**: HTTPS on `<ip-with-dashes>.sslip.io` via Caddy and Let's Encrypt, with a `domain` variable to switch to a real name later; alarm email is a required Terraform variable (no default, nothing to guess).
+- **Two run modes, same image:**
+  1. **Public demo** (default): `DEMO_MODE=true`, `LLM_MODE=replay`. One-click synthetic personas, zero live LLM spend, strict rate limits. Allowed in production *only* with replay (a public demo must never be able to burn the LLM budget).
+  2. **Private pilot:** `DEMO_MODE=false`, a password and a strong `SECRET_KEY`; `LLM_MODE=live|record` allowed, still capped by the ledger budget (D-019).
+- **Why a single instance:** load is tiny and the data is synthetic; the failure we design for is "operator mistakes and attacks", not "scale". Scale-up path stays ECS/RDS (D-024).
+- **Alternatives:** Lightsail (simpler, but weaker IAM/alarms/audit story); ECS Fargate + RDS (about 5x the cost for no benefit now); a custom domain first (blocks on a purchase).
+
+### D-044: Application guardrails are code, with tests (not just infrastructure)
+- **Status:** Accepted · 2026-12-06
+- **Decision:** `ENVIRONMENT=production` turns on a strict start-up check that **refuses to boot** on unsafe settings (weak or missing `SECRET_KEY`, dev database credentials, live LLM in demo mode, missing password outside demo). Always-on middleware adds security headers (CSP without inline script, `nosniff`, frame denial, referrer and permissions policy), a request id on every response, one JSON access-log line per request (no bodies, no tokens), and a body-size cap. In-process rate limits (per client IP, tighter on sign-in, on writes and on agent-triggering calls, plus a lockout after repeated bad passwords) answer `429` with `Retry-After`. `/healthz` (process up) and `/readyz` (database reachable and migrated) are separate; API docs are off in production. The client IP is read from `X-Forwarded-For` only when the direct peer is a trusted proxy.
+- **Limit, stated plainly:** the rate limiter is per process and in memory, which is correct for one instance and wrong for several. Scaling out means moving it to the edge or a shared store.
+- **Alternatives:** WAF (AWS WAF costs more than the instance; revisit with ALB); Caddy rate-limit plugin (needs a custom build); nothing at app level (leaves the demo open to trivial abuse).
+
+### D-045: Delivery: build once in CI, ship by digest, approve by a human, no AWS keys in GitHub
+- **Status:** Accepted · 2026-12-06
+- **Decision:** GitHub Actions builds a multi-arch image, scans it (Trivy), attaches an SBOM and pushes it to GHCR; the instance pulls it by **digest**. Deploy is a manually triggered workflow behind a GitHub Environment that requires a human reviewer, assuming a short-lived AWS role through OIDC (no stored access keys) that can do one thing: run the deploy command on this instance through SSM. A deploy that does not become ready within 90 seconds **rolls back automatically** to the previous digest. Operators can do the same by hand with `deploy/scripts/deploy-remote.sh`.
+- **Secrets:** SSM Parameter Store `SecureString` under `/aushadhi/prod/`, created by the operator's script (never by Terraform, so never in state), read by the instance at deploy time into a tmpfs env file. Nothing secret on disk, in the repo, in the image or in CI.
+- **Infrastructure as code:** Terraform in `deploy/terraform` (state in a versioned, encrypted S3 bucket created by `deploy/terraform/bootstrap`, native locking). Because I have no AWS access, **you** run `terraform apply`; I validate and security-scan the code here.
+- **Alternatives:** SSH deploys (open port, long-lived key); CodeDeploy (more moving parts); pulling `latest` (not reproducible, no rollback target).
+
+### D-046: Operational guardrails: backup, restore drill, alarms, budget, audit, kill switches
+- **Status:** Accepted · 2026-12-06
+- **Decision:** nightly `pg_dump` validated with `pg_restore --list`, uploaded to a private, versioned, TLS-only, encrypted S3 bucket (35-day expiry; monthly copies kept a year); daily EBS snapshots of the data volume (DLM); a **restore script that is tested** and a documented drill. CloudWatch alarms notify an SNS email topic for: app down (a once-a-minute health beat, missing data counts as down), instance or system status failure (system failure auto-recovers the instance), CPU, CPU credits, disk, memory, 5xx rate, backup older than 30 hours. AWS Budgets at 50/80/100% of a monthly cap and forecast. CloudTrail (log-file validation) and GuardDuty findings to the same topic. Instance: IMDSv2 only with hop limit 1 (containers cannot reach instance credentials), no SSH port, encrypted volumes, termination protection, egress restricted to HTTPS. Kill switches, in order of speed: `AGENTS_ENABLED=false` (rules only), stop the app container, detach the Elastic IP.
+- **Not done, on purpose:** multi-AZ, a load balancer, WAF, managed Postgres. Each is the right answer at real scale and the wrong spend now. The runbook lists them as the scale-up path.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |
@@ -360,10 +387,10 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | Q10 | Hosting | AWS credits available | D-024 |
 | Q11 | Licence | Apache-2.0 | D-023 |
 | Q13 | OpenRouter key limit | Set a **$2** limit on the key (stricter than the $4 plan); key saved via the secure form, never in chat | D-019, D-037 |
+| Q14 | AWS details | "Go with defaults, but make it top tier production level": `ap-south-1`, single instance, no custom domain, demo mode public | D-043 to D-046 |
 | Q12 | GitHub repo | Created `aloktripathi1/aushadhi-relay` (public); Claude GitHub App connected; pushed 2026-12-06 | D-021 |
 
 ## Pending decisions (need your input)
 
 | # | Question | Why it matters | My default if you have no preference |
 |---|---|---|---|
-| Q14 | **AWS account details**: which region (for India users, `ap-south-1` Mumbai is the natural fit), and a domain name (optional; otherwise the instance's default hostname with a free HTTPS-capable name) | M8 | `ap-south-1`; no custom domain at first |
