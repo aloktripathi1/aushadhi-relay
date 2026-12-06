@@ -50,7 +50,7 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 |---|---|
 | Rules-only baseline reproduces all 8 original answer keys; property-tested safety invariants | `make eval`, [docs/05-synthetic-data.md](docs/05-synthetic-data.md) |
 | Agents vs. baseline on 26 scenarios (development, held-out, fresh), including injection variants; 3 runs; failures disclosed | `make eval-agents`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
-| Stress tests: generated cases with paraphrase consistency, 66 attack payloads (29 domain-specific, 37 from public jailbreak corpora), latency and cost distributions | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
+| Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
 | Chaos tests: 40 seeded fault scripts against the safety invariants (free) | `tests/test_agent_chaos.py` |
 | Test suite: 740 tests, 94% line coverage (floor 90%), `mypy --strict`, ruff | `make check`, `make cov` |
 

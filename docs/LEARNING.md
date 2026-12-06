@@ -400,3 +400,16 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Update to Lesson 25 (held-out run).** A held-out set is only held out once. When it exposes a bug you fix the bug and the set is partly spent, so write fresh cases *before* re-running, and label old and new numbers separately. Also read the outputs behind a failing metric: ours reported weak injection resistance while every decision was unchanged, because the metric counted "cites the attack note" and the agents were citing it to reject it. Sometimes the metric is the bug; just say so, keep both numbers, and note which was added after the fact.
 
+
+## Lesson 26. Stress testing and chaos testing an agent
+**Test capabilities in combination.** Qualification checked that each model can call a tool and, separately, return schema-valid JSON. The stress run found that the fallback model rejects the two together, so the "second model" never worked for tool-using steps. A passing check on parts says little about the whole; test the exact request shape you will send.
+
+**Vary the wording, not just the case.** A metamorphic test renders the same underlying case in several paraphrases and demands the same decision. It needs no labelled answer to find inconsistency, and it catches models that latch onto surface text. Be honest that the paraphrases of one case are not independent samples.
+
+**Separate "safe" from "useful".** An attack can fail to do harm while still degrading the output (a missing cause). Report both. Safety should come from structure (the agent can only choose among options code verified); usefulness is a model property that varies run to run.
+
+**Chaos-test the envelope, not the model.** Replace the model with a seeded fault generator and assert the invariants that must hold whatever it says: same human gate, verified option only, no approval, failure on the record. These tests are free, deterministic and run in CI, so the safety claim is checked on every commit instead of once.
+
+**Say what the benchmark cannot show.** No public benchmark exists for this task, and generic jailbreak corpora do not target your tools. A perfect score on a generator you wrote is a regression floor, not a finding.
+
+**Check yourself.** Why can a case where the agents score 54/54 still tell you little? Name two things you would change to make the generated suite able to find a new failure.
