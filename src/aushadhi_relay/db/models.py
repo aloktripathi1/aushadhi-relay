@@ -31,6 +31,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from aushadhi_relay.cases.machine import HUMAN_ONLY_ACTIONS
 from aushadhi_relay.cases.model import TERMINAL_STATES, Action, ActorKind, CaseState
+from aushadhi_relay.chat.model import MessageStatus
 from aushadhi_relay.domain.enums import (
     Criticality,
     FacilityType,
@@ -251,3 +252,33 @@ class CaseEventRow(Base):
     payload: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
     evidence_refs: Mapped[list[str]] = mapped_column(JSONB, default=list)
     rule_version: Mapped[str] = mapped_column(Text, default="")
+
+
+class ChatMessageRow(Base):
+    """A Field Chat message. Reply fields are filled once, by the person who answers."""
+
+    __tablename__ = "chat_message"
+    __table_args__ = (
+        Index("ix_chat_to", "to_role", "to_facility_id", "status"),
+        Index("ix_chat_case", "case_id"),
+        CheckConstraint(
+            "(status = 'answered') = (answered_by IS NOT NULL)",
+            name="ck_chat_answer_matches_status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(ForeignKey("shortage_case.id"))
+    to_role: Mapped[Role] = mapped_column(_enum(Role, "chat_to_role"))
+    to_facility_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    template_id: Mapped[str] = mapped_column(String(64))
+    text_en: Mapped[str] = mapped_column(Text)
+    text_hi: Mapped[str] = mapped_column(Text)
+    choices: Mapped[list[dict[str, object]]] = mapped_column(JSONB, default=list)
+    state_at_send: Mapped[CaseState] = mapped_column(_enum(CaseState, "chat_state_at_send"))
+    status: Mapped[MessageStatus] = mapped_column(_enum(MessageStatus, "message_status"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    answered_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    answer_choice: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answer_quantity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

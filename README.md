@@ -8,7 +8,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 ## Status
 
-**Phase: Build, milestone M3 (case engine, audit, human gates).** M3a is done: cases are event-sourced state machines, an append-only audit log, an approver matrix, and agents cannot approve (enforced in code, tests and the database). Next: API and console. M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
+**Phase: Build, milestone M4 (agentic layer).** M3 is complete: cases are event-sourced state machines with an append-only audit log and an approver matrix; agents cannot approve (enforced in code, tests and the database); there is an HTTP API, a bilingual Field Chat and a web console (`make seed SCENARIO=s01-clean-transfer && make run`, then open http://127.0.0.1:8000). M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
 ## Quick start (development)
 
@@ -19,6 +19,7 @@ make migrate               # apply the schema
 make seed SCENARIO=s04-near-expiry   # load a synthetic scenario (omit SCENARIO for the baseline)
 make check                 # lint + strict types + tests (the quality gate)
 make eval                  # score the rules-only baseline against the answer keys
+make run                   # API + web console on http://127.0.0.1:8000 (demo sign-in)
 ```
 
 Copy `.env.example` to `.env` for local settings. Never commit real keys.

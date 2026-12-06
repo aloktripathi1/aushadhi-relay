@@ -189,6 +189,39 @@ HUMAN_ONLY_ACTIONS: frozenset[Action] = frozenset(
 )
 
 
+def _authorise(case: Case, action: Action, rule: Rule, actor: Actor) -> None:
+    """Who may do this? Raises NotAuthorised. Pure: depends only on the case and the actor."""
+    if actor.kind not in rule.kinds:
+        raise NotAuthorised(f"a {actor.kind.value} actor cannot perform '{action.value}'")
+    if actor.kind is ActorKind.HUMAN and rule.roles is not None:
+        allowed = rule.roles(case)
+        if actor.role not in allowed:
+            raise NotAuthorised(
+                f"role {actor.role.value if actor.role else 'none'} cannot perform "
+                f"'{action.value}' (needs one of {sorted(r.value for r in allowed)})"
+            )
+        if actor.role is not OFFICER and rule.scope is not None:
+            want = (case.recipient_id,) if rule.scope == "recipient" else case.source_ids
+            if actor.facility_id not in want:
+                raise NotAuthorised(
+                    f"{actor.id} works at {actor.facility_id}, not at the {rule.scope} facility"
+                )
+
+
+def available_actions(case: Case, actor: Actor) -> list[Action]:
+    """Actions `actor` could attempt now (guards such as payload checks are not evaluated)."""
+    out: list[Action] = []
+    for (state, action), rule in TRANSITIONS.items():
+        if state is not case.state:
+            continue
+        try:
+            _authorise(case, action, rule, actor)
+        except NotAuthorised:
+            continue
+        out.append(action)
+    return out
+
+
 def decide(
     case: Case,
     action: Action,
@@ -207,21 +240,7 @@ def decide(
         raise IllegalTransition(
             f"'{action.value}' is not allowed while the case is {case.state.value}"
         )
-    if actor.kind not in rule.kinds:
-        raise NotAuthorised(f"a {actor.kind.value} actor cannot perform '{action.value}'")
-    if actor.kind is ActorKind.HUMAN and rule.roles is not None:
-        allowed = rule.roles(case)
-        if actor.role not in allowed:
-            raise NotAuthorised(
-                f"role {actor.role.value if actor.role else 'none'} cannot perform "
-                f"'{action.value}' (needs one of {sorted(r.value for r in allowed)})"
-            )
-        if actor.role is not OFFICER and rule.scope is not None:
-            want = (case.recipient_id,) if rule.scope == "recipient" else case.source_ids
-            if actor.facility_id not in want:
-                raise NotAuthorised(
-                    f"{actor.id} works at {actor.facility_id}, not at the {rule.scope} facility"
-                )
+    _authorise(case, action, rule, actor)
     if rule.needs_reason and not reason.strip():
         raise GuardFailed(f"'{action.value}' requires a reason")
     if rule.guard is not None:

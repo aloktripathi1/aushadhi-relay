@@ -40,15 +40,15 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - A CLI: given a shortage, print a ranked plan **with no LLM**. This is **baseline B2**.
 - **Exit:** baseline plans pass the verifier on all scenarios; metrics runner exists. **Met:** 8/8 scenarios, 0 false alarms in 700 healthy cases (`make eval`).
 
-### M3. Case engine, audit and human gates (CURRENT)  ·  M
+### M3. Case engine, audit and human gates (DONE)  ·  M
 - Case state machine, append-only event log, policy engine (synthetic approval matrix), approval API, fake notifier.
 - Roles and authentication (simple at first).
 - **Thin web console** (case list, timeline with evidence, approval inbox) so every later milestone is demo-able (D-014).
 - **Field Chat** v0: mobile-first chat with structured quick-reply messages, rendered from bilingual (Hindi/English) templates (D-018, D-020).
 - **Exit:** a scripted run drives a case from DETECTED to RESOLVED with humans simulated by test calls; history reconstructable from events; **agent-side approval is impossible** (tested).
-- **Progress:** M3a DONE (state machine, event log with append-only trigger, approver matrix, orchestrator, DB adapter; exit criteria above met at the service level). M3b (FastAPI, simple auth, approval inbox) and M3c (thin console, Field Chat v0, fake notifier) remain.
+- **Progress:** M3a DONE (state machine, event log with append-only trigger, approver matrix, orchestrator, DB adapter; exit criteria above met at the service level). M3b DONE (FastAPI, signed-token auth with synthetic personas, inbox, actions, detect). M3c DONE (Field Chat outbox with bilingual templates and quick replies, thin web console at `/ui`; `make run`).
 
-### M4. Agentic layer  ·  L
+### M4. Agentic layer (CURRENT)  ·  L
 - `LLMClient` interface + logging. Investigator, Planner, Communicator as bounded tool-use loops with structured output.
 - Prompt-injection and hallucination guards; verifier gates every proposal.
 - Compare to B2 on the scenario suite.

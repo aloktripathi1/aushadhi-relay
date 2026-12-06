@@ -1,0 +1,350 @@
+"""The HTTP API. Humans act through here; the acting identity always comes from the token.
+
+Agents never use this API: they call `CaseService` directly with an AGENT actor, and the
+machine refuses any decision from them. The API has no endpoint that lets a caller choose
+who they are.
+"""
+
+import hmac
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from sqlalchemy import Engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
+from aushadhi_relay.cases import (
+    TRANSITIONS,
+    Action,
+    ActorKind,
+    Case,
+    CaseEvent,
+    CaseState,
+    GuardFailed,
+    IllegalTransition,
+    NotAuthorised,
+    available_actions,
+)
+from aushadhi_relay.cases.service import CaseService
+from aushadhi_relay.chat.dispatcher import chat_observer
+from aushadhi_relay.chat.model import ChatMessage, MessageStatus
+from aushadhi_relay.config import Settings
+from aushadhi_relay.db.case_store import CaseNotFound, ConcurrentUpdate
+from aushadhi_relay.db.chat_store import ChatStore, MessageNotFound
+from aushadhi_relay.db.repository import InventoryRepository
+from aushadhi_relay.domain import Facility, Medicine, Role
+from aushadhi_relay.policy import Policy, load_policy
+
+Clock = Callable[[], datetime]
+
+
+class LoginBody(BaseModel):
+    user_id: str
+    password: str | None = None
+
+
+class DetectBody(BaseModel):
+    recipient_id: str
+    medicine_id: str
+
+
+class ActionBody(BaseModel):
+    action: Action
+    reason: str = ""
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class ReplyBody(BaseModel):
+    choice: str
+    quantity: int | None = Field(default=None, ge=0)
+
+
+class CaseView(BaseModel):
+    case: Case
+    my_actions: list[Action]
+    plan: dict[str, Any] | None = None
+    events: list[CaseEvent] | None = None
+
+
+def create_app(
+    engine: Engine,
+    settings: Settings,
+    *,
+    policy: Policy | None = None,
+    clock: Clock | None = None,
+) -> FastAPI:
+    policy = policy or load_policy()
+    users = load_users()
+    factory = sessionmaker(engine, expire_on_commit=False)
+    if settings.secret_key is not None:
+        secret = settings.secret_key.get_secret_value().encode()
+    elif settings.demo_mode:
+        secret = b"development-only-secret"  # demo personas carry no real authority
+    else:
+        raise RuntimeError("SECRET_KEY must be set when DEMO_MODE is off")
+    if not settings.demo_mode and settings.demo_password is None:
+        raise RuntimeError("DEMO_PASSWORD must be set when DEMO_MODE is off")
+
+    def now() -> datetime:
+        if clock is not None:
+            return clock()
+        return settings.simulated_now or datetime.now(UTC)
+
+    app = FastAPI(
+        title="Aushadhi Relay",
+        description="Decision support for medicine shortages. Synthetic data only.",
+        version="0.1.0",
+    )
+
+    # ------------------------------------------------------------------ dependencies
+    def get_session() -> Iterator[Session]:
+        with factory() as session:
+            try:
+                yield session
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+
+    SessionDep = Annotated[Session, Depends(get_session)]
+
+    def current_user(authorization: Annotated[str | None, Header()] = None) -> User:
+        if not authorization or not authorization.lower().startswith("bearer "):
+            raise HTTPException(401, "sign in first")
+        try:
+            user_id = verify_token(secret, authorization[7:].strip(), now())
+        except InvalidToken as exc:
+            raise HTTPException(401, f"invalid session: {exc}") from exc
+        user = users.get(user_id)
+        if user is None:
+            raise HTTPException(401, "unknown user")
+        return user
+
+    UserDep = Annotated[User, Depends(current_user)]
+
+    def service(session: Session) -> CaseService:
+        return CaseService(session, policy, observers=[chat_observer(session)])
+
+    def view(svc: CaseService, case: Case, user: User, *, full: bool = False) -> CaseView:
+        events = svc.store.events(case.case_id) if full else None
+        plan_event = None
+        if full or case.state is CaseState.AWAITING_APPROVAL:
+            all_events = events if events is not None else svc.store.events(case.case_id)
+            plan_event = next(
+                (e for e in reversed(all_events) if e.action is Action.SUBMIT_PLAN), None
+            )
+        return CaseView(
+            case=case,
+            my_actions=human_actions(case, user),
+            plan=plan_event.payload if plan_event else None,
+            events=events,
+        )
+
+    def human_actions(case: Case, user: User) -> list[Action]:
+        return [
+            a
+            for a in available_actions(case, user.as_actor())
+            if ActorKind.HUMAN in TRANSITIONS[(case.state, a)].kinds
+        ]
+
+    # ------------------------------------------------------------------ errors
+    @app.exception_handler(NotAuthorised)
+    def _forbidden(_: Any, exc: NotAuthorised) -> Any:
+        return _problem(403, str(exc))
+
+    @app.exception_handler(IllegalTransition)
+    def _conflict(_: Any, exc: IllegalTransition) -> Any:
+        return _problem(409, str(exc))
+
+    @app.exception_handler(ConcurrentUpdate)
+    def _concurrent(_: Any, exc: ConcurrentUpdate) -> Any:
+        return _problem(409, "the case changed while you were working; reload and retry")
+
+    @app.exception_handler(GuardFailed)
+    def _unprocessable(_: Any, exc: GuardFailed) -> Any:
+        return _problem(422, str(exc))
+
+    @app.exception_handler(MessageNotFound)
+    def _no_message(_: Any, exc: MessageNotFound) -> Any:
+        return _problem(404, f"no such message: {exc}")
+
+    @app.exception_handler(CaseNotFound)
+    def _missing(_: Any, exc: CaseNotFound) -> Any:
+        return _problem(404, f"no such case: {exc}")
+
+    static_dir = Path(__file__).resolve().parent.parent / "web" / "static"
+    app.mount("/ui", StaticFiles(directory=static_dir, html=True), name="ui")
+
+    @app.get("/", include_in_schema=False)
+    def root() -> RedirectResponse:
+        return RedirectResponse("/ui/")
+
+    # ------------------------------------------------------------------ open endpoints
+    @app.get("/health")
+    def health() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "demo_mode": settings.demo_mode,
+            "policy": {
+                "id": policy.policy_id,
+                "version": policy.version,
+                "provenance": "synthetic",
+            },
+            "data": "synthetic",
+        }
+
+    @app.get("/auth/personas")
+    def personas() -> list[User]:
+        if not settings.demo_mode:
+            raise HTTPException(404, "not available")
+        return list(users.values())
+
+    @app.post("/auth/login")
+    def login(body: LoginBody) -> dict[str, Any]:
+        user = users.get(body.user_id)
+        if user is None:
+            raise HTTPException(401, "unknown user")
+        if not settings.demo_mode:
+            expected = settings.demo_password.get_secret_value() if settings.demo_password else ""
+            if not body.password or not hmac.compare_digest(body.password, expected):
+                raise HTTPException(401, "wrong password")
+        ttl = timedelta(minutes=settings.token_ttl_minutes)
+        return {"token": issue_token(secret, user.id, now(), ttl), "user": user}
+
+    # ------------------------------------------------------------------ signed-in endpoints
+    @app.get("/auth/me")
+    def me(user: UserDep) -> User:
+        return user
+
+    @app.get("/facilities")
+    def facilities(user: UserDep, session: SessionDep) -> list[Facility]:
+        return InventoryRepository(session).list_facilities()
+
+    @app.get("/medicines")
+    def medicines(user: UserDep, session: SessionDep) -> list[Medicine]:
+        return InventoryRepository(session).list_medicines()
+
+    @app.get("/cases")
+    def list_cases(
+        user: UserDep, session: SessionDep, live: bool = False, state: CaseState | None = None
+    ) -> list[CaseView]:
+        svc = service(session)
+        cases = svc.store.list_cases([state] if state else None, live_only=live)
+        return [view(svc, c, user) for c in cases]
+
+    @app.get("/inbox")
+    def inbox(user: UserDep, session: SessionDep) -> list[CaseView]:
+        """Live cases waiting for something this person is allowed to do."""
+        svc = service(session)
+        out = [view(svc, c, user) for c in svc.store.list_cases(live_only=True)]
+        return [v for v in out if v.my_actions]
+
+    @app.get("/cases/{case_id}")
+    def get_case(case_id: str, user: UserDep, session: SessionDep) -> CaseView:
+        svc = service(session)
+        return view(svc, svc.store.get(case_id), user, full=True)
+
+    @app.post("/cases/detect")
+    def detect(body: DetectBody, user: UserDep, session: SessionDep) -> CaseView | dict[str, Any]:
+        if user.role is not Role.DISTRICT_OFFICER and user.facility_id != body.recipient_id:
+            raise HTTPException(403, "you can report shortages only for your own facility")
+        svc = service(session)
+        case = svc.detect(body.recipient_id, body.medicine_id, now(), user.as_actor())
+        if case is None:
+            return {"case": None, "message": "no shortage on the current evidence"}
+        return view(svc, svc.advance(case.case_id, now()), user, full=True)
+
+    @app.post("/cases/{case_id}/actions")
+    def act(case_id: str, body: ActionBody, user: UserDep, session: SessionDep) -> CaseView:
+        svc = service(session)
+        case = svc.store.get(case_id)
+        rule = TRANSITIONS.get((case.state, body.action))
+        if rule is not None and ActorKind.HUMAN not in rule.kinds:
+            raise HTTPException(403, f"'{body.action.value}' is an automatic step, not a human one")
+        actor = user.as_actor()
+        if body.action is Action.CONFIRM_RECEIPT:
+            lines = body.payload.get("lines")
+            if not isinstance(lines, list):
+                raise GuardFailed("a receipt needs a list of lines")
+            svc.act(
+                case_id,
+                Action.CONFIRM_RECEIPT,
+                actor,
+                now(),
+                reason=body.reason,
+                payload={"lines": lines, "received_qty": _sum(lines)},
+            )
+            updated = svc.advance(case_id, now())
+        else:
+            svc.act(case_id, body.action, actor, now(), reason=body.reason, payload=body.payload)
+            updated = svc.advance(case_id, now())
+        return view(svc, updated, user, full=True)
+
+    # ------------------------------------------------------------------ Field Chat
+    @app.get("/chat")
+    def chat(user: UserDep, session: SessionDep) -> list[ChatMessage]:
+        return ChatStore(session).for_user(user.role, user.facility_id)
+
+    @app.post("/chat/{message_id}/reply")
+    def chat_reply(
+        message_id: int, body: ReplyBody, user: UserDep, session: SessionDep
+    ) -> CaseView:
+        """A quick reply is just another way to press a button: same identity, same gate."""
+        chats = ChatStore(session)
+        message = chats.get(message_id)
+        addressed = user.role is Role.DISTRICT_OFFICER or (
+            message.to_role is user.role and message.to_facility_id in (None, user.facility_id)
+        )
+        if not addressed:
+            raise HTTPException(403, "this message was not sent to you")
+        if message.status is not MessageStatus.OPEN:
+            raise HTTPException(
+                409, f"this question is {message.status.value}; it can't be answered"
+            )
+        choice = next((c for c in message.choices if c.id == body.choice), None)
+        if choice is None:
+            raise HTTPException(422, "unknown choice")
+        if choice.needs_quantity and body.quantity is None:
+            raise HTTPException(422, "this reply needs a number")
+        svc = service(session)
+        actor, at = user.as_actor(), now()
+        chats.mark_answered(
+            message_id, user.id, at, choice.id, body.quantity
+        )  # before the case moves
+        if choice.action is Action.CONFIRM_RECEIPT:
+            lines = (
+                [{"batch_no": "unspecified", "quantity": body.quantity}]
+                if choice.needs_quantity
+                else choice.payload["lines"]
+            )
+            svc.confirm_receipt(message.case_id, actor, lines, at)
+            updated = svc.store.get(message.case_id)
+        else:
+            svc.act(message.case_id, choice.action, actor, at, reason=choice.reason_en)
+            updated = svc.advance(message.case_id, at)
+        return view(svc, updated, user, full=True)
+
+    return app
+
+
+def _sum(lines: list[Any]) -> int:
+    total = 0
+    for ln in lines:
+        q = ln.get("quantity") if isinstance(ln, dict) else None
+        if not isinstance(q, int) or isinstance(q, bool):
+            raise GuardFailed("receipt quantities must be integers")
+        total += q
+    return total
+
+
+def _problem(status: int, detail: str) -> Any:
+    return JSONResponse(status_code=status, content={"detail": detail})
+
+
+__all__ = ["create_app"]

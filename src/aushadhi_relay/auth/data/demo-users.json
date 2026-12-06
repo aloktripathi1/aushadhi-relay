@@ -1,0 +1,10 @@
+{
+  "provenance": "synthetic",
+  "note": "Invented people for development and demos. Not real staff.",
+  "users": [
+    {"id": "u-phc-01-01", "name": "Sunita Devi (synthetic), PHC in-charge", "role": "facility_incharge", "facility_id": "phc-01-01"},
+    {"id": "u-chc-01", "name": "Dr. Rakesh Verma (synthetic), CHC medical officer", "role": "chc_medical_officer", "facility_id": "chc-01"},
+    {"id": "u-wh-01", "name": "Manoj Kumar (synthetic), store manager", "role": "store_manager", "facility_id": "wh-01"},
+    {"id": "u-district", "name": "Anita Singh (synthetic), district officer", "role": "district_officer", "facility_id": null}
+  ]
+}

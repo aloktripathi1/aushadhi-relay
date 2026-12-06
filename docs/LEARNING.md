@@ -352,3 +352,19 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Check yourself.** Why does `REJECT` require a written reason, and what would break in the replanning loop if rejected options were not remembered?
 
+---
+
+## Lesson 23. Putting an interface on a safe core: outbox, templates and one gate
+
+**One gate, many doors.** The console buttons, a chat quick-reply and (later) an agent are three *doors* into the same room. The room has one guard (`decide`). A chat reply is not a special path: it calls the same service as the same signed-in person, so it can never do something the buttons could not. When you add a channel, add a door, never a second guard.
+
+**The transactional outbox.** When a case moves, the Field Chat messages it causes are written *in the same database transaction* as the event. Either both exist or neither does. The alternative (send a message, then save the event) can announce a decision that was never recorded, or record one nobody was told about. Real systems later add a worker that ships the outbox to WhatsApp or SMS; the guarantee stays.
+
+**Templates, not generated text, for anything that triggers action.** A language model could write a friendlier approval request, but the text a person acts on must have the right numbers and a fixed meaning. So facts are inserted into versioned English/Hindi templates, rendering refuses to print a blank, and a test checks every template has both languages with the *same placeholders*. (The agent's drafting role in M4 is for explanations, never for the action text.)
+
+**Stale questions.** A message that asks "approve?" must stop being answerable when the case moves on. Messages are `superseded` when the case changes and a late tap gets a clear 409. Without this, a tap on yesterday's screen could approve today's different plan.
+
+**Never build markup from data.** The console inserts server strings as text nodes only; a test fails if `innerHTML` ever appears. Facility names and free-text reasons are exactly where injected HTML would arrive in a real deployment.
+
+**Check yourself.** A worker in a clinic taps "Approve" on a chat message at the same moment the district officer rejects the plan from the console. Which database mechanisms decide who wins, and what does the loser see?
+

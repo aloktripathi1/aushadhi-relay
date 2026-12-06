@@ -281,6 +281,20 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Decision:** `CaseService` is the only writer. `submit_plan(option)` recomputes the independent verification and the required approver itself and the transition guard refuses any plan with violations. `advance()` runs automatic steps (triage, investigate, source, plan, reconcile, resolve) until a person must act, bounded to 64 steps; each rejection, modification or information request marks the option as tried so replanning moves to the next one and finally escalates. Time is an argument (`now`), never read inside the service.
 - **Consequences:** An agent that proposes an unsafe quantity is refused at the gate (tested). A short receipt cannot resolve a case; it replans.
 
+## D-035. API and sign-in: signed stateless tokens, synthetic personas, identity always from the token
+- **Status:** Accepted · 2026-12-06
+- **Context:** NFR-SEC-01 needs authenticated, attributed actions. Real identity (state SSO, DVDMS login) is unavailable and out of scope (D-016).
+- **Decision:** FastAPI app factory `create_app(engine, settings, policy, clock)`. Four invented demo users (one per role). Tokens are `user.expiry.HMAC-SHA256` using the standard library. In demo mode a persona signs in with one click; outside demo mode a password and a `SECRET_KEY` are mandatory (the app refuses to start without them). No endpoint lets a caller name the acting identity; agents never use the API. `now` comes from an injected clock, or `SIMULATED_NOW` so the app can live inside the synthetic data's moment.
+- **Alternatives:** OAuth/OIDC now (no provider to test with); session cookies (extra state; CSRF surface).
+- **Consequences:** The login module is the swap point for a real identity provider. Known limit: read access is district-wide for any signed-in user (synthetic data); a real deployment would scope reads by facility.
+
+## D-036. Field Chat is a transactional outbox of templated bilingual messages with structured quick replies
+- **Status:** Accepted · 2026-12-06
+- **Context:** FR-APR-07/08: facility staff work on phones and in Hindi; free text from an LLM must not decide anything (P2).
+- **Decision:** `chat_message` rows are written in the same transaction as the case event that caused them (observer on `CaseService`). Text is rendered from versioned English/Hindi templates with facts from structured data; every template must have both languages and identical placeholders (tested). Each message carries quick-reply choices that map to a case action plus a canned reason; a reply goes through the same API and the same `decide` gate as any click, as the authenticated person. A message is addressed to a role at a facility, becomes `answered` after a reply and `superseded` when the case moves on (a late tap gets a 409, never a surprise action).
+- **Alternatives:** real WhatsApp/SMS (no sandbox access, cost, compliance); free-text chat parsed by an LLM (non-deterministic authority).
+- **Consequences:** The chat channel is demonstrable offline. A real WhatsApp/SMS gateway later only replaces the rendering/transport, not the decision path.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

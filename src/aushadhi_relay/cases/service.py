@@ -32,6 +32,7 @@ from aushadhi_relay.domain import Classification
 from aushadhi_relay.policy import Policy
 
 InputsLoader = Callable[[str, str, datetime], CaseInputs]
+Observer = Callable[[Case, CaseEvent], None]
 
 # States where the machine itself has nothing more to do: a person (or time) must act.
 WAITING_ON_PEOPLE = frozenset(
@@ -49,10 +50,15 @@ _RETURNS_TO_PLANNER = (Action.REJECT, Action.MODIFY, Action.REQUEST_INFO)
 
 class CaseService:
     def __init__(
-        self, session: Session, policy: Policy, loader: InputsLoader | None = None
+        self,
+        session: Session,
+        policy: Policy,
+        loader: InputsLoader | None = None,
+        observers: Sequence[Observer] = (),
     ) -> None:
         self._store = CaseStore(session)
         self._policy = policy
+        self._observers = tuple(observers)  # e.g. Field Chat; run in the same transaction
         self._load: InputsLoader = loader or (
             lambda recipient, medicine, now: load_case_inputs(session, recipient, medicine, now)
         )
@@ -104,6 +110,7 @@ class CaseService:
         )
         case = apply(None, event)
         self._store.create(case, event)
+        self._notify(case, event)
         return case
 
     # ------------------------------------------------------------------ any actor, one gate
@@ -137,7 +144,12 @@ class CaseService:
     def _commit(self, before: Case, event: CaseEvent) -> Case:
         after = apply(before, event)
         self._store.append(before, event, after)
+        self._notify(after, event)
         return after
+
+    def _notify(self, case: Case, event: CaseEvent) -> None:
+        for observer in self._observers:
+            observer(case, event)
 
     def submit_plan(
         self, case_id: str, option: ResolutionOption, actor: Actor, now: datetime

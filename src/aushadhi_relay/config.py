@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -21,6 +23,13 @@ class Settings(BaseSettings):
     llm_budget_usd: float = Field(default=4.0, gt=0)
     # Public deployments default to replaying recorded runs: zero live LLM spend.
     demo_mode: bool = True
+
+    # --- API and sign-in (M3b). Demo mode allows one-click personas; otherwise a password.
+    secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode
+    demo_password: SecretStr | None = None  # required to sign in when demo_mode is false
+    token_ttl_minutes: int = Field(default=480, gt=0)
+    # Synthetic data carries a fixed "now". Set this to run the app inside that moment.
+    simulated_now: datetime | None = None
 
 
 def get_settings() -> Settings:
