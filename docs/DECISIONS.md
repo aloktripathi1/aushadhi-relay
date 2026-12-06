@@ -13,18 +13,23 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | D-003 | Humans always authorise consequential actions; agent can never approve | Accepted |
 | D-004 | Operational decision-support only, no clinical functions | Accepted |
 | D-005 | Uncertainty and evidence are first-class data | Accepted |
-| D-006 | Deterministic core, LLM at the edges | Proposed |
-| D-007 | Synthetic data behind adapter interfaces | Proposed |
-| D-008 | Case = explicit, durable state machine with append-only events | Proposed |
-| D-009 | Build a rules-based baseline before the agent | Proposed |
+| D-006 | Deterministic core, LLM at the edges | Accepted |
+| D-007 | Synthetic data behind adapter interfaces | Accepted |
+| D-008 | Case = explicit, durable state machine with append-only events | Accepted |
+| D-009 | Build a rules-based baseline before the agent | Accepted |
 | D-010 | Python + FastAPI + Pydantic | Accepted |
-| D-011 | PostgreSQL (+ SQLAlchemy/Alembic) | Proposed |
-| D-012 | Own thin orchestration, not an agent framework (for now) | Proposed |
+| D-011 | PostgreSQL (+ SQLAlchemy/Alembic) | Accepted |
+| D-012 | Own thin orchestration, not an agent framework (for now) | Accepted |
 | D-013 | All LLM access via an `LLMClient` interface, backed by OpenRouter; model per role configurable | Accepted |
-| D-014 | Thin console from M3, polished React UI at M6 | Proposed |
+| D-014 | Thin console from M3, polished React UI at M6 | Accepted |
 | D-015 | Product ambition: competition-grade and deployment-bound | Accepted |
 | D-016 | Synthetic, clearly-labelled policy rules; validate on real data later | Accepted |
-| D-017 | Record/replay LLM cassettes and a model-qualification test | Proposed |
+| D-017 | Record/replay LLM cassettes and a model-qualification test | Accepted |
+| D-018 | "Field Chat": simulated WhatsApp-style, mobile-first channel for facility staff | Accepted |
+| D-019 | LLM budget governance: $4 hard cap, budget ledger, demo mode | Accepted |
+| D-020 | Hindi + English outward messages; facts only ever come from structured data | Accepted |
+| D-021 | Deliverables: public repo, deployed link, demo video | Accepted |
+| D-022 | Tooling: uv, ruff, mypy, pytest + hypothesis, Makefile, GitHub Actions | Accepted |
 
 ---
 
@@ -59,7 +64,7 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Consequences:** More fields and plumbing everywhere; unavoidable for auditability.
 
 ## D-006. Deterministic core, LLM at the edges
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Context:** Quantities, expiry checks and approver selection must be exactly right and testable.
 - **Decision:** All arithmetic, eligibility and policy decisions are deterministic, pure functions. The LLM reads unstructured material, hypothesises causes, compares options in language, and drafts text. Its output is schema-validated and re-verified by code.
 - **Alternatives:** (a) LLM does everything via tool calls and free text (simpler to build, impossible to trust or test); (b) no LLM at all (safe, but cannot investigate messy evidence or explain well).
@@ -67,20 +72,20 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Revisit if:** the baseline matches the agent on every metric, which would mean the LLM is not adding value.
 
 ## D-007. Synthetic data behind adapter interfaces
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Context:** We have no verified access to DVDMS/e-Aushadhi; the brief forbids claiming integration without it.
 - **Decision:** Build a scenario generator with injected defects and ground truth; hide it behind data-adapter interfaces so a real adapter can replace it later.
 - **Alternatives:** Hand-written fixtures (too small, no ground-truth eval); scrape public data (unlikely to exist at needed granularity).
 - **Consequences:** Honest limits on real-world claims; generator doubles as test bed and eval set.
 
 ## D-008. Case = explicit, durable state machine with append-only events
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Decision:** States and transitions as in architecture §4. Every transition appends an immutable event. Current state is derivable from events.
 - **Alternatives:** Let an LLM agent hold state in its conversation memory (loses state on restart, unauditable); event-sourcing framework (heavy).
 - **Consequences:** Upfront design effort; restartable, auditable cases.
 
 ## D-009. Build a rules-based baseline before the agent
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Context:** The brief says success must be measured against rule-based baselines.
 - **Decision:** M2 builds a no-LLM planner (baseline B2). The agent must beat it on defined metrics.
 - **Consequences:** The "agent" arrives later (M4), but we will know whether it is worth having.
@@ -91,12 +96,12 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Alternatives:** TypeScript/Node (single-language stack), Django.
 
 ## D-011. PostgreSQL (+ SQLAlchemy 2 / Alembic)
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Decision:** Postgres 16 from day one, via Docker Compose. JSONB for event payloads/evidence; `pgvector` later for retrieval.
 - **Alternatives:** SQLite for speed of start (no concurrency, no pgvector), MongoDB (weaker integrity guarantees for an audit-heavy domain).
 
 ## D-012. Own thin orchestration, not an agent framework (for now)
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Decision:** Explicit state machine + bounded tool-use loops using the LLM SDK directly; background jobs in a Postgres table with a small worker.
 - **Alternatives:** LangGraph (checkpointing and graphs built in), Temporal (best-in-class durable workflows, heavy to run), Celery.
 - **Consequences:** We write more plumbing but understand every line and keep full audit control.
@@ -116,7 +121,7 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Environment note:** this cloud sandbox currently cannot reach `openrouter.ai` (network policy). Live LLM runs need that host allowed (or running locally). Not a blocker before M4.
 
 ## D-014. Thin console from M3, polished React UI at M6
-- **Status:** Proposed · 2026-12-06 (revised after you said this is a competition and deployment-bound project)
+- **Status:** Accepted · 2026-12-06 (you: "accept all") (revised after you said this is a competition and deployment-bound project)
 - **Context:** Originally I deferred all UI to M6. For a competition, an agent that can't be *seen* working is a weak entry, and a late UI is a late-discovered risk.
 - **Decision:** At M3 build a deliberately thin web console (case list, case timeline with evidence, approval inbox). It makes every later milestone demo-able. M6 turns it into the polished product UI (React + Vite + TypeScript).
 - **Alternatives:** CLI + Swagger only until M6 (less work early, riskier demo); Streamlit/HTMX (fast, but weak for role-based approval flows).
@@ -141,12 +146,51 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Revisit when:** any real SOP or domain reviewer becomes available. That is a milestone-level event.
 
 ## D-017. Record/replay LLM cassettes and a model-qualification test
-- **Status:** Proposed · 2026-12-06
+- **Status:** Accepted · 2026-12-06 (you: "accept all")
 - **Context:** LLM calls are slow, cost money, and are non-deterministic; evaluations must be reproducible; and model/provider capability varies on OpenRouter.
 - **Decision:**
   1. **Cassettes:** in tests and evals, LLM responses are recorded once and replayed, so CI is free, fast and deterministic. Live runs are an explicit opt-in.
   2. **Model qualification:** before a model is allowed for a role, it must pass a small fixed test: valid tool calls, schema-valid outputs, refuses injected instructions in documents, doesn't invent numbers. Results are saved in `evals/`.
 - **Alternatives:** Hit the live API in tests (flaky, costly); only mock (never learns real model behaviour).
+
+---
+
+## D-018. "Field Chat": simulated WhatsApp-style, mobile-first channel for facility staff
+- **Status:** Accepted · 2026-12-06 (you delegated the choice to me)
+- **Context:** The people who must confirm stock or receipt (pharmacists at PHCs/CHCs) are field staff, likely on phones with patchy connectivity, and in India WhatsApp is the default workplace channel. But the real WhatsApp Business API needs business verification and per-message fees, and a judge clicking a public link must see it work immediately.
+- **Decision:**
+  1. Build a **chat-style, mobile-first UI** inside our web app. Each role gets a conversation with "Relay". Messages are **structured with quick-reply buttons** (e.g. *Confirm stock 400 / Cannot confirm / Enter other quantity*, *Received in full / Received partially*), so replies are machine-readable and need no LLM to parse.
+  2. Put it behind the `Notifier` / `Channel` adapter. A Telegram-bot adapter (free, real) is a stretch goal; real WhatsApp is documented as the production path.
+  3. The desk-side coordinator and approvers use the fuller web console (case board, evidence, approvals).
+- **Why not just a free-text chatbot:** free text makes replies ambiguous, costs LLM tokens and adds failure modes. Buttons are cheaper, safer and faster on bad networks.
+- **Why not real WhatsApp now:** verification delay, cost, and an un-demoable public link. The adapter keeps it a swap, not a rewrite.
+- **Consequences:** One more UI surface, but it is the strongest "this fits real field workflow" signal in the demo.
+
+## D-019. LLM budget governance: $4 hard cap, budget ledger, demo mode
+- **Status:** Accepted · 2026-12-06 (your budget: $3–4 max)
+- **Context:** A public hosted demo can be hammered by judges or bots; evals can loop; model experiments add up. We treat **$4 as a total project cap** until you say otherwise.
+- **Decision:**
+  1. **Defence in depth:** (a) set a credit limit on the OpenRouter key itself in its dashboard; (b) an in-app **budget ledger** records every call's tokens and cost, and `LLMClient` **refuses** calls once the cap is reached; (c) per-case and per-role token ceilings and step limits.
+  2. **Design to need few tokens:** the deterministic core does the heavy lifting (D-006); LLM calls carry compact structured evidence, not raw tables; cheap models for most roles; a stronger model only where measurement shows it pays.
+  3. **Demo mode is the default on the public deployment:** it serves recorded cassettes (D-017) of real runs, so visitors see genuine agent behaviour at zero cost. **Live mode** is available only behind a toggle with its own tiny daily cap and rate limits.
+  4. **Evaluation uses cassettes**; live eval runs are rare, planned and budgeted.
+- **Alternatives:** Free `:free` models only (rate-limited, and tool-calling quality is uncertain; they remain candidates for cheap roles after qualification); no cap (unacceptable).
+- **Consequences:** More infrastructure early (ledger, cassettes), but it makes the public demo safe and the evaluation reproducible.
+
+## D-020. Hindi + English outward messages; facts only ever come from structured data
+- **Status:** Accepted · 2026-12-06 (you said yes to Hindi)
+- **Context:** Messages go to staff in UP; Hindi matters. Risk: an LLM translating "send 400 units of Paracetamol 500mg to PHC-7" might mangle a number or a medicine name.
+- **Decision:** Outward messages are rendered from **templates with placeholders**; quantities, medicine names, dates and facility names are inserted **from structured data**, never generated or translated by the LLM. The LLM may write only the surrounding explanatory prose, and a **post-check** verifies that every number/identifier in the output exists in the source data. Internal logs and audit records stay in English (canonical); user-facing text is rendered in the user's preferred language.
+- **Consequences:** Hindi is cheap and safe; also a clean example of "LLM proposes, code verifies".
+
+## D-021. Deliverables: public repo, deployed link, demo video
+- **Status:** Accepted · 2026-12-06 (your answers 1 and 5)
+- **Decision:** The repo will be public, so: no secrets ever (`.env` git-ignored, secret scanning in CI), an open-source licence chosen before first push, synthetic data only, and a README that leads with the problem, results and honest limits. Deployed link in **demo mode** by default (D-019). The demo video is scripted; I will help automate a repeatable demo run (Playwright can record it) so you add voice-over and edit. No deadline date is assumed; the minimum winning cut still applies.
+- **Open:** hosting provider and budget (Q10), licence (Q11), repo name/owner (Q12).
+
+## D-022. Tooling: uv, ruff, mypy, pytest + hypothesis, Makefile, GitHub Actions
+- **Status:** Accepted · 2026-12-06
+- **Decision:** `uv` for environments/deps, `ruff` for lint+format, `mypy --strict` on `src/`, `pytest` + `hypothesis`, a `Makefile` with `make check` as the single quality gate, and a GitHub Actions workflow running the same gate. (Type checker: mypy chosen over pyright because it installs as a plain Python package in restricted networks.)
 
 ---
 
@@ -157,14 +201,19 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | Q1 | Goals and language | Portfolio + hackathon, high stakes, heading to deployment; Python is comfortable | D-010, D-015 |
 | Q2 | Real domain material | None available; use synthetic rules and evaluate on real data later | D-016 |
 | Q3 | LLM access | OpenRouter API key (not Anthropic) | D-013 |
+| Q5 | Deadline, deliverables | No date focus; need a demo video and a deployed link | D-021 |
+| Q4 | Chat-style channel | "Depends on you": I chose a simulated WhatsApp-style Field Chat | D-018 |
+| Q6 | Hindi | Yes | D-020 |
+| Q7 | Repository | Public works | D-021 |
+| Q8 | Team | Solo (yes) | D-015 |
+| Q9 | LLM budget | $3–4 max | D-019 |
+| ALL | Proposed decisions D-006 … D-017 | "Accept all" | all now Accepted |
 
 ## Pending decisions (need your input)
 
 | # | Question | Why it matters | My default if you have no preference |
 |---|---|---|---|
-| Q5 | **Deadline and hackathon details**: submission date, judging criteria, required deliverables (demo video, deck, repo, hosted link?), team size | Sets how much of M4–M8 fits; judging criteria decide what we polish | Plan for a full path, with a pre-agreed "minimum winning cut" |
-| Q4 | **Interface priority**: web console, or also a chat/WhatsApp-style channel for field staff? | A chat surface is a strong differentiator for low-connectivity users | Web console first; a simulated chat channel as a stretch goal |
-| Q6 | **Language**: English only, or Hindi messages early? | Hindi drafts are cheap with an LLM and visibly relevant to UP | English core; Hindi drafting for requests/notifications as a stretch |
-| Q7 | **Repository hosting**: push to a private GitHub repo? | Needed for CI and for backup; my sandbox disappears when idle | Local git now; push once you say so |
-| Q8 | **Team**: are you solo? | Affects scope and parallelism | Solo |
-| Q9 | **Budget** for LLM calls (rough monthly cap) | Drives model choice and cassette discipline | Low budget; cheap models for most roles |
+| Q10 | **Hosting**: any hosting budget, or free tiers only? Any provider you already have an account with (Render, Fly.io, Railway, Vercel, Hugging Face Spaces, a VPS)? | M8 deployment; free tiers sleep when idle and have small DBs | Free tiers: a free web host + free managed Postgres, with a warm-up note in the README |
+| Q11 | **Licence** for the public repo (MIT, Apache-2.0, or all-rights-reserved with source visible) | Must be chosen before first public push | Apache-2.0 (patent grant, widely accepted) |
+| Q12 | **GitHub repo**: your username/org and repo name, and may I create it and push? (The sandbox is ephemeral, so an off-box copy is overdue.) | Backup, CI, public visibility | `aushadhi-relay`, created under your account only after you say go |
+| Q13 | **OpenRouter key hygiene**: please set a **credit limit of $4 on the key** in the OpenRouter dashboard, and never paste it in chat | Belt-and-braces for D-019 | n/a, this one is yours to do (needed by M4) |

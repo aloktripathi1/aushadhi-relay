@@ -8,7 +8,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 ## Status
 
-**Phase: Discovery and design (SDLC stage 1–2).** No application code yet. We are deliberately settling the problem, requirements, architecture and plan first.
+**Phase: Build, milestone M1 (domain model and synthetic world).** Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
 ## Where to start reading
 

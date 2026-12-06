@@ -22,15 +22,16 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 
 ## 2. Milestones
 
-### M0. Foundations and decisions (current)  ·  S
+### M0. Foundations and decisions (DONE)  ·  S
 - Repo initialised, docs written, decisions logged.
 - **You decide** on the pending decisions (see `DECISIONS.md`).
-- **Exit:** every *Proposed* decision moved to *Accepted* (or changed), and Q5 (deadline) answered.
+- **Exit:** every *Proposed* decision moved to *Accepted* (or changed), and deliverables (demo video, hosted link) confirmed. ✔
 
-### M1. Domain model and the synthetic world  ·  M
+### M1. Domain model and the synthetic world (CURRENT)  ·  M
 - Project scaffold (uv, ruff, pytest, CI), Docker Compose Postgres, Alembic.
 - Domain entities and schema (including `as_of`/`confidence` on stock).
 - **Scenario generator:** a synthetic district + injected scenarios with ground truth.
+- Sub-steps: **M1a** scaffold + domain entities + quality gate (uv, ruff, mypy, pytest, CI) · **M1b** Postgres schema + migrations + repository layer · **M1c** synthetic world generator + labelled scenarios with ground truth.
 - **Exit:** `make seed` produces a district; tests load it; ≥6 labelled scenarios exist.
 
 ### M2. Deterministic core and the rules-based baseline  ·  M
@@ -43,12 +44,14 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Case state machine, append-only event log, policy engine (synthetic approval matrix), approval API, fake notifier.
 - Roles and authentication (simple at first).
 - **Thin web console** (case list, timeline with evidence, approval inbox) so every later milestone is demo-able (D-014).
+- **Field Chat** v0: mobile-first chat with structured quick-reply messages, rendered from bilingual (Hindi/English) templates (D-018, D-020).
 - **Exit:** a scripted run drives a case from DETECTED to RESOLVED with humans simulated by test calls; history reconstructable from events; **agent-side approval is impossible** (tested).
 
 ### M4. Agentic layer  ·  L
 - `LLMClient` interface + logging. Investigator, Planner, Communicator as bounded tool-use loops with structured output.
 - Prompt-injection and hallucination guards; verifier gates every proposal.
 - Compare to B2 on the scenario suite.
+- **Budget ledger** and hard cap in `LLMClient`; cassette recorder/replayer; model-qualification test (D-017, D-019). Total live-LLM spend for the whole project must stay ≤ $4.
 - **Exit:** evidence-linked investigations; agent plans pass verifier; measured delta vs. baseline recorded in `evals/`.
 
 ### M5. Execution, exceptions, replanning  ·  M
@@ -68,7 +71,8 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 
 ### M8. Deployment and demo package  ·  M
 - Containerised build, CI/CD, hosted staging with synthetic data, authentication, secrets, backups, basic monitoring and cost dashboards for LLM spend.
-- Demo script and recorded walkthrough, one-page architecture, results summary, honest limitations.
+- **Demo mode** on the public deployment (recorded runs, rate limits, no live spend); live mode behind a toggle with its own tiny cap.
+- Scripted demo run (automatable with Playwright) → demo video; one-page architecture, results summary, honest limitations. Public README, licence, secret scan.
 - **Real-data readiness checklist:** what must be true (access, permissions, validated rules, domain review, security review) before touching live data. Deployment with *synthetic* data is straightforward; deployment with *real* data is a separate gate.
 - **Exit:** a stranger can open the hosted link and run a full case; repo builds from scratch in one command.
 
@@ -86,7 +90,9 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 | R8 | Unable to deploy due to data-residency constraints | Medium | High | Swappable `LLMClient`, minimal prompts, early awareness | M4, M7 |
 | R9 | Over-autonomy erodes trust | Medium | High | Permission matrix, human gates, explainability | M3 |
 | R10 | Tool-calling/structured-output quality varies across OpenRouter models and providers | High | Medium | `require_parameters`, model-qualification test, per-role model config, cassettes (D-013, D-017) | M4 |
-| R11 | Unknown deadline vs. plan size | Medium | High | Pre-agree a *minimum winning cut* (M1–M4 core + thin console + eval report); get Q5 answered | M0 |
+| R11 | Plan size vs. available time (no fixed date, but demo video + hosted link are mandatory) | Medium | High | Pre-agreed *minimum winning cut* (M1–M4 core + thin console + eval report); deployment is done early in a basic form, then improved | All |
+| R13 | $4 LLM budget exhausted (by evals, experiments, or public traffic) | Medium | High | Key-level credit limit, in-app ledger and hard cap, cassettes, demo mode, cheap models, small prompts (D-019) | M4, M8 |
+| R14 | Public repo or demo leaks secrets or abuses cost | Low | High | `.env` ignored, secret scan in CI, demo mode default, rate limits | M1, M8 |
 | R12 | Gap between synthetic and real rules/data undermines deployment claims | High | High | Label provenance everywhere; prove rule-set-agnostic enforcement; real-data readiness checklist | M7, M8 |
 
 ## 4. Definition of Done (per milestone)

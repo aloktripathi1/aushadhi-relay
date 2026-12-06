@@ -58,6 +58,8 @@
 | FR-APR-04 | **The system can never approve, and cannot execute any transfer without a recorded human approval** | M | ✔ |
 | FR-APR-05 | Keep a per-case communication log | M | ✔ |
 | FR-APR-06 | Send reminders for pending approvals | S | |
+| FR-APR-07 | **Field Chat**: mobile-first chat channel for facility staff with structured quick-reply confirmations (confirm stock, confirm receipt, report problem) | S | ✔ (basic) |
+| FR-APR-08 | Outward messages in Hindi and English, rendered from templates with facts inserted from structured data | S | ✔ (basic) |
 
 ### 1.6 Execution and delivery monitoring (§6.6)
 
@@ -109,7 +111,9 @@ These are not features; they are *qualities*. They shape architecture more than 
 | NFR-CFG-01 | Configurability | Thresholds, policies and approval matrices are data, versioned, not code | Change a rule without redeploying code |
 | NFR-PORT-01 | Portability | Data sources and LLM provider sit behind interfaces | Swap synthetic adapter / mock LLM in tests |
 | NFR-PERF-01 | Performance | Case actions return in seconds; the process is hours/days long, so throughput is not the constraint | Basic load check |
-| NFR-I18N-01 | Localisation | Messages designed to support Hindi later | **Could**: noted, not in MVP |
+| NFR-COST-01 | Cost | Total LLM spend hard-capped at $4; every call recorded in a budget ledger; calls refused beyond the cap | Test: ledger refuses the call that would exceed the cap |
+| NFR-DEP-01 | Deployability | Public hosted demo runs in **demo mode** (recorded runs, no live LLM spend) with rate limits; repo builds from scratch in one command; no secrets in the repo | CI secret scan; clean-checkout test |
+| NFR-I18N-01 | Localisation | Hindi and English outward messages; every number/identifier in a message must come from structured data and pass a post-check | Test: post-check rejects any message containing a fact not in the source data |
 
 ## 3. Constraints (given)
 

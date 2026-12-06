@@ -16,6 +16,10 @@ Short teaching notes placed at the points where the *why* matters most. Each les
 | 10 | Domain math: days of cover and safe transfer | M0 |
 | 11 | LLM gateways, portability, and reproducible evals | M0 |
 | 12 | Building for a competition without building a demo | M0 |
+| 13 | Cost as a design constraint | M1 |
+| 14 | Scaffolding and the quality gate | M1a |
+| 15 | Localisation without risking facts | M1 |
+| 16 | What property-based testing just taught us | M1a |
 
 ---
 
@@ -174,3 +178,69 @@ A useful mantra: **LLM proposes → code verifies → human approves.** Three in
 **In this project.** D-015, the competition track in the plan, and the M7/M8 deliverables.
 
 **Check yourself.** A judge asks, "How do you know it works on real UP data?" Write a two-sentence honest answer.
+
+---
+
+## Lesson 13. Cost as a design constraint
+
+**The idea.** A $4 ceiling is not a nuisance; it is a *requirement* (NFR-COST-01), and like any requirement it shapes the architecture. Three habits follow:
+1. **Spend tokens only where code can't do the job.** Our deterministic core does the arithmetic and rule checks for free. The LLM sees compact structured evidence, not raw tables.
+2. **Meter everything.** A *budget ledger* records every call's tokens and cost, and the client **refuses** a call that would exceed the cap. Limits at several layers (key-level limit in the provider dashboard, our ledger, per-case ceilings) mean one bug can't drain the budget.
+3. **Make the public demo free to run.** *Demo mode* replays recorded runs of the real agent. Visitors see genuine behaviour; nobody can run up a bill by clicking.
+
+**In this project.** D-019 and D-017 (cassettes). `Settings.demo_mode` defaults to `True` and the budget to `4.0`: **safe defaults**, so a forgotten setting fails cheap rather than expensive.
+
+**Check yourself.** Why is "default to demo mode" better than "default to live mode, remember to turn it off in production"?
+
+---
+
+## Lesson 14. Scaffolding and the quality gate
+
+**The idea.** Before features, we set up the machinery that keeps quality from decaying. Each tool answers a different question:
+- **uv**: reproducible environments (`uv.lock` pins exact versions, so "works on my machine" means "works on CI").
+- **ruff**: style and common-bug linting, so reviews are about design, not commas.
+- **mypy --strict**: the type checker proves whole classes of mistakes impossible (passing a facility ID where a medicine ID is expected, forgetting a `None` case).
+- **pytest + hypothesis**: examples, plus *properties* that must hold for any input.
+- **`make check`** runs all four; **CI runs the same command**, so there's one definition of "green".
+
+**The `src/` layout.** Code lives in `src/aushadhi_relay/`, tests import the *installed* package, not whatever is in the current folder. This catches packaging mistakes early.
+
+**Immutability by default.** Our domain models are `frozen`: once created, they can't change. Bugs where "something modified that object behind my back" simply can't happen, and models can be safely shared between threads and cached.
+
+**In this project.** D-022. Look at `Makefile` and `.github/workflows/ci.yml`; they are only a few lines each.
+
+**Check yourself.** What's the difference between a linter catching a problem and a type checker catching it? Give one example of each from this repo.
+
+---
+
+## Lesson 15. Localisation without risking facts
+
+**The idea.** Asking an LLM to "write this message in Hindi" is tempting and dangerous: it may subtly change a number, a medicine's strength, or a facility name. In a supply chain, "send 400" vs "send 40" is the product.
+
+**The pattern.** Separate **facts** from **prose**.
+- Facts (quantities, medicine names, dates, facility names) come **from structured data** and are inserted into templates by code.
+- The LLM may write only the surrounding explanation.
+- A **post-check** scans the final text and confirms every number and identifier exists in the source data; otherwise the message is rejected.
+
+This is the "LLM proposes, code verifies" mantra applied to language.
+
+**In this project.** D-020 and NFR-I18N-01. We'll implement the post-check as a pure function with property tests.
+
+**Check yourself.** What would the post-check do with the message "Please send four hundred tablets" if the structured quantity is 400?
+
+---
+
+## Lesson 16. What property-based testing just taught us
+
+**The idea.** An example test says "for *this* input, *this* output". A **property** says "for *every* input of this kind, *this* is true", and a tool (Hypothesis) hunts for counter-examples, then shrinks them to the smallest failing case.
+
+**What happened.** We wrote a property: "any timezone-aware datetime we accept becomes UTC and is the same moment in time." Hypothesis immediately failed it with a 1950 time in an Indiana timezone. The cause: Python's `==` between datetimes in *different* timezones returns `False` when one sits in an ambiguous or skipped DST hour (a deliberate rule from PEP 495). Our normalisation was correct; our *assertion* was subtly wrong. Fix: compare instants with `.timestamp()`.
+
+**The takeaways.**
+1. Time is a famously bug-prone domain. It's why we reject naive datetimes, normalise to UTC, and **inject `now`** instead of reading the clock.
+2. Property tests find the kind of failure you didn't think to write an example for, in the *test* as often as in the code. Both are valuable.
+3. When a test fails, ask which of the two is wrong before "fixing" anything.
+
+**In this project.** `tests/test_domain_types.py`. Property tests will carry the heaviest load in M2 (transfer quantity must never push a source below its reserve).
+
+**Check yourself.** Why do we compare `p.as_of.timestamp() == dt.timestamp()` rather than just truncating or ignoring the timezone?
