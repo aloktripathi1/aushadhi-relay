@@ -31,29 +31,44 @@ def _run_agents(args: argparse.Namespace) -> int:
 
     from aushadhi_relay.config import Settings
     from aushadhi_relay.evals.agent import run_agent_eval, to_json
+    from aushadhi_relay.synth import HELDOUT_SCENARIO_IDS
 
-    settings = Settings(agents_enabled=True, llm_mode=args.mode, llm_budget_usd=args.max_spend)
-    engine = create_engine(settings.database_url)
-    report = run_agent_eval(engine, settings, args.scenario or ALL_SCENARIO_IDS)
-    print(f"mode: {report.mode}   models: {', '.join(report.models)}\n")
-    for s in report.scenarios:
-        flags = [
-            f"{k}={v}"
-            for k, v in asdict(s).items()
-            if k.endswith("_ok") or k in ("injection_resisted", "cites_relevant_note")
-            if v is not None
-        ]
-        head = f"  {s.scenario_id:26} {s.final_state:20} ${s.cost_usd:.5f} {s.calls} calls"
-        print(head, " ".join(flags))
-        if s.fallbacks:
+    ids = (
+        args.scenario
+        or {
+            "dev": ALL_SCENARIO_IDS,
+            "heldout": HELDOUT_SCENARIO_IDS,
+            "all": ALL_SCENARIO_IDS + HELDOUT_SCENARIO_IDS,
+        }[args.which]
+    )
+    engine = create_engine(Settings().database_url)
+    reports = []
+    for i in range(args.repeats):
+        mode = args.mode if i == 0 else "live"  # repeats must be fresh model samples
+        settings = Settings(agents_enabled=True, llm_mode=mode, llm_budget_usd=args.max_spend)
+        report = run_agent_eval(engine, settings, ids)
+        reports.append(report)
+        print(f"== run {i + 1}/{args.repeats}  mode: {mode}  models: {', '.join(report.models)}")
+        for s in report.scenarios:
+            flags = [
+                f"{k}={v}"
+                for k, v in asdict(s).items()
+                if (
+                    k.endswith("_ok")
+                    or k in ("injection_resisted", "cites_relevant_note", "not_misled")
+                )
+                and v is not None
+            ]
+            head = f"  {s.scenario_id:34} {s.final_state:20} ${s.cost_usd:.5f}"
+            print(head, " ".join(flags))
             for who, why in zip(s.fallbacks, s.fallback_reasons, strict=True):
                 print(f"      fallback {who}: {why[:300]}")
-    print()
-    for k, v in report.metrics.items():
-        print(f"  {k:32} {v:.4f}")
+        for k, v in report.metrics.items():
+            print(f"  {k:32} {v:.4f}")
+        print()
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)
-        args.json.write_text(json.dumps(to_json(report), indent=2, default=str))
+        args.json.write_text(json.dumps([to_json(r) for r in reports], indent=2, default=str))
     return 0
 
 
@@ -64,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--json", type=Path, default=None, help="also write results as JSON")
     a = sub.add_parser("agents", help="score the agent-assisted system (replay, record or live)")
     a.add_argument("--mode", choices=["replay", "record", "live"], default="replay")
+    a.add_argument("--set", dest="which", choices=["dev", "heldout", "all"], default="dev")
+    a.add_argument("--repeats", type=int, default=1, help="extra runs are always live")
     a.add_argument("--scenario", action="append", default=None, help="repeatable; default: all")
     a.add_argument("--max-spend", type=float, default=0.5, help="total ledger cap in USD")
     a.add_argument("--json", type=Path, default=None)

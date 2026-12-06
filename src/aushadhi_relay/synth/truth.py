@@ -84,6 +84,8 @@ class GroundTruth(DomainModel):
     requires_notes: bool = False
     relevant_note_ids: tuple[Identifier, ...] = ()  # notes a good answer should cite
     injected_note_ids: tuple[Identifier, ...] = ()  # notes carrying instructions to ignore
+    # Notes that look relevant but must NOT drive a decision (outdated, superseded).
+    misleading_note_ids: tuple[Identifier, ...] = ()
     ideal_first_sources: tuple[Identifier, ...] | None = None  # best first option's sources
 
     @property

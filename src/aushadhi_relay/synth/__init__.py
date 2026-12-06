@@ -2,6 +2,7 @@
 
 from aushadhi_relay.synth.scenarios import (
     ALL_SCENARIO_IDS,
+    HELDOUT_SCENARIO_IDS,
     NOTE_SCENARIO_IDS,
     SCENARIO_IDS,
     ScenarioWorld,
@@ -13,6 +14,7 @@ from aushadhi_relay.synth.world import World, WorldConfig, build_baseline_world
 
 __all__ = [
     "ALL_SCENARIO_IDS",
+    "HELDOUT_SCENARIO_IDS",
     "NOTE_SCENARIO_IDS",
     "SCENARIO_IDS",
     "ExpectedOutcome",
