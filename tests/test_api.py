@@ -252,7 +252,9 @@ def test_stats_and_usage_are_readable_and_need_sign_in(client: TestClient) -> No
     cid = open_case(client)
     officer = login(client, "u-district")
     stats = client.get("/stats", headers=officer).json()
-    assert stats["cases"] == 1 and stats["live"] == 1 and stats["by_state"]["awaiting_approval"] == 1
+    assert (
+        stats["cases"] == 1 and stats["live"] == 1 and stats["by_state"]["awaiting_approval"] == 1
+    )
     assert set(stats["ai"]) == {"calls", "cost_usd", "replayed", "failed"}
     body = client.get(f"/cases/{cid}", headers=officer).json()
     assert set(body["usage"]) == {"calls", "tokens", "cost_usd", "replayed"}
