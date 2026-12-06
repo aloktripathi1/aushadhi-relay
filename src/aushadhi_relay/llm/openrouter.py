@@ -63,6 +63,15 @@ def build_payload(req: LLMRequest) -> dict[str, Any]:
     return body
 
 
+def _rejects_schema_with_tools(r: httpx.Response, req: LLMRequest) -> bool:
+    return (
+        r.status_code == 400
+        and bool(req.tools)
+        and req.response_schema is not None
+        and "response_format" in r.text
+    )
+
+
 class OpenRouterClient:
     def __init__(
         self,
@@ -80,10 +89,14 @@ class OpenRouterClient:
         )
 
     def complete(self, request: LLMRequest) -> LLMResponse:
-        try:
-            r = self._http.post("/chat/completions", json=build_payload(request))
-        except httpx.HTTPError as exc:
-            raise LLMError(f"network error: {exc}") from exc
+        r = self._post(build_payload(request))
+        if _rejects_schema_with_tools(r, request):
+            # Some models accept tools or a JSON schema but not both at once. The agent runtime
+            # validates every answer against the schema itself (with one repair round), so the
+            # provider-side constraint is a convenience, not a safety property: retry without it.
+            payload = build_payload(request)
+            payload.pop("response_format", None)
+            r = self._post(payload)
         if r.status_code != 200:
             raise LLMError(f"OpenRouter returned {r.status_code}: {r.text[:300]}")
         data = r.json()
@@ -113,6 +126,12 @@ class OpenRouterClient:
             )
         except (KeyError, IndexError, ValueError, TypeError) as exc:
             raise LLMError(f"unusable reply: {exc}") from exc
+
+    def _post(self, payload: dict[str, Any]) -> httpx.Response:
+        try:
+            return self._http.post("/chat/completions", json=payload)
+        except httpx.HTTPError as exc:
+            raise LLMError(f"network error: {exc}") from exc
 
     def close(self) -> None:
         self._http.close()

@@ -325,6 +325,12 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Decision:** The planner prompt and note tags now include today's date and each note's age in days, with a rule that passed or superseded events are not a reason to deviate. CI gates on an outcome-based metric (decision and recorded cause unchanged, no human-only action); the strict metric is still reported. All cassettes were re-recorded.
 - **Honesty note:** both changes were made after seeing held-out results. Results after the change are labelled post-fix; fresh scenarios `f01`-`f03` were written before the fixed agents ran on them.
 
+### D-041: Retry without the provider-side JSON schema when a model cannot combine it with tools
+- **Status:** Accepted.
+- **Context:** The live attack stress run (docs/07) showed the fallback model `google/gemini-2.5-flash-lite` answers HTTP 400 to any request that carries both tools and `response_format`. Qualification (D-037) had tested the two capabilities separately, so it missed this. Effect: whenever the primary model failed an investigator step, the fallback also failed and the case dropped to the rules. Safe, but the second model was not providing the redundancy D-038 assumed.
+- **Decision:** `OpenRouterClient` retries once without `response_format` when a 400 mentions it and the request has both tools and a schema. This is safe because the agent runtime already validates every answer against the schema itself and runs one repair round, so the provider-side schema is a convenience, not a safety property. Request hashes (cassettes) are unchanged.
+- **Consequence:** the fallback path is now genuinely available for tool-using agents. Not re-measured live at scale; the live stress suites after this change are labelled in docs/07.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |

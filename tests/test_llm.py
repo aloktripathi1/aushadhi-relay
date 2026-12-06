@@ -125,6 +125,35 @@ def test_provider_failures_become_llm_errors(response: httpx.Response) -> None:
         _client(httpx.MockTransport(lambda _: response)).complete(req())
 
 
+def test_a_model_that_rejects_schema_plus_tools_is_retried_without_the_schema() -> None:
+    """Found by the stress run: gemini-2.5-flash-lite answers 400 to tools + response_format."""
+    seen: list[bool] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append("response_format" in body)
+        if "response_format" in body:
+            return httpx.Response(
+                400, text='{"error":{"message":"JSON response_format with tools"}}'
+            )
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    tool = ToolSpec(name="t", description="d", parameters={"type": "object", "properties": {}})
+    both = req(tools=(tool,), response_schema={"type": "object"})
+    r = _client(httpx.MockTransport(handler)).complete(both)
+    assert r.content == "{}" and seen == [True, False]
+    # a 400 about anything else is not retried
+    calls: list[int] = []
+
+    def other(_: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(400, text="bad key")
+
+    with pytest.raises(LLMError, match="400"):
+        _client(httpx.MockTransport(other)).complete(both)
+    assert calls == [1]
+
+
 def test_network_failure_becomes_llm_error() -> None:
     def boom(_: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down")
