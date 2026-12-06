@@ -1,48 +1,122 @@
 # Aushadhi Relay
 
-An agentic decision-support and coordination system that **investigates and resolves medicine shortages** across public healthcare facilities (initial context: district-level supply network, Uttar Pradesh, India).
+**Medicine shortages, caught early and fixed by people.** An agentic decision-support system that investigates and resolves medicine shortages across a district's public health facilities (initial context: Uttar Pradesh, India). It works a case from detection through investigation, source discovery, feasibility checks, human approval, transfer tracking and verified receipt, and keeps an auditable record of every step.
 
-It does not just say *"stock is low"*. It works a shortage case from detection through investigation, source discovery, feasibility checks, human approval, transfer tracking, and verified receipt, and it keeps an auditable record of every step.
+> Aushadhi Relay is operational supply-chain decision support. It is **not** a clinical system. It never approves a transfer on its own: a named person with the right authority always decides. **All data in this repository is synthetic**, and the policy rules are invented and labelled as such.
 
-> Aushadhi Relay is an operational supply-chain decision-support system. It is **not** a clinical system. It never approves transfers on its own. Humans with authority always decide.
+![Case page: pipeline, bilingual briefing, verified plan, agent activity and the human decision panel](docs/img/console-case.png)
+
+## What it does
+
+A PHC runs low on amoxicillin. Aushadhi Relay checks the stock and usage records, decides whether the shortage is real, works out *why* it happened, finds which nearby facilities can safely give stock, and proposes a transfer plan. Three AI agents help with the parts that need reading and judgement. A person approves.
+
+| Step | Who does it |
+|---|---|
+| Is this a real shortage? How urgent? How many units? | **Code** (deterministic rules, pack sizes, reserves, expiry) |
+| Why did it happen? What do the field notes say? | **Investigator agent**, citing the records it actually read |
+| Which of the verified options is best given the notes? | **Planner agent**, choosing only from options code already verified |
+| Is the plan valid? Who must approve it? | **Code**: an independent verifier and an approver matrix |
+| Explain it to the officer in English and Hindi | **Communicator agent**, with every number checked against the plan |
+| Approve, reject, modify, dispatch, receive, close | **A human, always** |
+
+### The safety model: LLM proposes, code verifies, human approves
+
+- **Agents cannot approve, dispatch or close a case.** This is enforced in the state machine, in a database constraint and in tests, including a chaos suite that feeds the agents garbage, invented option ids, outages and runaway tool loops ([`tests/test_agent_chaos.py`](tests/test_agent_chaos.py)).
+- **Quantities and eligibility never come from a model.** The planner agent can only pick among options the rules already built and an independent verifier already passed.
+- **Every AI claim must cite evidence it read in the same run.** Uncited or invented references are rejected; briefings are checked for numbers that do not match the plan.
+- **Field notes are untrusted data.** They are wrapped, dated and aged before a model sees them, and a note that tries to give orders is ignored (see the stress tests below).
+- **If an agent fails, the rules take over and the fallback is recorded.** The system works with the agents switched off (`AGENTS_ENABLED=false`, the default).
+- **Everything is replayable.** Cases are event-sourced and append-only; every model call is on a cost ledger; agent runs record to cassettes so evaluation is free and deterministic.
+
+## The console
+
+A dependency-free web console (no build step; every server string is inserted as a text node so record text cannot inject HTML). It follows the system light/dark setting, works on a phone and respects reduced motion.
+
+| | |
+|---|---|
+| ![Sign in with demo roles](docs/img/console-signin.png) | ![Overview](docs/img/console-overview.png) |
+| **Sign in:** pick a demo role; the three-step safety story is on the first screen. | **Overview:** what needs a person, live cases by urgency, AI calls and spend. |
+
+- **Case page:** progress pipeline with the human gate marked; bilingual AI briefing (EN / हिं toggle); the verified plan with the checks code ran; the options the rules verified next to which one the planner chose; the **Agent activity** timeline (cause, confidence, evidence chips that open what the agent read, every tool call it made, concerns); AI usage (calls, tokens, cost, replayed); a sticky decision panel; and the full append-only audit trail.
+- **Field Chat:** a simulated WhatsApp-style channel in English and Hindi. A reply there is the same decision as a console button, recorded under your name.
+
+![Bilingual briefing](docs/img/console-briefing-hindi.png)
+
+## Evidence: does it work?
+
+Everything is on synthetic data, so these are regression suites and demonstrations, not statistical proof of real-world performance. Each document says what it does *not* show.
+
+| Evidence | Where |
+|---|---|
+| Rules-only baseline reproduces all 8 original answer keys; property-tested safety invariants | `make eval`, [docs/05-synthetic-data.md](docs/05-synthetic-data.md) |
+| Agents vs. baseline on 26 scenarios (development, held-out, fresh), including injection variants; 3 runs; failures disclosed | `make eval-agents`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
+| Stress tests: generated cases with paraphrase consistency, 66 attack payloads (29 domain-specific, 37 from public jailbreak corpora), latency and cost distributions | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
+| Chaos tests: 40 seeded fault scripts against the safety invariants (free) | `tests/test_agent_chaos.py` |
+| Test suite: 740 tests, 94% line coverage (floor 90%), `mypy --strict`, ruff | `make check`, `make cov` |
+
+## Quick start
+
+```bash
+uv sync                     # install dependencies
+make db-up                  # local PostgreSQL (or: docker compose up -d db)
+make migrate                # apply the schema
+make seed SCENARIO=s09-note-reserves-stock    # load a synthetic scenario
+SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make run
+# open http://127.0.0.1:8000, choose "district officer", Report a shortage (PHC Sample-1.1, Amoxicillin)
+```
+
+`LLM_MODE=replay` plays back recorded agent runs for free, so the demo needs no API key. For live calls set `OPENROUTER_API_KEY` in `.env` (see `.env.example`; never commit keys) and use `LLM_MODE=record` or `live`.
+
+| Command | What it does |
+|---|---|
+| `make check` | ruff + `mypy --strict` + the full test suite (the quality gate; needs Postgres) |
+| `make cov` | tests with a coverage report |
+| `make eval` | score the rules-only baseline against the answer keys (no LLM) |
+| `make eval-agents` | score the agents from recorded cassettes (free, deterministic) |
+| `uv run python -m aushadhi_relay.evals stress --suite generated\|attacks --max-spend 0.9` | the stress suites (live; costs cents; `--max-spend` caps total ledger spend) |
+| `make seed [SCENARIO=...]`, `make run` | load a scenario, start the API and console |
+
+## How it is built
+
+```
+ detect ─▶ triage ─▶ investigate ─▶ source ─▶ plan ─▶ AWAITING APPROVAL ─▶ dispatch ─▶ transit ─▶ receive ─▶ reconcile ─▶ resolve
+                     (Investigator)         (Planner)  ▲ human only
+                                                       └ approver chosen by policy matrix, plan re-verified by independent code
+```
+
+- **Deterministic core** (`core/`): coverage, urgency, source eligibility, transfer quantities, option ranking and the independent verifier. No LLM, no I/O.
+- **Event-sourced case engine** (`cases/`): one handler per state, an append-only event log, a guard that no agent can approve, replay that reproduces any case exactly.
+- **Agent layer** (`agents/`): a bounded tool loop (at most 6 steps, 4 tool calls per step), strict JSON schemas, evidence-reference checks, one repair round, and automatic fallback to the rules.
+- **LLM stack** (`llm/`): OpenRouter client behind logging, record/replay, a budget governor and a cost ledger. Primary model `anthropic/claude-haiku-5.5`, fallback `google/gemini-2.5-flash-lite`.
+- **API and console** (`api/`, `web/`), **Field Chat** (`chat/`), **synthetic district, scenarios, generator and attack corpus** (`synth/`), **evaluations** (`evals/`).
+
+More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decision log](docs/DECISIONS.md) · [teaching notes](docs/LEARNING.md) · [contributing](CONTRIBUTING.md).
 
 ## Status
 
-**Phase: Build, milestone M5 (execution and exceptions).** M4 is complete: an audited, budget-capped OpenRouter layer with recorded replays; three bounded agents (investigator, planner, communicator) that explain, choose among already-verified options and draft bilingual briefings, with evidence checks, injection tests and automatic fallback to the rules (opt-in via `AGENTS_ENABLED=true`); on 11 synthetic scenarios they match the rules baseline and fix the two cases it misses, replayable for free with `make eval-agents` (see `docs/06-agent-evaluation.md`, including its limits). M3 is complete: cases are event-sourced state machines with an append-only audit log and an approver matrix; agents cannot approve (enforced in code, tests and the database); there is an HTTP API, a bilingual Field Chat and a web console (`make seed SCENARIO=s01-clean-transfer && make run`, then open http://127.0.0.1:8000). M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
+**Phase: Build. M1-M4 complete; M5 (execution and exceptions) in progress; hardening before deployment.** Remaining: AWS deployment (needs region and credentials decisions, see `docs/DECISIONS.md` Q14), demo video, and real-world validation, which needs real data and a pilot partner that this repository does not have.
 
-## Quick start (development)
+## Limits you should know about
 
-```bash
-uv sync                    # install dependencies
-make db-up                 # local PostgreSQL (or: docker compose up -d db)
-make migrate               # apply the schema
-make seed SCENARIO=s04-near-expiry   # load a synthetic scenario (omit SCENARIO for the baseline)
-make check                 # lint + strict types + tests (the quality gate)
-make eval                  # score the rules-only baseline against the answer keys
-make run                   # API + web console on http://127.0.0.1:8000 (demo sign-in)
-```
+- Data and policy rules are **synthetic**. Results say nothing about real facilities, and real policy would change approver rules and reserves.
+- The scenario and attack authors are the same person who built the system and prompts. Held-out and fresh sets reduce, but do not remove, that bias.
+- Public jailbreak corpora are generic; they do not target this system's tools. The domain-specific attacks do, but are hand-written.
+- Language models are non-deterministic: live runs vary (see the 3-run tables). Safety rests on code that cannot be talked out of its checks, not on the model behaving.
 
-Copy `.env.example` to `.env` for local settings. Never commit real keys.
-
-## Where to start reading
+## Reading order
 
 | Read this | To learn |
 |---|---|
-| [docs/01-problem-understanding.md](docs/01-problem-understanding.md) | What the task actually is, the domain, the hard parts |
-| [docs/02-requirements.md](docs/02-requirements.md) | Numbered functional and non-functional requirements, MVP slice |
-| [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Proposed architecture, case state machine, stack options |
-| [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones M0–M7, risks, definition of done |
-| [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The synthetic district, the 8 scenarios, how ground truth is verified, known limits |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | **Decision log**: every decision, why, alternatives, status |
-| [docs/LEARNING.md](docs/LEARNING.md) | **Teaching notes**: the "why" behind each practice we use |
-
-## Working agreements
-
-- Docs first, then code. Each milestone ends with updated docs.
-- Every non-trivial decision goes in `docs/DECISIONS.md` *before* it is built.
-- Every concept worth understanding gets a note in `docs/LEARNING.md`.
-- No real patient data. No claims of integration with government systems without verified access.
+| [docs/01-problem-understanding.md](docs/01-problem-understanding.md) | The task, the domain, the hard parts |
+| [docs/02-requirements.md](docs/02-requirements.md) | Numbered requirements and the MVP slice |
+| [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Architecture, state machine, stack options |
+| [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones, risks, definition of done |
+| [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The synthetic district and how ground truth is verified |
+| [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) | Agents vs. baseline, held-out results, failures |
+| [docs/07-stress-testing.md](docs/07-stress-testing.md) | Generated cases, attack corpus, latency and cost |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Every decision, why, alternatives, status |
+| [docs/LEARNING.md](docs/LEARNING.md) | The "why" behind each practice |
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). All data in this repository is **synthetic**; policy rules are invented and labelled as such.
+Apache-2.0. See [LICENSE](LICENSE).
