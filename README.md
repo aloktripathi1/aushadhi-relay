@@ -4,8 +4,6 @@
 
 > Aushadhi Relay is operational supply-chain decision support. It is **not** a clinical system. It never approves a transfer on its own: a named person with the right authority always decides. **All data in this repository is synthetic**, and the policy rules are invented and labelled as such.
 
-![Case page: pipeline, bilingual briefing, verified plan, agent activity and the human decision panel](docs/img/console-case.png)
-
 ## What it does
 
 A PHC runs low on amoxicillin. Aushadhi Relay checks the stock and usage records, decides whether the shortage is real, works out *why* it happened, finds which nearby facilities can safely give stock, and proposes a transfer plan. Three AI agents help with the parts that need reading and judgement. A person approves.
@@ -30,15 +28,20 @@ A PHC runs low on amoxicillin. Aushadhi Relay checks the stock and usage records
 
 ## The console
 
-A dependency-free web console (no build step; every server string is inserted as a text node so record text cannot inject HTML). It follows the system light/dark setting, works on a phone and respects reduced motion.
+A dependency-free web console (no build step; every server string is inserted as a text node so record text cannot inject HTML). It follows the system light/dark setting, works on a phone, respects reduced motion, and switches between English and Hindi (interface and AI briefing). Press **Ctrl/Cmd+K** anywhere to search and jump.
 
 | | |
 |---|---|
-| ![Sign in with demo roles](docs/img/console-signin.png) | ![Overview](docs/img/console-overview.png) |
-| **Sign in:** pick a demo role; the three-step safety story is on the first screen. | **Overview:** what needs a person, live cases by urgency, AI calls and spend. |
+| ![Sign in with demo roles](docs/img/console-signin.png) | ![Overview with live district map](docs/img/console-overview.png) |
+| **Sign in:** pick a demo role; the three-step safety story is on the first screen. | **Overview:** what needs a person, plus a district map where live shortages pulse and open on click. |
+| ![Case board](docs/img/console-board.png) | ![Transfer route](docs/img/console-route.png) |
+| **Case board:** cases by who must act next (list view too). | **Transfer route:** the proposed transfer on real facility coordinates; the other verified option is dashed. |
 
-- **Case page:** progress pipeline with the human gate marked; bilingual AI briefing (EN / हिं toggle); the verified plan with the checks code ran; the options the rules verified next to which one the planner chose; the **Agent activity** timeline (cause, confidence, evidence chips that open what the agent read, every tool call it made, concerns); AI usage (calls, tokens, cost, replayed); a sticky decision panel; and the full append-only audit trail.
+- **Case page:** progress pipeline with the human gate marked; stock-cover gauge; bilingual AI briefing; transfer route map; the verified plan with the checks code ran; the options the rules verified next to which one the planner chose; the **Agent activity** timeline (investigator cause and confidence, evidence chips that open what the agent read, flagged data issues, every tool call, planner concerns, communicator) with a **Replay agent run** button; AI usage (calls, tokens, cost, replayed); a sticky decision panel; and the append-only audit trail.
+- **Safety in the interface:** approving or dispatching opens a confirmation that restates the transfer and requires you to tick "I have read the plan and I decide". Agents are always labelled advisory.
 - **Field Chat:** a simulated WhatsApp-style channel in English and Hindi. A reply there is the same decision as a console button, recorded under your name.
+
+![Case page](docs/img/console-case.png)
 
 ![Bilingual briefing](docs/img/console-briefing-hindi.png)
 

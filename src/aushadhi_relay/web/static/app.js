@@ -4,17 +4,26 @@ const $ = (s) => document.querySelector(s);
 const state = {
   token: sessionStorage.getItem("token"), user: null, lang: localStorage.getItem("lang") || "en",
   tab: "inbox", caseId: null, facilities: {}, medicines: {}, timer: null, health: null,
+  view: localStorage.getItem("view") || "list", casesCache: [],
 };
 
+// ---------------------------------------------------------------- tiny DOM helpers
 function h(tag, attrs = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === false || v == null) continue;
     if (k === "class") el.className = v;
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "hidden" || k === "disabled" || k === "selected" || k === "required") el[k] = !!v;
+    else if (k === "hidden" || k === "disabled" || k === "selected" || k === "required" || k === "checked") el[k] = !!v;
     else el.setAttribute(k, v);
   }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function s(tag, attrs = {}, ...kids) {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null && v !== false) el.setAttribute(k, v);
   for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return el;
 }
@@ -31,14 +40,42 @@ async function api(path, opts = {}) {
   return data;
 }
 
-const human = (s) => String(s || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
+// ---------------------------------------------------------------- language (interface and content)
+const I18N = {
+  en: {},
+  hi: {
+    "Overview": "सारांश", "Inbox": "इनबॉक्स", "All cases": "सभी मामले", "Field Chat": "फ़ील्ड चैट", "Report a shortage": "कमी दर्ज करें",
+    "Sign out": "साइन आउट", "Your decision": "आपका निर्णय", "Proposed plan": "प्रस्तावित योजना", "Audit trail": "ऑडिट ट्रेल",
+    "Agent activity": "एजेंट गतिविधि", "units needed": "इकाइयाँ चाहिए", "units proposed": "इकाइयाँ प्रस्तावित", "opened": "खुला",
+    "must approve": "स्वीकृति आवश्यक", "Waiting for you": "आपकी प्रतीक्षा में", "District overview": "ज़िले का सारांश",
+    "waiting for you": "आपकी प्रतीक्षा में", "live cases": "सक्रिय मामले", "cases in total": "कुल मामले", "AI calls": "AI कॉल",
+    "Transfer route": "स्थानांतरण मार्ग", "How this was kept safe": "यह कैसे सुरक्षित रखा गया", "AI usage on this case": "इस मामले में AI उपयोग",
+    "Options the rules verified": "नियमों से जाँचे गए विकल्प", "Checks run by code": "कोड द्वारा की गई जाँच", "Trade-offs": "समझौते",
+    "Stock cover": "स्टॉक कवर", "days of cover left": "दिन का स्टॉक शेष", "Case board": "केस बोर्ड", "List": "सूची", "Board": "बोर्ड",
+    "Needs a person": "व्यक्ति की ज़रूरत", "In progress": "प्रगति में", "Done": "पूर्ण", "Search or jump to": "खोजें या जाएँ",
+    "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
+    "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
+    "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
+    "I have read the plan and I decide": "मैंने योजना पढ़ ली है और निर्णय मेरा है", "Nothing needs your action right now.": "अभी आपकी कोई कार्रवाई लंबित नहीं है।",
+    "Detected": "पहचान", "Investigate": "जाँच", "Sources": "स्रोत", "Plan": "योजना", "Approval": "स्वीकृति", "Dispatch": "रवानगी",
+    "In transit": "रास्ते में", "Received": "प्राप्त", "Resolved": "समाधान", "synthetic data": "कृत्रिम डेटा",
+  },
+};
+const ACTION_HI = {
+  approve: "स्वीकृत करें", reject: "अस्वीकार करें", modify: "बदलें", request_info: "और जानकारी माँगें", confirm_dispatch: "रवानगी की पुष्टि",
+  mark_in_transit: "रास्ते में चिह्नित करें", confirm_receipt: "प्राप्ति की पुष्टि", facility_confirms: "सुविधा पुष्टि करती है",
+  facility_refutes: "सुविधा असहमत है", source_stock_invalid: "स्रोत स्टॉक अमान्य", transit_failed: "ढुलाई विफल", authorise_closure: "बंद करने की अनुमति",
+};
+const t = (k) => (state.lang === "hi" && I18N.hi[k]) || k;
+const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
   .replace(/\bChc\b/g, "CHC").replace(/\bPhc\b/g, "PHC").replace(/\bIncharge\b/g, "in-charge");
-const fname = (id) => (state.facilities[id] ? state.facilities[id].name : id);
+const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || human(a);
+const fname = (id) => (state.facilities[id] ? state.facilities[id].name.replace(/ \(synthetic\)/, "") : id);
 const mname = (id) => (state.medicines[id] ? state.medicines[id].name : id);
 const when = (iso) => String(iso).replace("T", " ").slice(0, 16) + " UTC";
 const ago = (iso) => {
   const ms = Date.now() - Date.parse(iso);
-  if (!Number.isFinite(ms) || ms < 0 || ms > 3 * 365 * 864e5) return when(iso); // synthetic clock may differ
+  if (!Number.isFinite(ms) || ms < 0 || ms > 3 * 365 * 864e5) return when(iso); // the synthetic clock may differ
   const m = Math.round(ms / 6e4);
   return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
 };
@@ -46,13 +83,69 @@ const chip = (text, cls = "") => h("span", { class: "chip " + cls }, human(text)
 const err = (e) => h("div", { class: "error", role: "alert" }, e.message || String(e));
 const usd = (n) => "$" + (n < 0.01 ? n.toFixed(4) : n.toFixed(3));
 const pct = (x) => Math.round(x * 100) + "%";
+const kmBetween = (a, b) => {
+  if (!a || !b || a.latitude == null || b.latitude == null) return null;
+  const r = Math.PI / 180, dLat = (b.latitude - a.latitude) * r, dLon = (b.longitude - a.longitude) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(x));
+};
 
 function toast(text) {
-  const t = h("div", { class: "toast" }, text);
-  $("#toasts").append(t);
-  setTimeout(() => t.remove(), 4000);
+  const el = h("div", { class: "toast" }, text);
+  $("#toasts").append(el);
+  setTimeout(() => el.remove(), 4000);
 }
 const skeleton = (n = 3) => h("div", { "aria-busy": "true" }, Array.from({ length: n }, () => h("div", { class: "skeleton" })));
+const ICON = {
+  home: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", inbox: "M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1 3h6l1-3h5",
+  list: "M4 6h16M4 12h16M4 18h16", chat: "M4 5h16v11H9l-5 4z", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
+  check: "M5 12l5 5 9-10", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
+};
+const icon = (name) => s("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: ICON[name] }));
+
+// ---------------------------------------------------------------- the district map (SVG, from facility coordinates)
+function makeProjection(facs, W, H, pad, only = null) {
+  const list = Object.values(facs).filter((f) => f.latitude != null && (!only || only.includes(f.id)));
+  if (!list.length) return () => ({ x: W / 2, y: H / 2 });
+  const lat0 = list.reduce((a, f) => a + f.latitude, 0) / list.length, kx = Math.cos(lat0 * Math.PI / 180);
+  const xs = list.map((f) => f.longitude * kx), ys = list.map((f) => -f.latitude);
+  const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
+  const sc = Math.min((W - 2 * pad) / (maxx - minx || 1), (H - 2 * pad) / (maxy - miny || 1));
+  const ox = (W - (maxx - minx) * sc) / 2, oy = (H - (maxy - miny) * sc) / 2;
+  return (f) => ({ x: ox + (f.longitude * kx - minx) * sc, y: oy + (-f.latitude - miny) * sc });
+}
+
+// routes: [{from, to, kind: "chosen" | "alt"}]; live: {facilityId: urgency}; focus: ids that get a name label.
+function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], recipient = null, onPick = null, fit = null }) {
+  // `fit` zooms the view to those facilities; everything else is drawn only if it still falls inside.
+  const proj = makeProjection(state.facilities, W, H, fit ? 70 : 34, fit), pos = {};
+  for (const f of Object.values(state.facilities)) if (f.latitude != null) { const q = proj(f); if (!fit || (q.x > 4 && q.x < W - 4 && q.y > 4 && q.y < H - 4)) pos[f.id] = q; }
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "map", role: "img", "aria-label": "Map of the district's facilities" });
+  svg.append(s("defs", {},
+    ...[["chosen", "var(--ok)"], ["alt", "var(--muted)"]].map(([k, c]) => s("marker", { id: "arrow-" + k, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M0 0L10 5L0 10z", fill: c })))));
+  for (const f of Object.values(state.facilities)) if (f.parent_id && pos[f.id] && pos[f.parent_id]) svg.append(s("line", { class: "tree", x1: pos[f.id].x, y1: pos[f.id].y, x2: pos[f.parent_id].x, y2: pos[f.parent_id].y }));
+  for (const r of routes) {
+    if (!pos[r.from] || !pos[r.to]) continue;
+    const a = pos[r.from], b = pos[r.to], d = Math.hypot(b.x - a.x, b.y - a.y) || 1, cut = 11;
+    svg.append(s("line", { class: "route " + r.kind, x1: a.x + (b.x - a.x) / d * cut, y1: a.y + (b.y - a.y) / d * cut, x2: b.x - (b.x - a.x) / d * (cut + 4), y2: b.y - (b.y - a.y) / d * (cut + 4), "marker-end": `url(#arrow-${r.kind})` }));
+  }
+  const order = { phc: 0, chc: 1, warehouse: 2 };
+  for (const f of Object.values(state.facilities).sort((a, b) => (order[a.type] ?? 0) - (order[b.type] ?? 0))) {
+    const p = pos[f.id]; if (!p) continue;
+    const urgent = live[f.id], isRec = f.id === recipient, isSrc = routes.some((r) => r.from === f.id && r.kind === "chosen");
+    const cls = "node " + f.type + (urgent ? " live " + urgent : "") + (isRec ? " recipient" : "") + (isSrc ? " source" : "");
+    const g = s("g", { class: cls, transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, tabindex: onPick && urgent ? "0" : null, role: onPick && urgent ? "button" : null, "aria-label": f.name }, s("title", {}, f.name + (urgent ? ` · ${urgent} urgency` : "")));
+    if (urgent || isRec) g.append(s("circle", { class: "pulse", r: 9 }));
+    g.append(f.type === "chc" ? s("rect", { x: -5, y: -5, width: 10, height: 10, transform: "rotate(45)" }) : f.type === "phc" ? s("circle", { r: 4.5 }) : s("rect", { x: -7, y: -7, width: 14, height: 14, rx: 3 }));
+    if (focus.includes(f.id)) g.append(s("text", { class: "lbl", y: -14, "text-anchor": p.x > W * 0.72 ? "end" : p.x < W * 0.14 ? "start" : "middle" }, fname(f.id)));
+    if (onPick && urgent) { g.addEventListener("click", () => onPick(f.id)); g.addEventListener("keydown", (e) => { if (e.key === "Enter") onPick(f.id); }); }
+    svg.append(g);
+  }
+  return h("div", { class: "mapwrap" }, svg, h("div", { class: "legend tiny muted" },
+    h("span", {}, h("i", { class: "k wh" }), "warehouse"), h("span", {}, h("i", { class: "k chc" }), "CHC"), h("span", {}, h("i", { class: "k phc" }), "PHC"),
+    routes.some((r) => r.kind === "chosen") ? h("span", {}, h("i", { class: "k line ok" }), "proposed route") : null,
+    routes.some((r) => r.kind === "alt") ? h("span", {}, h("i", { class: "k line alt" }), "other verified option") : null));
+}
 
 // ---------------------------------------------------------------- shell
 function renderWho() {
@@ -60,8 +153,9 @@ function renderWho() {
   w.replaceChildren();
   const lang = h("div", { class: "lang", role: "group", "aria-label": "Language" },
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
-      h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); render(); } }, label)));
-  w.append(lang, ...(state.user ? [h("span", { class: "small" }, state.user.name), h("button", { class: "btn ghost", onclick: signOut }, "Sign out")] : []));
+      h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
+  w.append(state.user ? h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K")) : null,
+    lang, ...(state.user ? [h("span", { class: "small hide-sm" }, state.user.name), h("button", { class: "btn ghost", onclick: signOut }, t("Sign out"))] : []));
 }
 
 function renderCrumb(parts) {
@@ -87,16 +181,16 @@ function signOut() {
   clearInterval(state.timer); render();
 }
 
-function go(tab, caseId = null) { state.tab = tab; state.caseId = caseId; render(); }
+function go(tab, caseId = null) { state.tab = tab; state.caseId = caseId; window.scrollTo({ top: 0 }); render(); }
 
 function renderTabs(counts = {}) {
   const nav = $("#tabs");
   nav.hidden = !state.user;
   nav.replaceChildren();
   if (!state.user) return;
-  const tabs = [["overview", "Overview"], ["inbox", "Inbox"], ["cases", "All cases"], ["chat", "Field Chat"], ["report", "Report a shortage"]];
-  for (const [id, label] of tabs) {
-    nav.append(h("button", { "aria-current": state.tab === id ? "page" : null, onclick: () => go(id) }, label,
+  const tabs = [["overview", "Overview", "home"], ["inbox", "Inbox", "inbox"], ["cases", "All cases", "list"], ["chat", "Field Chat", "chat"], ["report", "Report a shortage", "plus"]];
+  for (const [id, label, ic] of tabs) {
+    nav.append(h("button", { "aria-current": state.tab === id ? "page" : null, onclick: () => go(id) }, h("span", { class: "row", style: "gap:10px" }, icon(ic), t(label)),
       counts[id] ? h("span", { class: "count" }, counts[id]) : null));
   }
 }
@@ -104,10 +198,15 @@ function renderTabs(counts = {}) {
 async function render() {
   clearInterval(state.timer);
   renderWho();
+  document.documentElement.lang = state.lang;
   const app = $("#app");
   try {
     if (!state.health) state.health = await api("/health").catch(() => null);
     renderAgentStatus();
+    $("#foot-note").textContent = state.lang === "hi"
+      ? "केवल निर्णय सहायता। हर स्थानांतरण को अधिकार वाला व्यक्ति स्वीकृत करता है। यहाँ सभी लोग, स्टॉक और नियम काल्पनिक हैं।"
+      : "Decision support only. A person with authority approves every transfer. All people, stock and rules shown here are invented.";
+    $("#foot-badge").textContent = t("synthetic data");
     if (!state.token) { renderCrumb(["Sign in"]); await renderLogin(app); return; }
     if (!state.user) state.user = await api("/auth/me");
     if (!Object.keys(state.facilities).length) {
@@ -119,11 +218,11 @@ async function render() {
     renderTabs({ inbox: inbox.length || 0, chat: chat.filter((m) => m.status === "open").length || 0 });
     if (state.caseId) await renderCase(app, state.caseId);
     else if (state.tab === "overview") await renderOverview(app, inbox);
-    else if (state.tab === "inbox") { renderCrumb(["Inbox"]); renderCaseList(app, "Waiting for you", inbox, "Nothing needs your action right now.", true); }
-    else if (state.tab === "cases") { renderCrumb(["All cases"]); renderCaseList(app, "All cases", await api("/cases"), "No cases yet. Report a shortage to start one."); }
-    else if (state.tab === "chat") { renderCrumb(["Field Chat"]); renderChat(app, chat); }
-    else { renderCrumb(["Report a shortage"]); renderReport(app); }
-    state.timer = setInterval(() => { if (!document.hidden && !document.activeElement?.matches("input, textarea, select")) render(); }, 20000);
+    else if (state.tab === "inbox") { renderCrumb([t("Inbox")]); renderCaseList(app, t("Waiting for you"), inbox, t("Nothing needs your action right now."), true); }
+    else if (state.tab === "cases") { renderCrumb([t("All cases")]); await renderAllCases(app); }
+    else if (state.tab === "chat") { renderCrumb([t("Field Chat")]); renderChat(app, chat); }
+    else { renderCrumb([t("Report a shortage")]); renderReport(app); }
+    state.timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open], .running") && !document.activeElement?.matches("input, textarea, select")) render(); }, 20000);
   } catch (e) { app.replaceChildren(err(e)); }
 }
 
@@ -139,12 +238,12 @@ async function renderLogin(app) {
       h("div", { class: "step3 b" }, h("div", { class: "n" }, "2"), h("strong", {}, "Code verifies"), h("p", { class: "small muted" }, "Quantities, expiry, eligibility and approver rules are computed by deterministic code and re-checked independently.")),
       h("div", { class: "step3 c" }, h("div", { class: "n" }, "3"), h("strong", {}, "A human approves"), h("p", { class: "small muted" }, "Nothing moves until a named person with authority approves. Agents cannot approve, dispatch or close."))),
     h("div", { class: "card" },
-      h("div", { class: "card-head" }, h("h2", {}, personas ? "Choose a demo role" : "Sign in"),
+      h("div", { class: "card-head" }, h("h2", {}, personas ? t("Choose a demo role") : "Sign in"),
         a ? h("span", { class: "badge " + (a.enabled ? "ai" : "") }, a.enabled ? "AI agents on · " + a.mode : "AI agents off") : null),
       h("p", { class: "small muted" }, "All people, facilities and stock here are invented."),
       personas
         ? h("div", { class: "personas" }, personas.map((p) => h("button", { class: "persona", onclick: () => signIn(p.id) },
-          h("strong", {}, p.name), h("div", { class: "small muted" }, human(p.role) + (p.facility_id ? " · " + fname(p.facility_id) : " · district")))))
+          h("strong", {}, p.name), h("div", { class: "small muted" }, human(p.role) + (p.facility_id ? " · " + p.facility_id : " · district")))))
         : passwordForm())));
 }
 function passwordForm() {
@@ -160,50 +259,128 @@ async function signIn(userId, password) {
 
 // ---------------------------------------------------------------- overview
 async function renderOverview(app, inbox) {
-  renderCrumb(["Overview"]);
+  renderCrumb([t("Overview")]);
   app.replaceChildren(skeleton(4));
-  const s = await api("/stats");
+  const [st, all] = await Promise.all([api("/stats"), api("/cases")]);
+  const live = {};
+  for (const v of all) if (!["resolved", "closed_unresolved", "closed_not_a_shortage"].includes(v.case.state) && v.case.urgency) live[v.case.recipient_id] = v.case.urgency;
   const kpi = (v, l, cls = "") => h("div", { class: "card kpi" }, h("div", { class: "v " + cls }, String(v)), h("div", { class: "l" }, l));
-  const maxU = Math.max(1, ...Object.values(s.live_by_urgency));
+  const maxU = Math.max(1, ...Object.values(st.live_by_urgency));
   const bars = ["critical", "high", "medium", "low"].map((u) => h("div", { class: "bar" }, h("span", {}, human(u)),
-    h("div", { class: "track" }, h("div", { class: "fill " + u, style: `width:${((s.live_by_urgency[u] || 0) / maxU) * 100}%` })), h("span", { class: "num" }, String(s.live_by_urgency[u] || 0))));
+    h("div", { class: "track" }, h("div", { class: "fill " + u, style: `width:${((st.live_by_urgency[u] || 0) / maxU) * 100}%` })), h("span", { class: "num" }, String(st.live_by_urgency[u] || 0))));
   const agents = state.health && state.health.agents;
   app.replaceChildren(
-    h("h1", {}, "District overview"),
+    h("h1", {}, t("District overview")),
     h("p", { class: "muted" }, "What needs a person, and what the AI has been doing."),
     h("div", { class: "grid kpis" },
-      kpi(inbox.length, "waiting for you", inbox.length ? "bad" : "ok"), kpi(s.live, "live cases"), kpi(s.cases, "cases in total"),
-      kpi(s.ai.calls, "AI calls" + (s.ai.replayed ? ` (${s.ai.replayed} replayed)` : "")), kpi(usd(s.ai.cost_usd), "AI spend, synthetic demo")),
+      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok"), kpi(st.live, t("live cases")), kpi(st.cases, t("cases in total")),
+      kpi(st.ai.calls, t("AI calls") + (st.ai.replayed ? ` (${st.ai.replayed} replayed)` : "")), kpi(usd(st.ai.cost_usd), "AI spend, synthetic demo")),
     h("div", { class: "layout", style: "margin-top:16px" },
-      h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Live cases by urgency")), h("div", { class: "bars" }, bars)),
-        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Cases by stage")),
-          Object.keys(s.by_state).length ? h("div", { class: "row" }, Object.entries(s.by_state).map(([k, v]) => h("span", { class: "chip state-" + k }, `${human(k)} · ${v}`))) : h("p", { class: "muted small" }, "No cases yet."))),
+      h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "District map"), h("span", { class: "tiny muted" }, "pulsing = live shortage; click to open")),
+        districtMap({ live, onPick: (fid) => { const hit = all.find((v) => v.case.recipient_id === fid && v.case.urgency); if (hit) go("cases", hit.case.case_id); } })),
+        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Live cases by urgency")), h("div", { class: "bars" }, bars))),
       h("div", {}, h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "AI agents"), h("span", { class: "badge ai" }, agents && agents.enabled ? "on" : "off")),
         h("p", { class: "small" }, "Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing."),
-        h("div", { class: "safety" }, safetyChecks())))));
+        h("div", { class: "safety" }, safetyChecks())),
+        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Cases by stage")),
+          Object.keys(st.by_state).length ? h("div", { class: "row" }, Object.entries(st.by_state).map(([k, v]) => h("span", { class: "chip state-" + k }, `${human(k)} · ${v}`))) : h("p", { class: "muted small" }, "No cases yet.")))));
 }
 
 function safetyChecks() {
-  return [["Agents cannot approve, dispatch or close a case.", true], ["Quantities and eligibility come from code, never the AI.", true],
-    ["Every AI claim must cite a record it actually read.", true], ["If an agent fails, the rules take over and it is logged.", true]]
-    .map(([t]) => h("div", { class: "check yes" }, h("span", { class: "g" }, "✓"), h("span", {}, t)));
+  return ["Agents cannot approve, dispatch or close a case.", "Quantities and eligibility come from code, never the AI.", "Every AI claim must cite a record it actually read.", "If an agent fails, the rules take over and it is logged."]
+    .map((x) => h("div", { class: "check yes" }, h("span", { class: "g" }, "✓"), h("span", {}, x)));
 }
 
-// ---------------------------------------------------------------- case list
+// ---------------------------------------------------------------- case list and board
+const TERMINAL = ["resolved", "closed_unresolved", "closed_not_a_shortage"];
 const age = (c) => ago(c.opened_at);
 function caseRow(v, waiting) {
   const c = v.case;
   return h("button", { class: "case-item " + (c.urgency || ""), onclick: () => go(state.tab, c.case_id) },
     h("div", { class: "row spread" },
-      h("strong", {}, mname(c.medicine_id) + " at " + fname(c.recipient_id)),
+      h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
       h("div", { class: "row" }, c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state))),
     h("div", { class: "small muted", style: "margin-top:4px" }, `Needs ${c.need_qty} units · opened ${age(c)}`),
-    v.my_actions.length ? h("div", { class: "small", style: "margin-top:6px" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(human).join(", ")) : null);
+    v.my_actions.length ? h("div", { class: "small", style: "margin-top:6px" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null);
 }
 function renderCaseList(app, title, items, empty, waiting = false) {
   app.replaceChildren(h("h1", {}, title), h("p", { class: "muted" }, items.length ? `${items.length} case${items.length === 1 ? "" : "s"}` : ""),
     ...(items.length ? items.map((v) => caseRow(v, waiting))
       : [h("div", { class: "card empty" }, h("div", { class: "big" }, "✓"), h("p", {}, empty))]));
+}
+
+async function renderAllCases(app) {
+  const items = await api("/cases");
+  state.casesCache = items;
+  const toggle = h("div", { class: "lang", role: "group", "aria-label": "View" }, ...[["list", t("List")], ["board", t("Board")]].map(([k, label]) =>
+    h("button", { "aria-pressed": String(state.view === k), onclick: () => { state.view = k; localStorage.setItem("view", k); render(); } }, label)));
+  const head = h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("All cases")), h("p", { class: "muted" }, `${items.length} case${items.length === 1 ? "" : "s"}`)), toggle);
+  if (!items.length) { app.replaceChildren(head, h("div", { class: "card empty" }, h("div", { class: "big" }, "∅"), h("p", {}, "No cases yet. Report a shortage to start one."))); return; }
+  if (state.view === "list") { app.replaceChildren(head, ...items.map((v) => caseRow(v, false))); return; }
+  const cols = [[t("Needs a person"), (c) => ["awaiting_approval", "needs_verification", "escalated"].includes(c.state), "human"],
+    [t("In progress"), (c) => !TERMINAL.includes(c.state) && !["awaiting_approval", "needs_verification", "escalated"].includes(c.state), "ai"],
+    [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
+  app.replaceChildren(head, h("div", { class: "board" }, cols.map(([label, pick, tone]) => {
+    const rows = items.filter((v) => pick(v.case));
+    return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "badge" }, String(rows.length))),
+      ...(rows.length ? rows.map((v) => h("button", { class: "tile " + (v.case.urgency || ""), onclick: () => go("cases", v.case.case_id) },
+        h("div", { class: "small", style: "font-weight:600" }, mname(v.case.medicine_id)), h("div", { class: "tiny muted" }, fname(v.case.recipient_id)),
+        h("div", { class: "row", style: "margin-top:6px;gap:6px" }, v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
+        h("div", { class: "tiny muted", style: "margin-top:4px" }, human(v.case.state)))) : [h("div", { class: "tiny muted empty-col" }, "—")]));
+  })));
+}
+
+// ---------------------------------------------------------------- command palette (Ctrl/Cmd+K)
+let paletteOpen = false;
+async function openPalette() {
+  if (!state.user || paletteOpen) return;
+  paletteOpen = true;
+  if (!state.casesCache.length) state.casesCache = await api("/cases").catch(() => []);
+  const items = [
+    ...[["overview", "Overview"], ["inbox", "Inbox"], ["cases", "All cases"], ["chat", "Field Chat"], ["report", "Report a shortage"]].map(([id, l]) => ({ label: t(l), hint: "Go to", run: () => go(id) })),
+    { label: state.lang === "hi" ? "Switch to English" : "हिन्दी में बदलें", hint: "Language", run: () => { state.lang = state.lang === "hi" ? "en" : "hi"; localStorage.setItem("lang", state.lang); render(); } },
+    { label: state.view === "board" ? "Show cases as a list" : "Show cases as a board", hint: "View", run: () => { state.view = state.view === "board" ? "list" : "board"; localStorage.setItem("view", state.view); go("cases"); } },
+    ...state.casesCache.map((v) => ({ label: `${mname(v.case.medicine_id)} · ${fname(v.case.recipient_id)}`, hint: human(v.case.state), run: () => go("cases", v.case.case_id) })),
+    { label: t("Sign out"), hint: "Account", run: signOut },
+  ];
+  const input = h("input", { class: "pal-input", placeholder: t("Search or jump to") + "…", "aria-label": "Search", role: "combobox", "aria-expanded": "true", "aria-controls": "pal-list" });
+  const list = h("ul", { class: "pal-list", id: "pal-list", role: "listbox" });
+  const dlg = h("dialog", { class: "palette", "aria-label": "Command palette" }, input, list, h("div", { class: "tiny muted pal-foot" }, "↑↓ to move · Enter to open · Esc to close"));
+  let shown = items, sel = 0;
+  const draw = () => {
+    list.replaceChildren(...(shown.length ? shown.map((it, i) => h("li", { role: "option", "aria-selected": String(i === sel), class: i === sel ? "sel" : "", onclick: () => choose(i) }, h("span", {}, it.label), h("span", { class: "tiny muted" }, it.hint)))
+      : [h("li", { class: "tiny muted" }, "No match")]));
+  };
+  const close = () => { dlg.close(); dlg.remove(); paletteOpen = false; };
+  const choose = (i) => { const it = shown[i]; close(); if (it) it.run(); };
+  input.addEventListener("input", () => { const q = input.value.toLowerCase(); shown = items.filter((it) => it.label.toLowerCase().includes(q) || it.hint.toLowerCase().includes(q)); sel = 0; draw(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { sel = Math.min(sel + 1, shown.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === "Enter") choose(sel);
+  });
+  dlg.addEventListener("close", () => { dlg.remove(); paletteOpen = false; });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+  document.body.append(dlg); draw(); dlg.showModal(); input.focus();
+}
+document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); } });
+
+// ---------------------------------------------------------------- confirm dialog for consequential decisions
+function confirmDecision({ title, lines, confirmLabel, danger = false, requireAck = true }) {
+  return new Promise((resolve) => {
+    const ack = h("input", { type: "checkbox", id: "ack" });
+    const ok = h("button", { class: "btn " + (danger ? "danger" : "primary"), disabled: requireAck }, confirmLabel);
+    const dlg = h("dialog", { class: "confirm", "aria-labelledby": "confirm-title" },
+      h("h2", { id: "confirm-title", style: "font-size:18px" }, title),
+      h("div", { class: "stack", style: "margin:12px 0" }, lines.map((l) => h("div", { class: "check yes" }, h("span", { class: "g" }, "•"), h("span", {}, l)))),
+      h("div", { class: "notice small" }, "The AI proposed this and code checked it. The decision, and the record of who made it, is yours."),
+      requireAck ? h("label", { class: "ackrow", for: "ack" }, ack, t("I have read the plan and I decide")) : null,
+      h("div", { class: "row", style: "justify-content:flex-end;margin-top:14px" }, h("button", { class: "btn", onclick: () => dlg.close("no") }, t("Cancel")), ok));
+    ack.addEventListener("change", () => { ok.disabled = !ack.checked; });
+    ok.addEventListener("click", () => dlg.close("yes"));
+    dlg.addEventListener("close", () => { const yes = dlg.returnValue === "yes"; dlg.remove(); resolve(yes); });
+    document.body.append(dlg); dlg.showModal();
+  });
 }
 
 // ---------------------------------------------------------------- case detail
@@ -218,19 +395,20 @@ function pipeline(c) {
   const resolved = c.state === "resolved";
   return h("ol", { class: "pipeline", "aria-label": "Progress", style: "list-style:none;padding:0" }, STAGES.map(([label, , humanStep], i) =>
     h("li", { class: "st " + (resolved || i < now ? "done " : "") + (i === now && !resolved ? "now " : "") + (humanStep ? "human" : ""), "aria-current": i === now ? "step" : null },
-      h("div", { class: "dot" }), label)));
+      h("div", { class: "dot" }), t(label))));
 }
 
 async function renderCase(app, id) {
   const v = await api("/cases/" + id);
   const c = v.case, ins = v.insights || {};
-  renderCrumb([h("a", { href: "#", style: "color:inherit", onclick: (e) => { e.preventDefault(); go(state.tab); } }, "Cases"), mname(c.medicine_id) + " · " + fname(c.recipient_id)]);
-  const left = h("div", {}), right = h("div", {});
+  renderCrumb([h("a", { href: "#", style: "color:inherit", onclick: (e) => { e.preventDefault(); go(state.tab); } }, "← " + t("Back")), mname(c.medicine_id) + " · " + fname(c.recipient_id)]);
+  const left = h("div", {}), right = h("div", { class: "stickycol" });
   left.append(headerCard(c, v, ins));
+  if (v.plan) left.append(routeCard(c, v.plan, ins));
   if (v.plan) left.append(planCard(v.plan, ins));
   const ag = agentCard(ins, v);
   if (ag) left.append(ag);
-  left.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Audit trail"), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)),
+  left.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)),
     h("details", {}, h("summary", {}, "Show every recorded step"), timeline(v.events))));
   if (v.my_actions.length) right.append(actionsCard(c, v));
   else right.append(h("div", { class: "card human" }, h("h2", {}, "No action for you"), h("p", { class: "small muted" }, c.state === "resolved" ? "This case is resolved." : "This case is waiting on someone else, or on an automatic step.")));
@@ -238,22 +416,54 @@ async function renderCase(app, id) {
   app.replaceChildren(h("div", { class: "layout" }, left, right));
 }
 
+function coverFrom(events) {
+  const open = (events || []).find((e) => e.action === "open");
+  const calc = open && open.payload && open.payload.calc ? open.payload.calc : "";
+  const days = /=\s*([\d.]+) days of cover/.exec(calc), target = /need = (\d+) d x/.exec(calc), per = /\/\s*([\d.]+) per day/.exec(calc);
+  return days ? { days: parseFloat(days[1]), target: target ? parseInt(target[1], 10) : 30, perDay: per ? parseFloat(per[1]) : null } : null;
+}
+
+function coverGauge(cv) {
+  if (!cv) return null;
+  const frac = Math.min(1, cv.days / cv.target), tone = cv.days < 3 ? "crit" : cv.days < 7 ? "warn" : "ok";
+  return h("div", { class: "gauge", "aria-label": `${cv.days} days of cover left, target ${cv.target}` },
+    h("div", { class: "gauge-top" }, h("span", { class: "v " + tone }, cv.days.toFixed(1)), h("span", { class: "l" }, t("days of cover left")), h("span", { class: "tiny muted", style: "margin-left:auto" }, `target ${cv.target}`)),
+    h("div", { class: "gauge-track" }, h("div", { class: "gauge-fill " + tone, style: `width:${Math.max(2, frac * 100)}%` }), h("div", { class: "gauge-tick", style: "left:100%" })),
+    cv.perDay ? h("div", { class: "tiny muted" }, `Uses about ${cv.perDay} units a day`) : null);
+}
+
 function headerCard(c, v, ins) {
   const b = ins.briefing, hi = state.lang === "hi";
   return h("div", { class: "card brief" },
-    h("div", { class: "card-head" }, h("h1", { style: "margin:0" }, mname(c.medicine_id) + " at " + fname(c.recipient_id)),
+    h("div", { class: "card-head" }, h("h1", { style: "margin:0" }, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
       h("div", { class: "row" }, c.urgency ? chip(c.urgency + " urgency", c.urgency) : null, chip(c.state, "state-" + c.state))),
     pipeline(c),
-    b ? h("div", { style: "margin-top:12px" },
-      h("div", { class: "row" }, h("span", { class: "badge " + (b.source === "agent" ? "ai" : "") }, b.source === "agent" ? "AI briefing" : "Standard summary"),
+    b ? h("div", { class: "briefing" },
+      h("div", { class: "row" }, h("span", { class: "badge " + (b.source === "agent" ? "ai" : "") }, h("span", { class: "row", style: "gap:4px" }, icon("spark"), b.source === "agent" ? t("AI briefing") : t("Standard summary"))),
         h("span", { class: "tiny muted" }, b.source === "agent" ? "Check it against the verified plan below." : "AI was unavailable; this is the rules' own summary.")),
       h("h2", { style: "margin-top:8px;font-size:17px" }, hi ? b.headline_hi : b.headline_en), h("p", { class: "body" }, hi ? b.body_hi : b.body_en)) : null,
     h("div", { class: "numbers" },
-      h("div", {}, h("div", { class: "v" }, String(c.need_qty)), h("div", { class: "l" }, "units needed")),
-      v.plan ? h("div", {}, h("div", { class: "v" }, String(v.plan.total_qty)), h("div", { class: "l" }, "units proposed")) : null,
-      h("div", {}, h("div", { class: "v", style: "font-size:16px" }, age(c)), h("div", { class: "l" }, "opened")),
-      c.required_approver ? h("div", {}, h("div", { class: "v", style: "font-size:16px" }, human(c.required_approver)), h("div", { class: "l" }, c.approved_by ? "approved by " + c.approved_by : "must approve")) : null),
-    h("div", { class: "tiny muted mono" }, c.case_id));
+      h("div", {}, h("div", { class: "v" }, String(c.need_qty)), h("div", { class: "l" }, t("units needed"))),
+      v.plan ? h("div", {}, h("div", { class: "v" }, String(v.plan.total_qty)), h("div", { class: "l" }, t("units proposed"))) : null,
+      h("div", {}, h("div", { class: "v", style: "font-size:16px" }, age(c)), h("div", { class: "l" }, t("opened"))),
+      c.required_approver ? h("div", {}, h("div", { class: "v", style: "font-size:16px" }, human(c.required_approver)), h("div", { class: "l" }, c.approved_by ? "approved by " + c.approved_by : t("must approve"))) : null),
+    coverGauge(coverFrom(v.events)),
+    h("div", { class: "tiny muted mono", style: "margin-top:8px" }, c.case_id));
+}
+
+// The proposed transfer drawn on the real facility coordinates, with the other verified option dashed.
+function routeCard(c, plan, ins) {
+  const chosen = plan.lines.map((l) => l.source_id), pc = ins.plan_choice;
+  const alt = pc && pc.options ? pc.options.filter((o) => o.option_id !== plan.option_id).flatMap((o) => o.source_ids).filter((x) => !chosen.includes(x)) : [];
+  const routes = [...alt.map((f) => ({ from: f, to: c.recipient_id, kind: "alt" })), ...chosen.map((f) => ({ from: f, to: c.recipient_id, kind: "chosen" }))];
+  const rec = state.facilities[c.recipient_id];
+  const facts = plan.lines.map((l) => {
+    const km = kmBetween(state.facilities[l.source_id], rec);
+    return h("div", { class: "leg" }, h("div", { class: "leg-qty" }, String(l.quantity)), h("div", {}, h("div", { class: "small", style: "font-weight:600" }, `${fname(l.source_id)} → ${fname(c.recipient_id)}`),
+      h("div", { class: "tiny muted" }, `batch ${l.batch_no} · expires ${l.expiry}` + (km != null ? ` · ≈ ${km.toFixed(0)} km straight line` : ""))));
+  });
+  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Transfer route")), h("span", { class: "tiny muted" }, "straight-line distances; real roads are longer")),
+    districtMap({ routes, recipient: c.recipient_id, focus: [c.recipient_id, ...chosen, ...alt], fit: [c.recipient_id, ...chosen, ...alt] }), h("div", { class: "legs" }, facts));
 }
 
 function planCard(p, ins) {
@@ -261,24 +471,24 @@ function planCard(p, ins) {
   const ok = p.verifier_violations.length === 0;
   const chosen = ins.plan_choice;
   return h("div", { class: "card" },
-    h("div", { class: "card-head" }, h("h2", {}, `Proposed plan · ${human(p.kind)}`),
+    h("div", { class: "card-head" }, h("h2", {}, `${t("Proposed plan")} · ${human(p.kind)}`),
       h("span", { class: "badge " + (ok ? "ok" : "warn") }, ok ? "✓ independent check passed" : "✗ check failed")),
-    h("table", {}, h("thead", {}, h("tr", {}, ["From", "Batch", "Units", "Expiry"].map((t, i) => h("th", { class: i === 2 ? "num" : "" }, t)))), h("tbody", {}, rows)),
+    h("table", {}, h("thead", {}, h("tr", {}, ["From", "Batch", "Units", "Expiry"].map((x, i) => h("th", { class: i === 2 ? "num" : "" }, x)))), h("tbody", {}, rows)),
     p.requires_verification.length ? h("div", { class: "notice warn" }, "Verify stock physically first at: " + p.requires_verification.map(fname).join(", ")) : null,
-    h("h3", {}, "Checks run by code"),
+    h("h3", {}, t("Checks run by code")),
     h("div", { class: "safety" }, [
       [ok, "Every quantity re-computed by a second, independent verifier"], [true, "Only batches that expire after the transfer window"],
       [!p.requires_verification.length, "Source stock does not need a physical check"], [true, `Approver chosen by rule ${p.approver_rule_id}`]]
-      .map(([yes, t]) => h("div", { class: "check " + (yes ? "yes" : "warn") }, h("span", { class: "g" }, yes ? "✓" : "!"), h("span", {}, t)))),
-    h("h3", {}, "Trade-offs"), h("ul", { style: "margin:0;padding-left:18px" }, p.tradeoffs.map((t) => h("li", { class: "small" }, t))),
+      .map(([yes, x]) => h("div", { class: "check " + (yes ? "yes" : "warn") }, h("span", { class: "g" }, yes ? "✓" : "!"), h("span", {}, x)))),
+    h("h3", {}, t("Trade-offs")), h("ul", { style: "margin:0;padding-left:18px" }, p.tradeoffs.map((x) => h("li", { class: "small" }, x))),
     chosen && chosen.options && chosen.options.length > 1 ? optionCompare(chosen) : null,
     h("p", { class: "tiny muted" }, `Approver rule ${p.approver_rule_id}: ${p.approver_rule}`));
 }
 
 // The planner's choice next to the rules' default. Both come from the same verified option list.
 function optionCompare(pc) {
-  return h("div", {}, h("h3", {}, "Options the rules verified"),
-    h("table", { class: "opt" }, h("thead", {}, h("tr", {}, ["Option", "Units", "From", ""].map((t, i) => h("th", { class: i === 1 ? "num" : "" }, t)))),
+  return h("div", {}, h("h3", {}, t("Options the rules verified")),
+    h("table", { class: "opt" }, h("thead", {}, h("tr", {}, ["Option", "Units", "From", ""].map((x, i) => h("th", { class: i === 1 ? "num" : "" }, x)))),
       h("tbody", {}, pc.options.map((o) => h("tr", {}, h("td", { class: o.option_id === pc.option_id ? "pick" : "" }, o.option_id), h("td", { class: "num" }, String(o.units)),
         h("td", {}, (o.source_ids || []).map(fname).join(" + ")),
         h("td", {}, o.rank === 1 ? h("span", { class: "badge tag" }, "rules' default") : null, o.option_id === pc.option_id ? h("span", { class: "badge ai tag" }, "AI chose") : null))))));
@@ -286,18 +496,45 @@ function optionCompare(pc) {
 
 // Everything the agents did, in order, with the evidence they cited. Always labelled as advisory.
 function agentCard(ins, v) {
-  const inv = ins.investigation, pc = ins.plan_choice, fb = ins.agent_fallback;
+  const inv = ins.investigation, pc = ins.plan_choice, br = ins.briefing, fb = ins.agent_fallback;
   if (!inv && !pc && !fb) return null;
-  const sections = [];
-  if (inv) sections.push(h("div", { class: "agent" },
+  const steps = [];
+  if (inv) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "1"),
     h("div", { class: "who" }, h("span", { class: "badge ai" }, "Investigator"), `Why it happened: ${human(inv.root_cause)}`,
       h("span", { class: "row", style: "gap:6px" }, h("span", { class: "meter", title: "confidence" }, h("i", { style: `width:${pct(inv.confidence)}` })), h("span", { class: "tiny muted" }, pct(inv.confidence) + " confident"))),
-    h("p", { class: "small" }, inv.summary), evidenceChips(inv.evidence, inv.trace), traceList(inv.trace)));
-  if (pc) sections.push(h("div", { class: "agent" },
+    h("div", { class: "tiny muted" }, `${(inv.trace || []).length} tool calls`),
+    h("p", { class: "small" }, inv.summary), evidenceChips(inv.evidence, inv.trace),
+    (inv.data_issues || []).length ? h("div", { class: "notice small" }, h("strong", {}, "Data issues the agent flagged: "), (inv.data_issues || []).join(" ")) : null, traceList(inv.trace)));
+  if (pc) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "2"),
     h("div", { class: "who" }, h("span", { class: "badge ai" }, "Planner"), `Chose option ${pc.option_id}` + (pc.chosen_rank > 1 ? `, not the rules' default (${pc.rules_first_choice})` : ", the rules' default")),
-    h("p", { class: "small" }, pc.rationale), (pc.concerns || []).map((t) => h("div", { class: "small" }, h("span", { class: "bad" }, "⚠ "), t)), evidenceChips(pc.evidence, inv && inv.trace)));
-  if (fb) sections.push(h("div", { class: "notice warn small" }, `The ${fb.agent} step was skipped (${human(fb.reason)}). The deterministic rules were used instead, and this was recorded.`));
-  return h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "Agent activity"), h("span", { class: "badge ai" }, "AI · advisory only")), sections);
+    h("p", { class: "small" }, pc.rationale), (pc.concerns || []).map((x) => h("div", { class: "small" }, h("span", { class: "bad" }, "⚠ "), x)), evidenceChips(pc.evidence, inv && inv.trace)));
+  if (br) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "3"),
+    h("div", { class: "who" }, h("span", { class: "badge " + (br.source === "agent" ? "ai" : "") }, "Communicator"), br.source === "agent" ? "Drafted the briefing in English and Hindi" : "AI unavailable: used the standard summary"),
+    h("div", { class: "tiny muted" }, br.source === "agent" ? "Every number in the briefing was checked against the plan by code." : "")));
+  if (fb) steps.push(h("div", { class: "notice warn small" }, `The ${fb.agent} step was skipped (${human(fb.reason)}). The deterministic rules were used instead, and this was recorded.`));
+  const stage = h("div", { class: "replay", hidden: true, "aria-live": "polite" });
+  const btn = h("button", { class: "btn", onclick: () => replayRun(stage, inv && inv.trace, btn) }, "▶ " + t("Replay agent run"));
+  return h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, t("Agent activity")), h("div", { class: "row" }, inv && inv.trace && inv.trace.length ? btn : null, h("span", { class: "badge ai" }, "AI · advisory only"))),
+    stage, h("ol", { class: "run" }, steps));
+}
+
+// Re-plays the investigator's recorded tool calls one at a time, like watching it work.
+function replayRun(stage, trace, btn) {
+  if (!trace || !trace.length) return;
+  stage.hidden = false; stage.classList.add("running"); stage.replaceChildren(h("div", { class: "tiny muted" }, "Replaying the recorded run. Nothing is being called live."));
+  btn.disabled = true;
+  let i = 0;
+  const next = () => {
+    if (i >= trace.length) {
+      stage.append(h("div", { class: "line done" }, h("span", { class: "g" }, "✓"), h("span", {}, "Finished. Findings below."))); stage.classList.remove("running"); btn.disabled = false; return;
+    }
+    const t0 = trace[i++];
+    const row = h("div", { class: "line" }, h("span", { class: "spinner sm", "aria-hidden": "true" }), h("code", {}, t0.tool), h("span", { class: "mono muted" }, JSON.stringify(t0.args)));
+    stage.append(row);
+    setTimeout(() => { row.replaceChildren(h("span", { class: "g " + (t0.failed ? "bad" : "ok") }, t0.failed ? "✗" : "✓"), h("code", {}, t0.tool), h("span", { class: "mono muted" }, JSON.stringify(t0.args)),
+      h("div", { class: "tiny muted out" }, String(t0.result).slice(0, 160))); next(); }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 420);
+  };
+  next();
 }
 
 function evidenceChips(evidence, trace) {
@@ -306,7 +543,7 @@ function evidenceChips(evidence, trace) {
   return h("div", {}, evidence.map((e) => h("div", { class: "small", style: "margin:4px 0" },
     "• " + e.claim + " ",
     h("button", { class: "ref", title: "Show what the agent read", onclick: () => {
-      const hit = (trace || []).find((t) => String(t.result).includes(String(e.ref).split(":").pop()));
+      const hit = (trace || []).find((x) => String(x.result).includes(String(e.ref).split(":").pop()));
       open.replaceChildren(h("pre", { class: "src" }, hit ? `${hit.tool}(${JSON.stringify(hit.args)})\n${hit.result}` : "This reference was read during the run; its text is in the audit trail."));
     } }, e.ref))), open);
 }
@@ -314,23 +551,23 @@ function evidenceChips(evidence, trace) {
 function traceList(trace) {
   if (!trace || !trace.length) return null;
   return h("details", { style: "margin-top:6px" }, h("summary", {}, `${trace.length} tool call${trace.length === 1 ? "" : "s"} the agent made`),
-    trace.map((t) => h("details", { class: "tool" }, h("summary", {}, h("code", {}, t.tool), " ", h("span", { class: "mono muted" }, JSON.stringify(t.args)), t.failed ? h("span", { class: "bad" }, " failed") : null),
-      h("pre", { class: "src" }, String(t.result)))));
+    trace.map((x) => h("details", { class: "tool" }, h("summary", {}, h("code", {}, x.tool), " ", h("span", { class: "mono muted" }, JSON.stringify(x.args)), x.failed ? h("span", { class: "bad" }, " failed") : null),
+      h("pre", { class: "src" }, String(x.result)))));
 }
 
 function safetyCard(c, v) {
   const ok = !v.plan || v.plan.verifier_violations.length === 0;
-  return h("div", { class: "card" }, h("h2", {}, "How this was kept safe"), h("div", { class: "safety", style: "margin-top:8px" }, [
+  return h("div", { class: "card" }, h("h2", {}, h("span", { class: "row", style: "gap:8px" }, icon("shield"), t("How this was kept safe"))), h("div", { class: "safety", style: "margin-top:8px" }, [
     ["AI proposed. It cannot approve, dispatch or close.", true], ["Code computed every quantity and eligibility.", true],
     ["A second verifier re-checked the plan.", ok], [c.approved_by ? `Approved by ${c.approved_by}.` : "A person with authority still has to decide.", !!c.approved_by]]
-    .map(([t, yes]) => h("div", { class: "check " + (yes ? "yes" : "no") }, h("span", { class: "g" }, yes ? "✓" : "○"), h("span", {}, t)))));
+    .map(([x, yes]) => h("div", { class: "check " + (yes ? "yes" : "no") }, h("span", { class: "g" }, yes ? "✓" : "○"), h("span", {}, x)))));
 }
 
 function usageCard(u) {
   if (!u || !u.calls) return null;
-  return h("div", { class: "card" }, h("h2", {}, "AI usage on this case"),
+  return h("div", { class: "card" }, h("h2", {}, t("AI usage on this case")),
     h("div", { class: "numbers" }, [["calls", u.calls], ["tokens", u.tokens.toLocaleString()], ["cost", usd(u.cost_usd)], ["replayed", u.replayed]]
-      .map(([l, v]) => h("div", {}, h("div", { class: "v", style: "font-size:18px" }, String(v)), h("div", { class: "l" }, l)))));
+      .map(([l, x]) => h("div", {}, h("div", { class: "v", style: "font-size:18px" }, String(x)), h("div", { class: "l" }, l)))));
 }
 
 function actionsCard(c, v) {
@@ -342,13 +579,22 @@ function actionsCard(c, v) {
     if (btn) btn.disabled = true;
     try {
       await api(`/cases/${c.case_id}/actions`, { method: "POST", body: { action, reason: reason.value, payload } });
-      toast(human(action) + " recorded");
+      toast(actionLabel(action) + " ✓");
       render();
     } catch (e) { msg.replaceChildren(err(e)); if (btn) btn.disabled = false; }
   };
-  const receipt = v.my_actions.includes("confirm_receipt") ? receiptForm(v.plan, post) : null;
-  const buttons = normal.map((a) => { const b = h("button", { class: "btn " + (BTN[a] || "") }, human(a)); b.addEventListener("click", () => post(a, {}, b)); return b; });
-  return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, "Your decision"), h("span", { class: "badge human" }, human(state.user.role))),
+  const plan = v.plan;
+  const summary = plan ? [`${plan.total_qty} units of ${mname(c.medicine_id)}`, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id), `Approver rule ${plan.approver_rule_id}: ${plan.approver_rule}`] : [];
+  const receipt = v.my_actions.includes("confirm_receipt") ? receiptForm(plan, post) : null;
+  const buttons = normal.map((a) => {
+    const b = h("button", { class: "btn " + (BTN[a] || "") }, actionLabel(a));
+    b.addEventListener("click", async () => {
+      if (a === "approve" || a === "confirm_dispatch") { if (!(await confirmDecision({ title: actionLabel(a) + "?", lines: summary, confirmLabel: t("Confirm") }))) return; }
+      post(a, {}, b);
+    });
+    return b;
+  });
+  return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "badge human" }, human(state.user.role))),
     h("p", { class: "small muted" }, "Decisions are recorded under your name."),
     normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, h("div", { class: "btns" }, buttons), receipt, msg);
 }
@@ -368,7 +614,7 @@ function describe(e) {
     bits.push("Likely cause: " + human(p.root_cause));
     for (const f of p.findings || []) for (const ev of f.evidence) bits.push("• " + ev);
   }
-  if (e.action === "sources_found") for (const s of p.sources || []) bits.push(`${fname(s.facility_id)}: ${human(s.eligibility)}, ${s.transferable_qty} transferable. ${s.calc}`);
+  if (e.action === "sources_found") for (const x of p.sources || []) bits.push(`${fname(x.facility_id)}: ${human(x.eligibility)}, ${x.transferable_qty} transferable. ${x.calc}`);
   if (e.action === "submit_plan") bits.push(`Option ${p.option_id}: ${p.total_qty} units from ${(p.source_ids || []).map(fname).join(", ")}. Approver: ${human(p.required_approver)} (${p.approver_rule_id}). Independent check: ${p.verifier_violations.length ? "FAILED" : "passed"}.`);
   if (e.action === "annotate") {
     if (p.kind === "investigation") bits.push(`AI analysis: ${human(p.root_cause)} (${pct(p.confidence)}). ${p.summary}`);
@@ -387,7 +633,7 @@ function timeline(events) {
       h("span", { class: "pin" }, kind === "human" ? "P" : kind === "agent" ? "AI" : "·"),
       h("div", {}, h("strong", {}, human(e.action)), " ", h("span", { class: "muted small" }, `→ ${human(e.to_state)} · ${when(e.at)} · ${e.actor.kind === "human" ? e.actor.id + (e.actor.role ? " (" + human(e.actor.role) + ")" : "") : e.actor.kind}`)),
       e.reason ? h("div", { class: "small" }, "“" + e.reason + "”") : null,
-      lines.length ? h("div", { class: "small" }, lines.map((t) => h("div", {}, t))) : null,
+      lines.length ? h("div", { class: "small" }, lines.map((x) => h("div", {}, x))) : null,
       e.evidence_refs.length ? h("div", { class: "mono muted" }, e.evidence_refs.join("  ")) : null,
       h("div", { class: "mono muted" }, `#${e.seq} · ${e.rule_version}`));
   }));
@@ -409,7 +655,7 @@ function renderChat(app, messages) {
         h("div", { class: "meta" }, when(m.answered_at))));
     }
   }
-  app.replaceChildren(h("h1", {}, "Field Chat"), h("p", { class: "muted" }, "A simulated WhatsApp-style channel for people in the field."),
+  app.replaceChildren(h("h1", {}, t("Field Chat")), h("p", { class: "muted" }, "A simulated WhatsApp-style channel for people in the field."),
     h("div", { class: "phone" },
       h("div", { class: "phone-head" }, h("strong", {}, "Aushadhi Relay"), h("span", { class: "small" }, state.user.name.split(",")[0])), body),
     h("p", { class: "small muted", style: "text-align:center" }, "Replies are the same decisions as the console buttons, recorded under your name."));
@@ -437,20 +683,21 @@ function renderReport(app) {
   const f = h("select", { "aria-label": "Facility" }, fac.filter((x) => state.user.role === "district_officer" || x.id === own).map((x) => h("option", { value: x.id }, x.name)));
   const m = h("select", { "aria-label": "Medicine" }, Object.values(state.medicines).map((x) => h("option", { value: x.id }, `${x.name} ${x.strength}`)));
   const out = h("div", {});
-  const go_ = h("button", { class: "btn primary" }, "Check and open case");
+  const go_ = h("button", { class: "btn primary" }, t("Check and open case"));
   go_.addEventListener("click", async () => {
     go_.disabled = true;
-    out.replaceChildren(h("div", { class: "notice row" }, h("span", { class: "spinner", "aria-hidden": "true" }),
-      state.health && state.health.agents && state.health.agents.enabled ? "Checking stock records. Agents are investigating the cause and reading field notes…" : "Checking stock records and usage…"));
+    const agentsOn = state.health && state.health.agents && state.health.agents.enabled;
+    out.replaceChildren(h("div", { class: "running-card" }, h("div", { class: "row" }, h("span", { class: "spinner", "aria-hidden": "true" }), h("strong", {}, agentsOn ? "Agents are working" : "Checking the records")),
+      h("ol", { class: "progress-steps" }, ["Reading stock and usage records", "Deciding whether this is a real shortage", ...(agentsOn ? ["Investigator: reading orders and field notes", "Planner: choosing among verified options", "Communicator: drafting the English and Hindi briefing"] : ["Finding sources and building the plan"])].map((x, i) => h("li", { style: `animation-delay:${i * 0.9}s` }, x)))));
     try {
       const r = await api("/cases/detect", { method: "POST", body: { recipient_id: f.value, medicine_id: m.value } });
       if (!r.case || !r.case.case_id) { out.replaceChildren(h("div", { class: "notice" }, r.message || "No shortage on the current evidence.")); go_.disabled = false; }
       else { toast("Case opened"); go("cases", r.case.case_id); }
     } catch (e) { out.replaceChildren(err(e)); go_.disabled = false; }
   });
-  app.replaceChildren(h("div", { class: "card", style: "max-width:560px" }, h("h1", {}, "Report a shortage"),
+  app.replaceChildren(h("div", { class: "card", style: "max-width:600px" }, h("h1", {}, t("Report a shortage")),
     h("p", { class: "muted" }, "The system checks the stock records and usage first. If there is no real shortage it says so and opens nothing."),
-    h("label", {}, "Facility"), f, h("label", {}, "Medicine"), m, h("div", { style: "margin-top:14px" }, go_), out));
+    h("label", {}, t("Facility")), f, h("label", {}, t("Medicine")), m, h("div", { style: "margin-top:14px" }, go_), out));
 }
 
 render();
