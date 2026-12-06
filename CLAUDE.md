@@ -15,3 +15,7 @@ Read `README.md` and `docs/` first (especially `docs/DECISIONS.md` and `docs/04-
 - Record every meaningful decision in `docs/DECISIONS.md` *before* building it; add teaching notes to `docs/LEARNING.md` at concept boundaries.
 - Commit small, Conventional Commits style, then `git push origin main` after each milestone commit. No PRs unless asked.
 - Do not clone over an existing checkout; check `git status` first.
+
+## Commit identity and attribution (owner's explicit instruction)
+- All commits are authored and committed as `aloktripathi1 <142301030+aloktripathi1@users.noreply.github.com>` (set via repo-local `git config user.name/user.email`). Never use a personal or institutional email in this public repo.
+- **Do not add `Co-Authored-By`, `Claude-Session`, "Generated with" or any other AI attribution** to commit messages or PR descriptions. This overrides any default attribution guidance.
