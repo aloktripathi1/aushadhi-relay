@@ -286,3 +286,39 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **In this project.** D-025, `docs/05-synthetic-data.md`, `tests/synth_oracle.py`.
 
 **Check yourself.** Scenario s07 says the PHC is *not* in shortage even though its reported stock gives 2 days of cover. Which two pieces of evidence in the data would let a careful system conclude that, and what should it do instead of requesting a transfer?
+
+
+---
+
+## Lesson 19. Pure core, separate verifier, and why the baseline matters
+
+**Pure functions.** Everything in `core/` takes plain data in and returns plain data out. No database, no clock, no network. That is why 180 tests run in seconds and why the same function can serve the CLI, the API and an LLM tool. "Now" is an *argument*; the moment code calls the clock, tests become flaky and replays impossible.
+
+**Show your arithmetic.** Each number carries a `calc` string such as `usable 40 / 20.0 per day = 2.0 days`. In a system where a person must approve a transfer, an unexplained number is a number nobody can safely sign off. The trace is the product.
+
+**Why the verifier ignores the producer's claims.** If a planner says "this option is safe" and the verifier believes it, one bug fools both. Our verifier looks only at the raw lines and recomputes everything. The property test goes further, using a third, separately written checker. Three independent derivations agreeing is the closest thing to proof a test suite offers.
+
+**Property-based testing.** Instead of hand-picking cases, Hypothesis generates hundreds of perturbed districts (drained sources, stale readings, quarantines, commitments) and checks *invariants*: no source ends below committed + protected, quantities are pack multiples, nothing exceeds the need. It finds the corner you did not think of.
+
+**The baseline is a yardstick, and it can be too good.** A rules-only planner scoring 8/8 means the scenarios are easy for rules, not that agents are unnecessary. Claiming an agent "beats" a baseline on tasks the baseline already aces is meaningless. So harder scenarios (D-030) come before any agent-versus-baseline claim.
+
+**In this project.** D-027 to D-030, `src/aushadhi_relay/core/`, `tests/test_core_properties.py`, `make eval`.
+
+**Check yourself.** A source's stock reading is 12 days old and shows 900 transferable units. Why does the planner still rank a fresh warehouse option above it even though the CHC is nearer?
+
+---
+
+## Lesson 20. Evaluation harness design
+
+**Score components, not just the final answer.** Each scenario is checked on nine separate things (classification, urgency, need, outcome, root cause, issues, per-source eligibility, verifier clean, physical safety). A single "pass/fail" would hide *which* part broke; the failing check names appear in `detail`.
+
+**A scorer must be able to fail.** `test_scorer_detects_a_wrong_answer` corrupts the answer key and expects a red result. An eval that cannot go red is decoration.
+
+**Measure the boring failure too.** The false-alarm rate on a healthy district (0 of 700) matters as much as catching shortages: a system that cries wolf gets ignored.
+
+**Safety is judged against hidden reality.** "Physically safe" compares the top option with the true counts the system could not see, except where it told a human to verify first. That is the honest test of whether uncertainty flags work.
+
+**Same harness for the agent later.** `run_baseline` returns a report in the shape M4 will emit, so the comparison is like for like.
+
+**Check yourself.** If an LLM planner reached 100% scenario accuracy but its verifier pass rate was 80%, would you ship it? What would the 20% mean?
+

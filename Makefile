@@ -1,4 +1,4 @@
-.PHONY: install lint format type test check db-up db-down migrate seed scenarios
+.PHONY: install lint format type test check db-up db-down migrate seed scenarios eval
 install:
 	uv sync
 lint:
@@ -24,3 +24,6 @@ seed:
 	uv run python -m aushadhi_relay.synth seed --reset $(if $(SCENARIO),--scenario $(SCENARIO),)
 scenarios:
 	uv run python -m aushadhi_relay.synth list
+# Score the rules-only baseline against the synthetic answer keys (no LLM, no network).
+eval:
+	uv run python -m aushadhi_relay.evals baseline --json eval-results/baseline.json

@@ -1,0 +1,27 @@
+{
+  "policy_id": "synthetic-v1",
+  "version": "1.0.0",
+  "provenance": "synthetic",
+  "citation": "Invented for development and evaluation. NOT an official or real rule set.",
+  "consumption_window_days": 14,
+  "urgency_critical_days": 3,
+  "urgency_high_days": 7,
+  "urgency_medium_days": 14,
+  "shortage_cover_days": 7,
+  "target_cover_days": 30,
+  "protect_days": {
+    "warehouse": 21,
+    "district_hospital": 21,
+    "chc": 21,
+    "phc": 28
+  },
+  "min_shelf_life_days": 60,
+  "transit_days": 1,
+  "freshness_days": 7,
+  "transport_speed_kmh": 30,
+  "handling_hours": 4,
+  "max_options": 5,
+  "spike_ratio": 2.0,
+  "order_cycle_days": 30,
+  "underdelivery_ratio": 0.5
+}

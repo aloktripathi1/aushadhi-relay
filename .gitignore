@@ -28,3 +28,4 @@ dist/
 
 # Test tooling
 .hypothesis/
+eval-results/

@@ -34,13 +34,13 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Sub-steps: **M1a** scaffold + domain entities + quality gate ✔ · **M1b** Postgres schema + migrations + repository layer ✔ · **M1c** synthetic world generator + 8 labelled scenarios with ground truth ✔ (see `docs/05-synthetic-data.md`).
 - **Exit:** `make seed` produces a district; tests load it; ≥6 labelled scenarios exist.
 
-### M2. Deterministic core and the rules-based baseline (CURRENT)  ·  M
+### M2. Deterministic core and the rules-based baseline (DONE)  ·  M
 - Coverage, urgency, source eligibility, transfer quantity, option ranking, plan verifier.
 - Property tests for invariants (never below source reserve, no expired batch, pack multiples).
 - A CLI: given a shortage, print a ranked plan **with no LLM**. This is **baseline B2**.
-- **Exit:** baseline plans pass the verifier on all scenarios; metrics runner exists.
+- **Exit:** baseline plans pass the verifier on all scenarios; metrics runner exists. **Met:** 8/8 scenarios, 0 false alarms in 700 healthy cases (`make eval`).
 
-### M3. Case engine, audit and human gates  ·  M
+### M3. Case engine, audit and human gates (CURRENT)  ·  M
 - Case state machine, append-only event log, policy engine (synthetic approval matrix), approval API, fake notifier.
 - Roles and authentication (simple at first).
 - **Thin web console** (case list, timeline with evidence, approval inbox) so every later milestone is demo-able (D-014).

@@ -94,7 +94,7 @@ def transferable(
     stale = reading_age_days(world, fac, med) > pol.freshness_days
     if stale:
         issues.add(IssueCode.STALE_READING)
-    if qty == 0 and not stale:
+    if qty == 0:  # nothing to give on the reported data, however old (matches production)
         elig = Eligibility.INELIGIBLE
     elif stale:
         elig = Eligibility.NEEDS_VERIFICATION

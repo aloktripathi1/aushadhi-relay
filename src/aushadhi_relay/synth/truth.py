@@ -7,18 +7,19 @@ reality that only a human verification step would reveal.
 
 from __future__ import annotations
 
-from enum import StrEnum
-
 from pydantic import Field
 
-from aushadhi_relay.domain import Classification, Eligibility, IssueCode, RootCause, Urgency
+from aushadhi_relay.domain import (
+    Classification,
+    Eligibility,
+    IssueCode,
+    PlanOutcome,
+    RootCause,
+    Urgency,
+)
 from aushadhi_relay.domain.types import DomainModel, Identifier, NonNegInt
 
-
-class ExpectedOutcome(StrEnum):
-    TRANSFER_POSSIBLE = "transfer_possible"  # at least one eligible source covers part/all of need
-    VERIFY_FIRST = "verify_first"  # the alert itself must be verified before acting
-    ESCALATE = "escalate"  # no feasible source: escalate (FR-EXC-04)
+ExpectedOutcome = PlanOutcome  # ground truth and planner share one vocabulary
 
 
 class ScenarioPolicy(DomainModel):

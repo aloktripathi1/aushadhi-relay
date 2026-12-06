@@ -85,3 +85,14 @@ class IssueCode(StrEnum):
     NO_STOCK = "no_stock"
     UNRECORDED_RECEIPT = "unrecorded_receipt"
     OVERDUE_ORDER = "overdue_order"
+    INSUFFICIENT_CONSUMPTION_DATA = "insufficient_consumption_data"
+    NO_STOCK_DATA = "no_stock_data"
+
+
+class PlanOutcome(StrEnum):
+    """What the planner concludes should happen next for a case."""
+
+    TRANSFER_POSSIBLE = "transfer_possible"  # at least one option moves stock
+    VERIFY_FIRST = "verify_first"  # the alert itself must be verified before acting
+    ESCALATE = "escalate"  # no feasible source: escalate (FR-EXC-04)
+    NO_ACTION = "no_action"  # no shortage on current evidence

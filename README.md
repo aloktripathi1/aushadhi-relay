@@ -8,7 +8,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 ## Status
 
-**Phase: Build, milestone M2 (deterministic core and rules-based baseline).** M1 (domain model, Postgres layer, synthetic district with 8 ground-truthed scenarios) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
+**Phase: Build, milestone M3 (case engine, audit, human gates).** M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
 ## Quick start (development)
 
@@ -18,6 +18,7 @@ make db-up                 # local PostgreSQL (or: docker compose up -d db)
 make migrate               # apply the schema
 make seed SCENARIO=s04-near-expiry   # load a synthetic scenario (omit SCENARIO for the baseline)
 make check                 # lint + strict types + tests (the quality gate)
+make eval                  # score the rules-only baseline against the answer keys
 ```
 
 Copy `.env.example` to `.env` for local settings. Never commit real keys.

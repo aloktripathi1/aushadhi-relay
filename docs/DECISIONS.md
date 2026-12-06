@@ -229,6 +229,32 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Decision:** Add `ProcurementRecord` (domain model with status/quantity consistency rules, DB table with CHECK constraints, repository methods, migration 0002). Put the generator inside the package (`src/aushadhi_relay/synth`) so it is typed, linted, importable by tests and the future demo mode, and ships with the app. The oracle stays in `tests/` because it is a verification tool, not product code.
 - **Consequences:** `docs/03` repo layout is updated accordingly.
 
+## D-027. The policy is versioned data (`synthetic-v1.json`), loaded into a validated frozen model
+- **Status:** Accepted · 2026-12-06
+- **Context:** Thresholds (urgency bands, cover targets, protect-days per facility tier, shelf-life floor, freshness window) must change without code changes, and must be swappable for real rules later (D-016, R12).
+- **Decision:** `aushadhi_relay.policy` holds a `Policy` Pydantic model (frozen, `extra=forbid`, cross-field validators such as "bands ascending") and a loader reading packaged JSON. Every plan records `policy_id`. The data file is labelled synthetic.
+- **Alternatives:** constants in code (hidden, unversioned); YAML (extra dependency, no gain).
+- **Consequences:** Changing a rule is a data change that is reviewable in git. Real SOPs arrive as a second file, not a refactor.
+
+## D-028. Planner shape: assess, candidate sources, per-source arithmetic, options, independent verifier
+- **Status:** Accepted · 2026-12-06
+- **Context:** The agent in M4 must be measured against a baseline, and any plan (rules or LLM) must be checkable.
+- **Decision:** `core/` is pure functions over `CaseInputs` (no I/O, no clock, no LLM). Pipeline: `assess_shortage` -> `candidate_sources` -> `assess_source` (every number carries a visible calc string) -> `build_options` (singles plus greedy splits, FEFO batch allocation, whole packs, fixed ranking key) -> `verify_option` -> outcome (`NO_ACTION | VERIFY_FIRST | TRANSFER_POSSIBLE | ESCALATE`). Rules-only root-cause heuristics have a fixed priority order. This is **baseline B2**.
+- **Alternatives:** an optimiser/LP for allocation (overkill for 2-4 sources, harder to explain); letting the LLM size quantities (violates D-006).
+- **Consequences:** Every recommendation is explainable and reproducible. The planner can never emit an option its own verifier refuses (tested).
+
+## D-029. The verifier is written independently and trusts only the lines
+- **Status:** Accepted · 2026-12-06
+- **Context:** "LLM proposes, code verifies" only works if verification does not share the producer's bugs or its claims.
+- **Decision:** `verify_option` ignores everything in an option except `(source, batch, quantity)` and re-derives batch usability, committed stock, protected level, pack multiples, totals and staleness from raw inputs. It reports 12 typed violation codes. Mutation tests corrupt plans in 10 ways and require the right code. The Hypothesis property test uses a *third*, separately written invariant checker.
+- **Consequences:** Same gate protects rules plans now and LLM plans in M4.
+
+## D-030. Baseline saturates the easy scenarios, so M7 needs harder, messier cases
+- **Status:** Accepted · 2026-12-06
+- **Context:** The baseline scores 8/8 on scenarios, with 100% verifier pass, physical safety and root-cause accuracy, and 0 false alarms in 700 healthy cases. That is good for correctness and bad for showing agent value: the scenarios use structured, unambiguous evidence.
+- **Decision:** Do not weaken the baseline. In M7 add harder scenarios where value is plausible: evidence only in free-text notes, conflicting signals, inbound orders that should reduce need, multi-hop transfers, cold-chain and transport constraints, and Hindi/English field messages. Report the delta honestly, including where the agent adds nothing.
+- **Known limits carried forward:** inbound orders are not netted from need; protect-days is one number per tier; cold chain/transport not modelled; stale + zero-transferable source is `INELIGIBLE` (oracle aligned to production).
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |
