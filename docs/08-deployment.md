@@ -1,0 +1,170 @@
+# 08. Deployment runbook (AWS)
+
+This is the operator's guide for the production-grade deployment described in D-043 to D-046. Everything here ships in the repository; **you** run the `terraform apply` and the first secrets step, because the repository (and Claude) has no AWS access.
+
+## What you get
+
+| Piece | Choice |
+|---|---|
+| Where | `ap-south-1` (Mumbai), one `t4g.small` (ARM) instance in its own VPC, Elastic IP, no SSH port (access is Session Manager) |
+| Web | Caddy terminates TLS (Let's Encrypt) on `<ip-with-dashes>.sslip.io`; set `domain` later for a real name |
+| App | the same container image you test locally, started by Docker Compose, PostgreSQL in a container with its data on a separate encrypted EBS volume |
+| Mode | **public demo**: synthetic personas, `LLM_MODE=replay` (no spend), rate-limited. **private pilot**: see below |
+| Delivery | GitHub Actions builds, scans and signs the image; a human-approved workflow deploys it **by digest** through SSM; an unhealthy release rolls back by itself |
+| Safety nets | nightly verified backups to S3, daily EBS snapshots, tested restore, alarms by email, budget alerts, CloudTrail, GuardDuty |
+
+Rough cost: about 20 to 30 US dollars a month (instance, volumes, Elastic IP, logs, security services). Treat that as an estimate and check the AWS pricing calculator; the budget alert (default 25 USD, gross of credits) will tell you if it is wrong.
+
+## Before you start
+
+You need: an AWS account you may create resources in, the AWS CLI logged in as an administrator (`aws sts get-caller-identity` works), Terraform 1.10 or newer, `jq`, and push access to the GitHub repository. Pick an **alarm email** you read: alarms, budget alerts and security findings go there.
+
+## 1. Create the Terraform state bucket (once)
+
+```bash
+cd deploy/terraform/bootstrap
+terraform init && terraform apply
+terraform output            # prints the bucket name
+```
+
+## 2. Create the stack
+
+```bash
+cd ../
+cp backend.hcl.example backend.hcl            # paste the bucket name from step 1
+cp terraform.tfvars.example terraform.tfvars  # set alarm_email; add enable_github_deploy = true
+terraform init -backend-config=backend.hcl
+terraform plan                                # read it
+terraform apply
+```
+
+Notes:
+
+- Terraform's variables and state files are git-ignored. Do not commit them.
+- If GuardDuty or IAM Access Analyzer already exist in the account, set `enable_security_services = false` (they are one per region).
+- If the account already has the GitHub OIDC provider, set `create_github_oidc_provider = false`.
+- `terraform output next_steps` prints the remaining steps with your instance id filled in.
+- **Confirm the subscription email** AWS sends to the alarm address. Until you do, alarms are silent.
+
+## 3. Put the secrets in place
+
+```bash
+deploy/scripts/put-secrets.sh --region ap-south-1
+```
+
+This generates `SECRET_KEY` and `POSTGRES_PASSWORD` (kept on later runs) as encrypted SSM parameters. The values never appear in Terraform state, arguments, shell history or output. Public demo mode needs nothing else.
+
+## 4. Let the instance boot
+
+First boot takes about five minutes (packages, Docker, mounting the data volume, the CloudWatch agent). To watch it:
+
+```bash
+aws ssm start-session --target "$(terraform output -raw instance_id)"
+sudo tail -f /var/log/aushadhi-bootstrap.log
+```
+
+## 5. Make the container package public (once)
+
+GitHub creates the package **private** the first time CI pushes it, and the instance pulls without credentials. In GitHub: your profile, Packages, `aushadhi-relay`, Package settings, change visibility to **Public**. (The code is public; the image contains only the code and synthetic data.) Until you do, deploys fail at pull time with an authorization error.
+
+## 6. Connect GitHub to AWS (no stored keys)
+
+In the repository: Settings, Environments, create **`production`**, and:
+
+1. Add yourself as a **required reviewer** (this is the human approval for every deploy). Restrict deployment branches to `main`.
+2. Add these environment **variables** (not secrets; none of them is sensitive):
+   - `AWS_DEPLOY_ROLE_ARN` = `terraform output github_deploy_role_arn`
+   - `AWS_REGION` = `ap-south-1`
+   - `AWS_INSTANCE_ID` = `terraform output instance_id`
+   - `SITE_ADDRESS` = the host in `terraform output site_url` (without `https://`)
+
+The role can do exactly one thing: send the deploy command to this one instance through SSM, and only for a workflow running in the `production` environment of this repository.
+
+Also turn on: Settings, Code security (Dependabot alerts, secret scanning with push protection), and branch protection on `main` requiring the CI checks.
+
+## 7. First deploy
+
+1. Push to `main`. **CI** runs; when it is green, **Image** builds, scans and signs the image and prints its digest in the run summary.
+2. Actions, **Deploy**, Run workflow, paste the full 40-character commit id.
+3. Approve it when GitHub asks (as the reviewer). The workflow verifies the image signature, deploys by digest, and finally checks that the public `/health` reports that commit.
+
+The first deploy loads the synthetic scenario into the empty database (`seed_scenario`). Later deploys never touch data. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
+
+## Everyday operations
+
+### Rolling back
+
+A release that is not ready within 90 seconds is rolled back automatically to the previous image, and the failure is shown in the deploy output. To go back deliberately, deploy an older commit that already has a signed image. **The database is not rolled back**: migrations only move forward, so keep schema changes backward compatible for one release, or restore a backup (below) if a migration must be undone.
+
+### Backups and the restore drill
+
+A backup is taken nightly and before every deploy and restore; each is checked with `pg_restore --list` before upload, and the `BackupAgeHours` alarm fires if the last good one is over 30 hours old. **Practise restoring once a month**, because an untested backup is a hope:
+
+```bash
+aws s3 ls "s3://$(terraform output -raw backup_bucket)/db/daily/" | tail -3
+aws ssm start-session --target <instance id>
+sudo aushadhi-restore db/daily/relay-<timestamp>.dump                       # proof only: restores into a scratch database, touches nothing live
+sudo aushadhi-restore db/daily/relay-<timestamp>.dump --replace-live-data   # real recovery: takes a safety backup first, stops the app, replaces data, restarts
+```
+
+If the instance is lost, the data volume survives (it is not deleted with the instance) and has daily snapshots. If the whole volume is lost, restore the latest dump onto a new stack.
+
+### Switching to a private pilot
+
+The public demo is deliberately harmless. For a pilot with named people:
+
+```bash
+deploy/scripts/put-secrets.sh --demo-password            # a shared sign-in password, 12+ characters
+aws ssm put-parameter --overwrite --type SecureString --name /aushadhi/prod/app/DEMO_MODE --value false
+# only if you want live model calls (spend is capped by LLM_BUDGET_USD, default 2.0):
+deploy/scripts/put-secrets.sh --openrouter-key
+aws ssm put-parameter --overwrite --type SecureString --name /aushadhi/prod/app/LLM_MODE --value live
+deploy/scripts/deploy-remote.sh --instance <id> --reconcile
+```
+
+The app **refuses to start** in production if the combination is unsafe (for example demo mode with a live model, or a pilot without a password).
+
+Do **not** simply narrow `web_ingress_cidrs` to your office range: Let's Encrypt must reach ports 80 and 443 from the internet to issue and renew the certificate, so a narrow range works for about two months and then HTTPS breaks. A pilot is protected by the password, the lockout and the rate limits instead; if you need network-level restriction, put the site behind a DNS-01 certificate setup or an ALB first (see the scale-up path).
+
+### Secret rotation
+
+- `SECRET_KEY`: `put-secrets.sh --rotate-secret-key`, then `--reconcile`. Everyone is signed out.
+- Demo password / OpenRouter key: run `put-secrets.sh` with the flag again, then `--reconcile`.
+- Database password: PostgreSQL stores it, so changing the parameter alone breaks the app. Change it inside the database first, then in SSM, then reconcile.
+
+### Kill switches (fastest first)
+
+1. `AGENTS_ENABLED=false` in SSM, then `--reconcile`: the site keeps working on rules alone, no model calls at all.
+2. `sudo docker compose ... stop app` on the instance (Session Manager): the site answers with an error, data is untouched.
+3. Detach the Elastic IP, or set `web_ingress_cidrs = []` and apply: the site is unreachable from the internet (certificate renewal will need it reopened afterwards).
+
+### Patching
+
+Amazon Linux security updates install automatically; a weekly timer reboots only when an update needs it, never during a deploy, and the stack restarts by itself. Container-level fixes arrive by rebuilding the image (every push to `main`; Dependabot proposes dependency bumps weekly; a weekly scan re-checks the newest image and fails visibly if a new fixable HIGH or CRITICAL CVE appears).
+
+## What the alarms mean
+
+| Alarm | First thing to look at |
+|---|---|
+| App down | `/healthz` and `/readyz` from outside; `docker compose ps` on the instance |
+| Backup stale / failed | `journalctl -u aushadhi-backup`; bucket permissions; disk space |
+| CPU, CPU credits, memory, disk | the instance is the whole system: look for a runaway request or a full volume |
+| 5xx rate | application logs in CloudWatch (`terraform output log_group`) |
+| Instance / system status | AWS side; system failure auto-recovers the instance |
+| Budget, GuardDuty, unusual API calls, root-account use | treat as a possible compromise until explained; rotate secrets, review CloudTrail |
+
+## Accepted risks (single small instance, synthetic data)
+
+- **One instance, one zone, one region.** A zone outage means downtime until you restore elsewhere. Acceptable for a demo; not for real clinics.
+- **The rate limiter is per process.** Correct for one instance; scaling out needs a shared limiter or an edge limiter.
+- **Image pulled from a public registry** (GHCR). Integrity comes from deploying by digest and verifying the signature, not from keeping the image secret.
+- **sslip.io is a free third-party DNS service.** If it is down, use the IP address or set a real `domain`.
+- **No WAF and no load balancer.** Caddy, the app limits and the security group are the front line.
+
+## Scale-up path (when this is no longer a demo)
+
+Managed PostgreSQL (RDS, multi-AZ) first, then an ALB plus two app instances (or ECS Fargate) with the rate limiter moved to the edge, WAF in front, a second region for disaster recovery, and a real identity provider instead of the shared password. The container image and the decisions in D-024 and D-043 to D-046 already assume this order.
+
+## Verifying changes without AWS
+
+`deploy/scripts/smoke.sh` rehearses the real deploy on any machine with Docker: it builds the image, pushes it to a throwaway local registry, deploys by digest with the real scripts, proves a bad release rolls back, takes a backup, restores it and checks the data survives a restart. CI runs it on every push, along with Terraform validation, mocked-provider plan tests and a security scan.

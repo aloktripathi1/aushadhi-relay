@@ -57,7 +57,7 @@ variable "data_volume_gb" {
 }
 
 variable "web_ingress_cidrs" {
-  description = "Who may reach ports 80 and 443. Restrict this for a private pilot."
+  description = "Who may reach ports 80 and 443. Keep open to the internet while Let's Encrypt issues and renews the certificate; narrowing it breaks renewal."
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }

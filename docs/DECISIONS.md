@@ -394,3 +394,6 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 
 | # | Question | Why it matters | My default if you have no preference |
 |---|---|---|---|
+| Q15 | Which email should receive alarms, budget alerts and security findings? | It is the one required Terraform variable (D-043); alarms are useless without a human reading them | None; there is nothing safe to guess |
+| Q16 | `synth/data/public_injections.json` reproduces rows of the public `deepset/prompt-injections` dataset verbatim, and its Hugging Face card states **no licence** | The repository is Apache-2.0 and public; redistributing text without a licence is a small but real risk | Keep it for now (it is a test corpus, attributed in the file); if you prefer to be strict, replace it with a fetch-at-runtime step or with self-written payloads |
+| Q17 | Apply the infrastructure yourself (you hold the AWS login) | I have no AWS access; everything is validated, mock-tested and rehearsed locally, but never applied | Follow [docs/08-deployment.md](08-deployment.md) |

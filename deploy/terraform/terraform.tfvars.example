@@ -6,7 +6,7 @@ alarm_email = "you@example.org"   # alarms, budget alerts and security findings 
 # instance_type = "t4g.small"
 # monthly_budget_usd = 25
 # git_ref       = "main"          # pin a tag or commit for stricter control
-# web_ingress_cidrs = ["0.0.0.0/0"]  # restrict for a private pilot, e.g. your office range
+# web_ingress_cidrs = ["0.0.0.0/0"]  # keep open: Let's Encrypt must reach 80/443 to issue and renew the certificate
 
 # Deploy from GitHub with a human approval (no stored AWS keys): see docs/08-deployment.md
 # enable_github_deploy = true

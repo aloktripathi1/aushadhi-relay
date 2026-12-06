@@ -413,3 +413,19 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **Say what the benchmark cannot show.** No public benchmark exists for this task, and generic jailbreak corpora do not target your tools. A perfect score on a generator you wrote is a regression floor, not a finding.
 
 **Check yourself.** Why can a case where the agents score 54/54 still tell you little? Name two things you would change to make the generated suite able to find a new failure.
+
+
+## Lesson 27. Shipping safely: production is a different job from "it works"
+**Make unsafe states impossible to start.** The app checks its own settings at boot in production and refuses to run on a weak key, a live model in public-demo mode, or a pilot with no password. A misconfiguration then fails loudly at deploy time instead of quietly in front of users.
+
+**Separate the build from the deploy, and let the build sign its work.** CI builds the image once, scans it and signs it only if the scan passes. The deploy step verifies that signature and then deploys by *digest* (the content hash), never by a tag that can move. The signature is the proof "this exact artifact passed the gate", which a green checkmark on a different job is not.
+
+**No long-lived keys.** GitHub proves who it is to AWS with a short-lived identity token (OIDC), and the AWS role it receives can do one thing: run the deploy command on one instance. There is no SSH port and no stored access key to leak.
+
+**A human approves; automation does the typing.** The deploy workflow stops at a protected environment until a named reviewer approves, which mirrors the product's own rule: people decide, software executes.
+
+**Test the unhappy path on purpose.** The local rehearsal deliberately ships a broken release and checks that it rolls back, takes a backup and restores it into a scratch database, and restarts the stack to prove the data survives. A backup you have never restored and a rollback you have never triggered are guesses.
+
+**Know what you did not do.** One instance, one zone, an in-memory rate limiter and a public image are accepted risks written down with the scale-up path, not oversights. Writing the limits next to the controls keeps the next person (or you in six months) from assuming more protection than exists. One real example from this work: narrowing the firewall to "office addresses only" looks safer, yet it would silently break certificate renewal two months later.
+
+**Check yourself.** The deploy workflow verifies a signature and deploys by digest. Name two different attacks each of those stops, and one attack neither stops.
