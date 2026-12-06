@@ -24,16 +24,21 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from aushadhi_relay.cases.machine import HUMAN_ONLY_ACTIONS
+from aushadhi_relay.cases.model import TERMINAL_STATES, Action, ActorKind, CaseState
 from aushadhi_relay.domain.enums import (
     Criticality,
     FacilityType,
     OrderStatus,
     ProvenanceKind,
+    Role,
     StockStatus,
+    Urgency,
 )
 
 
@@ -170,3 +175,79 @@ class ProcurementOrderRow(_ProvenanceMixin, Base):
     expected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     status: Mapped[OrderStatus] = mapped_column(_enum(OrderStatus, "order_status"))
+
+
+def _sql_list(values: list[str]) -> str:
+    return ", ".join(f"'{v}'" for v in sorted(values))
+
+
+HUMAN_ONLY_SQL = _sql_list([a.value for a in HUMAN_ONLY_ACTIONS])
+TERMINAL_SQL = _sql_list([s.value for s in TERMINAL_STATES])
+
+
+class ShortageCaseRow(Base):
+    """Projection of a case's current state. The events are the truth; this row is a cache."""
+
+    __tablename__ = "shortage_case"
+    __table_args__ = (
+        CheckConstraint("seq >= 1", name="ck_case_seq_pos"),
+        CheckConstraint("need_qty >= 0", name="ck_case_need_nonneg"),
+        Index("ix_case_state", "state"),
+        # At most one live case per (facility, medicine): no duplicate work on one shortage.
+        Index(
+            "uq_case_one_live_per_shortage",
+            "recipient_id",
+            "medicine_id",
+            unique=True,
+            postgresql_where=text(f"state NOT IN ({TERMINAL_SQL})"),
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    recipient_id: Mapped[str] = mapped_column(ForeignKey("facility.id"))
+    medicine_id: Mapped[str] = mapped_column(ForeignKey("medicine.id"))
+    state: Mapped[CaseState] = mapped_column(_enum(CaseState, "case_state"))
+    urgency: Mapped[Urgency | None] = mapped_column(_enum(Urgency, "urgency"), nullable=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    need_qty: Mapped[int] = mapped_column(BigInteger, default=0)
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    snapshot: Mapped[dict[str, object]] = mapped_column(JSONB)
+
+
+class CaseEventRow(Base):
+    """Append-only (a trigger rejects UPDATE and DELETE). Primary key (case, seq)."""
+
+    __tablename__ = "case_event"
+    __table_args__ = (
+        CheckConstraint("seq >= 1", name="ck_event_seq_pos"),
+        CheckConstraint("(seq = 1) = (from_state IS NULL)", name="ck_event_first_has_no_from"),
+        CheckConstraint(
+            "actor_role IS NULL OR actor_kind = 'human'", name="ck_event_only_humans_hold_roles"
+        ),
+        # D-032, third layer: a decision recorded by anything but a human is impossible.
+        CheckConstraint(
+            f"action NOT IN ({HUMAN_ONLY_SQL}) OR actor_kind = 'human'",
+            name="ck_event_decisions_are_human",
+        ),
+        CheckConstraint(
+            "action <> 'approve' OR actor_role IS NOT NULL", name="ck_event_approval_has_role"
+        ),
+    )
+
+    case_id: Mapped[str] = mapped_column(ForeignKey("shortage_case.id"), primary_key=True)
+    seq: Mapped[int] = mapped_column(Integer, primary_key=True)
+    action: Mapped[Action] = mapped_column(_enum(Action, "case_action"))
+    actor_kind: Mapped[ActorKind] = mapped_column(_enum(ActorKind, "actor_kind"))
+    actor_id: Mapped[str] = mapped_column(String(64))
+    actor_role: Mapped[Role | None] = mapped_column(_enum(Role, "role"), nullable=True)
+    actor_facility_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    from_state: Mapped[CaseState | None] = mapped_column(
+        _enum(CaseState, "case_from_state"), nullable=True
+    )
+    to_state: Mapped[CaseState] = mapped_column(_enum(CaseState, "case_to_state"))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    reason: Mapped[str] = mapped_column(Text, default="")
+    payload: Mapped[dict[str, object]] = mapped_column(JSONB, default=dict)
+    evidence_refs: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    rule_version: Mapped[str] = mapped_column(Text, default="")

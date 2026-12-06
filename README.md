@@ -8,7 +8,7 @@ It does not just say *"stock is low"*. It works a shortage case from detection t
 
 ## Status
 
-**Phase: Build, milestone M3 (case engine, audit, human gates).** M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
+**Phase: Build, milestone M3 (case engine, audit, human gates).** M3a is done: cases are event-sourced state machines, an append-only audit log, an approver matrix, and agents cannot approve (enforced in code, tests and the database). Next: API and console. M2 is complete: a rules-only planner (no LLM) reproduces all 8 scenario answer keys, an independent verifier guards every plan, and a property-tested safety invariant holds. Try it: `uv run python -m aushadhi_relay.evals plan s03-stale-source` or `make eval`. M1 (domain model, Postgres layer, synthetic district) is complete. Discovery and design (M0) are complete; all architectural decisions are logged and accepted in `docs/DECISIONS.md`.
 
 ## Quick start (development)
 

@@ -46,6 +46,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - **Thin web console** (case list, timeline with evidence, approval inbox) so every later milestone is demo-able (D-014).
 - **Field Chat** v0: mobile-first chat with structured quick-reply messages, rendered from bilingual (Hindi/English) templates (D-018, D-020).
 - **Exit:** a scripted run drives a case from DETECTED to RESOLVED with humans simulated by test calls; history reconstructable from events; **agent-side approval is impossible** (tested).
+- **Progress:** M3a DONE (state machine, event log with append-only trigger, approver matrix, orchestrator, DB adapter; exit criteria above met at the service level). M3b (FastAPI, simple auth, approval inbox) and M3c (thin console, Field Chat v0, fake notifier) remain.
 
 ### M4. Agentic layer  ·  L
 - `LLMClient` interface + logging. Investigator, Planner, Communicator as bounded tool-use loops with structured output.

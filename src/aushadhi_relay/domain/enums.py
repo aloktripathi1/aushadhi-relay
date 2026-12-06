@@ -96,3 +96,12 @@ class PlanOutcome(StrEnum):
     VERIFY_FIRST = "verify_first"  # the alert itself must be verified before acting
     ESCALATE = "escalate"  # no feasible source: escalate (FR-EXC-04)
     NO_ACTION = "no_action"  # no shortage on current evidence
+
+
+class Role(StrEnum):
+    """What a human may do in the case workflow (synthetic role set, D-032)."""
+
+    FACILITY_INCHARGE = "facility_incharge"  # staff of the facility that reports the shortage
+    CHC_MEDICAL_OFFICER = "chc_medical_officer"  # runs a CHC / district hospital
+    STORE_MANAGER = "store_manager"  # runs the district warehouse
+    DISTRICT_OFFICER = "district_officer"  # district-level authority

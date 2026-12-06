@@ -1,0 +1,305 @@
+"""The orchestrator: the only component that writes case events (architecture section 3).
+
+Whoever asks (a rule, a person, later an LLM agent), every action goes through `_commit`,
+which calls `decide`. Quantities, eligibility and approver come from deterministic code; a plan
+submitted here is re-verified here, so a caller cannot claim it was already verified.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Callable, Mapping, Sequence
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from aushadhi_relay.cases.approvals import required_approver
+from aushadhi_relay.cases.machine import apply, decide, open_event
+from aushadhi_relay.cases.model import (
+    SYSTEM_ACTOR,
+    Action,
+    Actor,
+    Case,
+    CaseEvent,
+    CaseState,
+)
+from aushadhi_relay.core import CasePlan, ResolutionOption, plan_case, verify_option
+from aushadhi_relay.core.inputs import CaseInputs
+from aushadhi_relay.db.case_store import CaseStore
+from aushadhi_relay.db.inputs import load_case_inputs
+from aushadhi_relay.domain import Classification
+from aushadhi_relay.policy import Policy
+
+InputsLoader = Callable[[str, str, datetime], CaseInputs]
+
+# States where the machine itself has nothing more to do: a person (or time) must act.
+WAITING_ON_PEOPLE = frozenset(
+    {
+        CaseState.NEEDS_VERIFICATION,
+        CaseState.AWAITING_APPROVAL,
+        CaseState.APPROVED,
+        CaseState.DISPATCHED,
+        CaseState.IN_TRANSIT,
+        CaseState.ESCALATED,
+    }
+)
+_RETURNS_TO_PLANNER = (Action.REJECT, Action.MODIFY, Action.REQUEST_INFO)
+
+
+class CaseService:
+    def __init__(
+        self, session: Session, policy: Policy, loader: InputsLoader | None = None
+    ) -> None:
+        self._store = CaseStore(session)
+        self._policy = policy
+        self._load: InputsLoader = loader or (
+            lambda recipient, medicine, now: load_case_inputs(session, recipient, medicine, now)
+        )
+
+    @property
+    def store(self) -> CaseStore:
+        return self._store
+
+    @property
+    def rule_version(self) -> str:
+        return f"{self._policy.policy_id}@{self._policy.version}"
+
+    # ------------------------------------------------------------------ opening
+    def detect(
+        self, recipient_id: str, medicine_id: str, now: datetime, actor: Actor = SYSTEM_ACTOR
+    ) -> Case | None:
+        """Open a case for a shortage, or return the live one, or None if there is no shortage."""
+        if (live := self._store.live_case_for(recipient_id, medicine_id)) is not None:
+            return live
+        inputs = self._load(recipient_id, medicine_id, now)
+        plan = plan_case(inputs, self._policy)
+        if plan.assessment.classification is Classification.NO_SHORTAGE:
+            return None
+        case_id = (
+            "case-"
+            + hashlib.sha256(
+                f"{recipient_id}|{medicine_id}|{now.isoformat()}".encode()
+            ).hexdigest()[:12]
+        )
+        event = open_event(
+            case_id,
+            recipient_id,
+            medicine_id,
+            now,
+            urgency=plan.assessment.urgency,
+            need_qty=plan.assessment.need_qty,
+            actor=actor,
+            rule_version=self.rule_version,
+        )
+        event = event.model_copy(
+            update={
+                "payload": {
+                    **event.payload,
+                    "classification": plan.assessment.classification.value,
+                    "calc": plan.assessment.calc,
+                    "issues": [i.value for i in plan.assessment.issues],
+                }
+            }
+        )
+        case = apply(None, event)
+        self._store.create(case, event)
+        return case
+
+    # ------------------------------------------------------------------ any actor, one gate
+    def act(
+        self,
+        case_id: str,
+        action: Action,
+        actor: Actor,
+        now: datetime,
+        *,
+        reason: str = "",
+        payload: Mapping[str, Any] | None = None,
+        evidence_refs: Sequence[str] = (),
+    ) -> Case:
+        case = self._store.get(case_id)
+        data = dict(payload or {})
+        if action in _RETURNS_TO_PLANNER:
+            data.setdefault("option_id", case.plan_option_id)  # remember what was turned down
+        event = decide(
+            case,
+            action,
+            actor,
+            now,
+            reason=reason,
+            payload=data,
+            evidence_refs=evidence_refs,
+            rule_version=self.rule_version,
+        )
+        return self._commit(case, event)
+
+    def _commit(self, before: Case, event: CaseEvent) -> Case:
+        after = apply(before, event)
+        self._store.append(before, event, after)
+        return after
+
+    def submit_plan(
+        self, case_id: str, option: ResolutionOption, actor: Actor, now: datetime
+    ) -> Case:
+        """Verify `option` independently, name its approver, and put it before a human.
+
+        The verifier result and approver are computed here, never accepted from the caller.
+        """
+        case = self._store.get(case_id)
+        inputs = self._load(case.recipient_id, case.medicine_id, now)
+        violations = verify_option(option, inputs, self._policy)
+        approver = required_approver(option, inputs, self._policy)
+        payload: dict[str, Any] = {
+            "option_id": option.option_id,
+            "kind": option.kind.value,
+            "total_qty": option.total_qty,
+            "need_qty": option.need_qty,
+            "source_ids": list(option.source_ids),
+            "lines": [
+                {
+                    "source_id": ln.source_id,
+                    "batch_no": ln.batch_no,
+                    "quantity": ln.quantity,
+                    "expiry": ln.expiry.isoformat(),
+                }
+                for ln in option.lines
+            ],
+            "requires_verification": list(option.requires_verification),
+            "tradeoffs": list(option.tradeoffs),
+            "verifier_violations": [v.code.value for v in violations],
+            "required_approver": approver.role.value,
+            "approver_rule_id": approver.rule_id,
+            "approver_rule": approver.description,
+        }
+        refs = [f"stock:{ln.source_id}:{ln.batch_no}" for ln in option.lines]
+        return self.act(
+            case_id, Action.SUBMIT_PLAN, actor, now, payload=payload, evidence_refs=refs
+        )
+
+    def confirm_receipt(
+        self, case_id: str, actor: Actor, lines: Sequence[Mapping[str, Any]], now: datetime
+    ) -> Case:
+        total = sum(int(ln["quantity"]) for ln in lines)
+        self.act(
+            case_id,
+            Action.CONFIRM_RECEIPT,
+            actor,
+            now,
+            payload={"lines": [dict(ln) for ln in lines], "received_qty": total},
+        )
+        return self.advance(case_id, now)
+
+    # ------------------------------------------------------------------ automation
+    def advance(self, case_id: str, now: datetime, actor: Actor = SYSTEM_ACTOR) -> Case:
+        """Run every automatic step until a person has to act or the case ends."""
+        case = self._store.get(case_id)
+        for _ in range(64):  # a bound: no case may spin forever
+            if case.is_terminal or case.state in WAITING_ON_PEOPLE:
+                return case
+            case = self._step(case, now, actor)
+        raise RuntimeError(f"case {case_id} did not settle in 64 steps")  # pragma: no cover
+
+    def _step(self, case: Case, now: datetime, actor: Actor) -> Case:
+        inputs = self._load(case.recipient_id, case.medicine_id, now)
+        plan = plan_case(inputs, self._policy)
+        state = case.state
+        if state is CaseState.DETECTED:
+            if plan.assessment.classification is Classification.NO_SHORTAGE:
+                return self.act(
+                    case.case_id,
+                    Action.FLAG_FOR_VERIFICATION,
+                    actor,
+                    now,
+                    reason="evidence no longer shows a shortage; facility should confirm",
+                )
+            if plan.assessment.classification is Classification.ALERT_NEEDS_VERIFICATION:
+                return self.act(
+                    case.case_id,
+                    Action.FLAG_FOR_VERIFICATION,
+                    actor,
+                    now,
+                    reason="stock data is stale or inconsistent; the facility must confirm",
+                    payload={"issues": [i.value for i in plan.issues]},
+                )
+            return self.act(case.case_id, Action.CONFIRM_SHORTAGE, actor, now)
+        if state is CaseState.TRIAGED:
+            return self.act(case.case_id, Action.BEGIN_INVESTIGATION, actor, now)
+        if state is CaseState.INVESTIGATING:
+            rc = plan.root_cause
+            return self.act(
+                case.case_id,
+                Action.RECORD_FINDINGS,
+                actor,
+                now,
+                payload={
+                    "root_cause": rc.primary.value,
+                    "findings": [
+                        {"cause": f.cause.value, "evidence": list(f.evidence)} for f in rc.findings
+                    ],
+                },
+            )
+        if state is CaseState.SOURCING:
+            if self._untried(case, plan):
+                return self.act(
+                    case.case_id,
+                    Action.SOURCES_FOUND,
+                    actor,
+                    now,
+                    payload={
+                        "sources": [
+                            {
+                                "facility_id": s.facility.id,
+                                "eligibility": s.eligibility.value,
+                                "transferable_qty": s.transferable_qty,
+                                "issues": [i.value for i in s.issues],
+                                "calc": s.calc,
+                            }
+                            for s in plan.sources
+                        ]
+                    },
+                )
+            return self.act(
+                case.case_id,
+                Action.NO_FEASIBLE_SOURCE,
+                actor,
+                now,
+                reason="no source can safely give stock",
+            )
+        if state is CaseState.PLANNING:
+            nxt = self._untried(case, plan)
+            if not nxt:  # pragma: no cover  (guarded by SOURCING / REPLANNING)
+                return self.act(case.case_id, Action.OPTIONS_EXHAUSTED, actor, now)
+            return self.submit_plan(case.case_id, nxt[0], actor, now)
+        if state is CaseState.REPLANNING:
+            if self._untried(case, plan):
+                return self.act(case.case_id, Action.REPLAN, actor, now)
+            return self.act(
+                case.case_id,
+                Action.OPTIONS_EXHAUSTED,
+                actor,
+                now,
+                reason="every verified option has been tried or turned down",
+            )
+        if state is CaseState.RECEIVED:
+            return self.act(case.case_id, Action.RECONCILE, actor, now)
+        if state is CaseState.RECONCILED:
+            if case.received_qty is not None and case.received_qty >= case.plan_qty:
+                return self.act(case.case_id, Action.RESOLVE, actor, now)
+            return self.act(
+                case.case_id,
+                Action.RECEIPT_SHORT,
+                actor,
+                now,
+                reason="received less than the approved quantity",
+            )
+        raise AssertionError(f"no automatic step from {state}")  # pragma: no cover
+
+    def _untried(self, case: Case, plan: CasePlan) -> list[ResolutionOption]:
+        """Verified options not yet put before an approver, best first."""
+        tried = {
+            e.payload["option_id"]
+            for e in self._store.events(case.case_id)
+            if e.action is Action.SUBMIT_PLAN
+        }
+        return [o for o in plan.options if o.option_id not in tried and o.total_qty > 0]

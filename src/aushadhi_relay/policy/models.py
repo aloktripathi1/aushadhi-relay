@@ -12,13 +12,32 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from aushadhi_relay.domain import FacilityType
+from aushadhi_relay.domain import FacilityType, Role
 from aushadhi_relay.domain.types import DomainModel, Identifier, PosInt
 
 
 class PolicyProvenance(StrEnum):
     SYNTHETIC = "synthetic"
     OFFICIAL = "official"
+
+
+class ApproverRule(DomainModel):
+    """One row of the approver matrix. A rule matches when *all* its criteria hold."""
+
+    rule_id: Identifier
+    description: str = Field(min_length=1)
+    min_total_qty_exclusive: int | None = Field(default=None, ge=0)  # matches if total > this
+    involves_warehouse: bool | None = None  # None = don't care
+    only_source_types: tuple[FacilityType, ...] | None = None  # every source is one of these
+    approver: Role
+
+    @property
+    def is_catch_all(self) -> bool:
+        return (
+            self.min_total_qty_exclusive is None
+            and self.involves_warehouse is None
+            and self.only_source_types is None
+        )
 
 
 class Policy(DomainModel):
@@ -52,6 +71,9 @@ class Policy(DomainModel):
     order_cycle_days: PosInt  # an order is expected to cover this many days of use
     underdelivery_ratio: float = Field(gt=0, lt=1)  # received < ratio * expected = under-supply
 
+    # --- who must approve (first matching rule wins; the last must match everything)
+    approver_rules: tuple[ApproverRule, ...] = Field(min_length=1)
+
     @model_validator(mode="after")
     def _consistent(self) -> Self:
         if not self.urgency_critical_days < self.urgency_high_days < self.urgency_medium_days:
@@ -61,4 +83,11 @@ class Policy(DomainModel):
             raise ValueError(
                 f"protect_days missing facility types: {sorted(m.value for m in missing)}"
             )
+        ids = [r.rule_id for r in self.approver_rules]
+        if len(set(ids)) != len(ids):
+            raise ValueError("approver rule ids must be unique")
+        if not self.approver_rules[-1].is_catch_all:
+            raise ValueError("the last approver rule must be a catch-all")
+        if any(r.is_catch_all for r in self.approver_rules[:-1]):
+            raise ValueError("a catch-all approver rule may only be last")
         return self

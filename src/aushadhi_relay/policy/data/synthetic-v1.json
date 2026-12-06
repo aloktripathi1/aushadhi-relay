@@ -23,5 +23,15 @@
   "max_options": 5,
   "spike_ratio": 2.0,
   "order_cycle_days": 30,
-  "underdelivery_ratio": 0.5
+  "underdelivery_ratio": 0.5,
+  "approver_rules": [
+    {"rule_id": "AP-1", "description": "Large movements (over 5000 units) need district-level approval",
+     "min_total_qty_exclusive": 5000, "approver": "district_officer"},
+    {"rule_id": "AP-2", "description": "Any draw on the district warehouse is approved by the store manager",
+     "involves_warehouse": true, "approver": "store_manager"},
+    {"rule_id": "AP-3", "description": "Transfers between CHCs / district hospitals and PHCs are approved by the CHC medical officer",
+     "only_source_types": ["chc", "district_hospital"], "approver": "chc_medical_officer"},
+    {"rule_id": "AP-9", "description": "Anything else goes to the district officer",
+     "approver": "district_officer"}
+  ]
 }

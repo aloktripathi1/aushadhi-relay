@@ -202,6 +202,27 @@ class InventoryRepository:
         )
         return [_procurement(r) for r in self._s.scalars(stmt)]
 
+    # -- whole-district views for one medicine (everything a case needs to reason about)
+    def medicine_consumption(self, medicine_id: str) -> list[ConsumptionRecord]:
+        stmt = (
+            select(ConsumptionRow)
+            .where(ConsumptionRow.medicine_id == medicine_id)
+            .order_by(ConsumptionRow.facility_id, ConsumptionRow.period_start)
+        )
+        return [_consumption(r) for r in self._s.scalars(stmt)]
+
+    def medicine_commitments(self, medicine_id: str) -> list[Commitment]:
+        stmt = select(CommitmentRow).where(CommitmentRow.medicine_id == medicine_id)
+        return [_commitment(r) for r in self._s.scalars(stmt.order_by(CommitmentRow.id))]
+
+    def medicine_procurement(self, medicine_id: str) -> list[ProcurementRecord]:
+        stmt = (
+            select(ProcurementOrderRow)
+            .where(ProcurementOrderRow.medicine_id == medicine_id)
+            .order_by(ProcurementOrderRow.ordered_at, ProcurementOrderRow.order_id)
+        )
+        return [_procurement(r) for r in self._s.scalars(stmt)]
+
     def active_commitments(
         self, node_id: str, medicine_id: str, *, at: datetime
     ) -> Sequence[Commitment]:

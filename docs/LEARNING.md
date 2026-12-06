@@ -322,3 +322,33 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Check yourself.** If an LLM planner reached 100% scenario accuracy but its verifier pass rate was 80%, would you ship it? What would the 20% mean?
 
+---
+
+## Lesson 21. State machines and event sourcing
+
+**Why not a `status` column?** A case lives for days and passes through many hands. With a mutable status you can see where it *is*, not how it got there, who decided, or on what evidence. And a bug can set any status from any status.
+
+**A state machine makes the rules a table.** Each row says: from this state, this action, goes to that state, and only these kinds of actors may do it. Anything not in the table is impossible. We can *test the table itself*: terminal states have no exits, every state is reachable, no action works after a case closes.
+
+**Event sourcing.** Instead of storing the current state, store the list of things that happened (`approve` by Dr. X at 14:02 because...). The current state is a *fold* over the events. Three consequences we rely on: (1) the audit trail cannot drift from the state, because the state is derived from it; (2) we can rebuild the case at any time (`replay`), and replay *rejects* gaps, reordering and forged states; (3) the database stores `case` as a cache, and a test checks the cache equals a replay.
+
+**Append-only means the database says so.** A trigger rejects UPDATE and DELETE on events. If only the application promised not to edit history, any bug or a leaked credential could. The primary key `(case, seq)` also makes two simultaneous writers collide instead of silently overwriting each other (optimistic concurrency).
+
+**Defence in depth for the most important rule.** "The agent cannot approve" is enforced in three independent places: the transition table, a test sweeping every state and action with machine actors, and a CHECK constraint in Postgres. When we wrote the test for the third layer, PostgreSQL reported a *different* failing constraint than the one we meant to test. Naming the expected constraint in each assertion caught that: a test that passes for the wrong reason is worse than no test.
+
+**Check yourself.** The projection says a case is `APPROVED` but replaying its events gives `AWAITING_APPROVAL`. Which one do you trust, and what does that tell you about where the bug is?
+
+---
+
+## Lesson 22. Authority, roles and scope
+
+**Authentication says who you are; authorisation says what you may do.** Here an `Actor` is a human with a role (facility in-charge, CHC medical officer, store manager, district officer), or a machine with none: the type system refuses to give a machine a role.
+
+**Roles are not enough: scope matters.** A CHC medical officer may confirm a dispatch, but only from *their own* facility. The table has a `scope` (`source` or `recipient`) checked against the actor's facility. The district officer is not facility-scoped.
+
+**The approver is data, and it is recorded.** Who must approve comes from the policy's approver matrix (first matching rule wins; the last rule is a mandatory catch-all, so every plan always has an approver). The chosen rule id and policy version are written into the event. If the policy changes next month, last month's decision still shows which rule applied *then*.
+
+**A plan cannot launder itself.** The service recomputes verification when a plan is submitted and ignores any caller claim. This is why, in M4, an LLM proposing a plan is safe: the worst it can do is propose something the gate refuses.
+
+**Check yourself.** Why does `REJECT` require a written reason, and what would break in the replanning loop if rejected options were not remembered?
+

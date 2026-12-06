@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.synth.world import World
 
-_TABLES = "stock_snapshot, consumption, commitment, procurement_order, medicine, facility"
+_TABLES = (
+    "case_event, shortage_case, stock_snapshot, consumption, commitment, "
+    "procurement_order, medicine, facility"
+)
 
 
 def reset_tables(session: Session) -> None:

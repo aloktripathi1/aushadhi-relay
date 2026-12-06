@@ -255,6 +255,32 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Decision:** Do not weaken the baseline. In M7 add harder scenarios where value is plausible: evidence only in free-text notes, conflicting signals, inbound orders that should reduce need, multi-hop transfers, cold-chain and transport constraints, and Hindi/English field messages. Report the delta honestly, including where the agent adds nothing.
 - **Known limits carried forward:** inbound orders are not netted from need; protect-days is one number per tier; cold chain/transport not modelled; stale + zero-transferable source is `INELIGIBLE` (oracle aligned to production).
 
+## D-031. A case is an event-sourced state machine; state is a fold over append-only events
+- **Status:** Accepted · 2026-12-06
+- **Context:** Cases last hours or days, cross human delays and restarts, and must be fully auditable (P3, NFR-AUD-01).
+- **Decision:** Package `aushadhi_relay.cases`: a pure transition table (`machine.py`) of `(state, action) -> (new state, who may do it, guard)`. `decide()` validates and returns an event; `apply()` folds an event into the `Case`; `replay(events)` rebuilds a case from events alone and rejects gaps, reordering or inconsistent states. Postgres stores `case_event` (PK `case_id, seq`, so concurrent writers collide instead of overwriting) and a `case` projection row; a DB trigger forbids UPDATE and DELETE on events.
+- **Alternatives:** a mutable `status` column plus a log (log can drift from state); LangGraph/Temporal (D-009 keeps our own thin machine).
+- **Consequences:** "Reconstruct history from events alone" is a test, not a hope. The projection can be rebuilt at any time. There is no separate `approval_request` table: a pending approval is a case in `AWAITING_APPROVAL` whose plan event names the required role and rule, and the decision is the `approve`/`reject` event. One live case per (facility, medicine) is enforced by a partial unique index.
+
+## D-032. Actors are HUMAN, AGENT or SYSTEM; approval is structurally human-only
+- **Status:** Accepted · 2026-12-06
+- **Context:** D-003: the agent never approves. A prompt saying "don't" is not enough.
+- **Decision:** Every transition declares which actor kinds may trigger it. Approve, reject, modify, request-info, confirm-dispatch, confirm-receipt and authorise-closure are HUMAN-only and need a role (and facility scope where relevant). Only humans can carry a role. The rule is enforced three times: the transition table, a test that sweeps every (state, action) with an AGENT actor, and a DB CHECK constraint on `case_event` that rejects those event types unless `actor_kind = 'human'`.
+- **Roles (synthetic):** `facility_incharge`, `chc_medical_officer`, `store_manager`, `district_officer`. The district officer may act wherever another role may.
+- **Known limit:** authentication is simple at first (M3b); no four-eyes rule beyond role and scope yet.
+
+## D-033. Approver matrix is policy data; the engine records which rule chose the approver
+- **Status:** Accepted · 2026-12-06
+- **Context:** FR-APR-01: required approver comes from rules and cites the rule.
+- **Decision:** `Policy.approver_rules` is an ordered, first-match list (`rule_id`, criteria on total quantity, whether a warehouse is involved, source facility types, and the approver role). The last rule must be a catch-all. The chosen `rule_id`, role and policy version are stored on the plan-submission event, so a later policy change cannot rewrite who was required.
+- **Synthetic rules:** over 5,000 units: district officer; any warehouse source: store manager; CHC/district-hospital sources only: CHC medical officer; otherwise district officer.
+
+## D-034. One orchestrator writes every event; it re-verifies plans itself and takes `now` as an argument
+- **Status:** Accepted · 2026-12-06
+- **Context:** Rules today and LLM agents in M4 must go through the same gate (architecture section 3). A caller that could say "this plan was already verified" would defeat D-029.
+- **Decision:** `CaseService` is the only writer. `submit_plan(option)` recomputes the independent verification and the required approver itself and the transition guard refuses any plan with violations. `advance()` runs automatic steps (triage, investigate, source, plan, reconcile, resolve) until a person must act, bounded to 64 steps; each rejection, modification or information request marks the option as tried so replanning moves to the next one and finally escalates. Time is an argument (`now`), never read inside the service.
+- **Consequences:** An agent that proposes an unsafe quantity is refused at the gate (tested). A short receipt cannot resolve a case; it replans.
+
 ## Resolved questions
 
 | # | Question | Your answer | Recorded as |
