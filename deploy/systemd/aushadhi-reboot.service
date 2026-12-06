@@ -1,0 +1,6 @@
+[Unit]
+Description=Reboot if a security update needs it
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aushadhi-reboot-if-needed

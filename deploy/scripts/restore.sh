@@ -4,7 +4,7 @@
 #   restore.sh <s3-key | local-file>
 #   restore.sh <s3-key | local-file> --replace-live-data
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
 
 src=${1:-}
 [ -n "$src" ] || die "usage: restore.sh <s3 key (db/daily/relay-...dump) | file> [--replace-live-data]"
@@ -52,7 +52,7 @@ if [ "$live" = 0 ]; then
 fi
 
 log "REPLACING the live database from $src"
-BACKUP_BUCKET=${BACKUP_BUCKET:-} "$(dirname "${BASH_SOURCE[0]}")/backup.sh" pre-restore || die "could not take a safety backup first; aborting"
+BACKUP_BUCKET=${BACKUP_BUCKET:-} "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/backup.sh" pre-restore || die "could not take a safety backup first; aborting"
 eval "$APP_STOP"
 sql postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$LIVE_DB' AND pid <> pg_backend_pid()" >/dev/null
 sql postgres -c "DROP DATABASE $LIVE_DB" -c "CREATE DATABASE $LIVE_DB OWNER $PG_USER"

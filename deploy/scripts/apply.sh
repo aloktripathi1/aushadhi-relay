@@ -4,7 +4,7 @@
 #   apply.sh --reconcile                     re-apply the current image (new config, or after reboot)
 # Run through `aushadhi-deploy`, which first checks out the matching deploy files.
 # shellcheck source=render-env.sh
-. "$(dirname "${BASH_SOURCE[0]}")/render-env.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/render-env.sh"
 
 : "${IMAGE_REPO:?IMAGE_REPO must be set in $HOST_ENV}"
 : "${WAIT_SECONDS:=120}"
@@ -15,6 +15,11 @@ case "${1:-}" in
   *) image=$1 ;;
 esac
 
+# Never run on the root disk: if the data volume is not mounted, a fresh empty database would
+# silently start there and the real one would look "lost".
+if [ "${REQUIRE_MOUNT:-1}" = 1 ] && ! mountpoint -q "$DATA_DIR"; then
+  die "$DATA_DIR is not a mounted volume"
+fi
 install -d -m 755 "$DATA_DIR/deploy"
 exec 9>"$DATA_DIR/deploy/lock"
 flock -n 9 || die "another deploy is running"
@@ -58,7 +63,7 @@ docker pull --quiet "$image" >/dev/null || die "could not pull $image"
 
 if [ -n "$old" ] && [ "${SKIP_BACKUP:-0}" != 1 ]; then
   log "backing up before the change"
-  "$(dirname "${BASH_SOURCE[0]}")/backup.sh" pre-deploy || die "pre-deploy backup failed; nothing changed"
+  "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/backup.sh" pre-deploy || die "pre-deploy backup failed; nothing changed"
 fi
 
 [ -f "$release" ] && cp -f "$release" "$previous"

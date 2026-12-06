@@ -2,7 +2,7 @@
 # Dump the database, check the dump, copy it to the private backup bucket. Usage: backup.sh [daily|pre-deploy]
 # Commands can be overridden (DUMP_CMD, VERIFY_CMD, UPLOAD_CMD) so tests need no Docker or AWS.
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
 
 tag=${1:-daily}
 [[ $tag =~ ^(daily|pre-deploy|pre-restore)$ ]] || die "unknown backup kind: $tag"

@@ -78,7 +78,7 @@ LOG_GROUP=/aushadhi/smoke
 SEED_SCENARIO=s09-note-reserves-stock
 EOF
 export HOST_ENV=$WORK/host.env DATA_DIR=$WORK/data SECRETS_DIR=$WORK/run REPO_DIR=$ROOT
-export AWS_CMD=$WORK/aws STUB_PARAMS=$WORK/params.json METRICS=off WAIT_SECONDS=90
+export REQUIRE_MOUNT=0 AWS_CMD=$WORK/aws STUB_PARAMS=$WORK/params.json METRICS=off WAIT_SECONDS=90
 export COMPOSE_EXTRA="-f $ROOT/deploy/compose.smoke.yml" SMOKE_PORT=$PORT
 export UPLOAD_DIR=$WORK/bucket
 # shellcheck disable=SC2016  # expanded later, by the script under test

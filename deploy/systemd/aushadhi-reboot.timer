@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly reboot window (Mon 02:30 IST)
+
+[Timer]
+OnCalendar=Sun 21:00:00 UTC
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

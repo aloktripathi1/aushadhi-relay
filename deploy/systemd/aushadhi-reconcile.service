@@ -1,0 +1,17 @@
+[Unit]
+Description=Re-apply the current Aushadhi Relay release after boot (renders secrets from SSM)
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+ConditionPathExists=/var/lib/aushadhi/deploy/release.env
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/aushadhi-deploy --reconcile
+TimeoutStartSec=5min
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

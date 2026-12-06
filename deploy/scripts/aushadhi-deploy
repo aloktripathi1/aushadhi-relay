@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Installed on the host as /usr/local/bin/aushadhi-deploy. Moves the deploy files to the commit
+# that built the image, then applies the image by digest.
+#   aushadhi-deploy <40-hex git sha> <registry/repo@sha256:digest>
+#   aushadhi-deploy --reconcile
+set -Eeuo pipefail
+sha=${1:-}
+image=${2:-}
+usage() { echo "usage: aushadhi-deploy <40-hex git sha> <image@sha256:digest> | --reconcile" >&2; exit 2; }
+if [ "$sha" != --reconcile ]; then
+  [[ $sha =~ ^[0-9a-f]{40}$ ]] || usage
+  [[ $image =~ ^[a-z0-9._:/-]+@sha256:[0-9a-f]{64}$ ]] || usage
+fi
+
+HOST_ENV=${HOST_ENV:-/etc/aushadhi/host.env}
+# shellcheck disable=SC1090
+. "$HOST_ENV"
+REPO_DIR=${REPO_DIR:-/opt/aushadhi/repo}
+
+if [ "$sha" = --reconcile ]; then
+  exec "$REPO_DIR/deploy/scripts/apply.sh" --reconcile
+fi
+
+git -C "$REPO_DIR" fetch --depth 1 --quiet origin "$sha"
+git -C "$REPO_DIR" checkout --detach --force --quiet "$sha"
+"$REPO_DIR/deploy/scripts/bootstrap-host.sh" --refresh   # new units and agent config, if any
+exec "$REPO_DIR/deploy/scripts/apply.sh" "$image"

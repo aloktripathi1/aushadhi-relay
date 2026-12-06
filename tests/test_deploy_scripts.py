@@ -14,6 +14,7 @@ import subprocess
 import threading
 from collections.abc import Iterator
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 from sqlalchemy import Engine, create_engine, text
@@ -70,6 +71,7 @@ def box(tmp_path: Path) -> dict[str, str]:
         "METRICS": "on",
         "BACKUP_BUCKET": "test-bucket",
         "IMAGE_REPO": "ghcr.io/example/app",
+        "REQUIRE_MOUNT": "0",
     }
     (tmp_path / "data").mkdir()
     return env
@@ -211,6 +213,11 @@ def test_only_our_own_images_pinned_by_digest_can_be_deployed(
 def test_a_malformed_digest_is_refused_even_for_our_repo(box: dict[str, str]) -> None:
     r = run("apply.sh", "ghcr.io/example/app@sha256:" + "A" * 64, env=box)
     assert r.returncode != 0 and "pinned by digest" in r.stderr
+
+
+def test_deploys_refuse_to_run_when_the_data_volume_is_not_mounted(box: dict[str, str]) -> None:
+    r = run("apply.sh", "--reconcile", env={**box, "REQUIRE_MOUNT": "1"})
+    assert r.returncode != 0 and "not a mounted volume" in r.stderr
 
 
 def test_reconcile_needs_an_existing_release(box: dict[str, str]) -> None:
@@ -442,3 +449,193 @@ def test_a_metrics_outage_never_breaks_the_job(box: dict[str, str]) -> None:
     (Path(box["DATA_DIR"]) / "deploy").mkdir()
     r = run("beat.sh", env={**box, "AWS_CMD": "false", "BEAT_URL": "http://127.0.0.1:9"})
     assert r.returncode == 0 and "could not publish metric" in r.stderr
+
+
+# ------------------------------------------------ operator scripts (run on the owner's machine)
+class _FakeSsm(http.server.BaseHTTPRequestHandler):
+    store: ClassVar[dict[str, str]] = {}
+    puts: ClassVar[list[dict[str, object]]] = []
+
+    def do_POST(self) -> None:
+        body = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))) or b"{}")
+        target = self.headers.get("X-Amz-Target", "")
+        status, out = 200, {}
+        if target.endswith("GetParameter"):
+            if body["Name"] in self.store:
+                out = {"Parameter": {"Name": body["Name"], "Type": "SecureString", "Value": "x"}}
+            else:
+                status, out = 400, {"__type": "ParameterNotFound", "message": "nope"}
+        elif target.endswith("PutParameter"):
+            if body["Name"] in self.store and not body.get("Overwrite"):
+                status, out = 400, {"__type": "ParameterAlreadyExists", "message": "exists"}
+            else:
+                self.store[body["Name"]] = body["Value"]
+                self.puts.append(body)
+                out = {"Version": 1, "Tier": "Standard"}
+        self.send_response(status)
+        self.send_header("Content-Type", "application/x-amz-json-1.1")
+        self.end_headers()
+        self.wfile.write(json.dumps(out).encode())
+
+    def log_message(self, *args: object) -> None:
+        pass
+
+
+@pytest.fixture
+def fake_ssm() -> Iterator[tuple[dict[str, str], str]]:
+    _FakeSsm.store, _FakeSsm.puts = {}, []
+    server = http.server.HTTPServer(("127.0.0.1", 0), _FakeSsm)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    env = {
+        **os.environ,
+        "AWS_ACCESS_KEY_ID": "test",
+        "AWS_SECRET_ACCESS_KEY": "test",
+        "AWS_CMD": f"aws --endpoint-url http://127.0.0.1:{server.server_port}",
+    }
+    yield env, f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+needs_aws = pytest.mark.skipif(shutil.which("aws") is None, reason="aws CLI not installed")
+
+
+@needs_aws
+def test_put_secrets_generates_once_keeps_afterwards_and_never_prints(
+    fake_ssm: tuple[dict[str, str], str],
+) -> None:
+    env, _ = fake_ssm
+    first = run("put-secrets.sh", env=env)
+    assert first.returncode == 0, first.stderr
+    assert "created  /aushadhi/prod/SECRET_KEY" in first.stdout
+    assert set(_FakeSsm.store) == {"/aushadhi/prod/SECRET_KEY", "/aushadhi/prod/POSTGRES_PASSWORD"}
+    secret = _FakeSsm.store["/aushadhi/prod/SECRET_KEY"]
+    assert len(secret) == 64 and int(secret, 16) >= 0  # 32 random bytes as hex
+    assert len(_FakeSsm.store["/aushadhi/prod/POSTGRES_PASSWORD"]) == 48
+    assert all(v not in first.stdout + first.stderr for v in _FakeSsm.store.values())
+    assert all(p["Type"] == "SecureString" for p in _FakeSsm.puts)
+    again = run("put-secrets.sh", env=env)
+    assert again.stdout.count("kept") == 2 and _FakeSsm.store["/aushadhi/prod/SECRET_KEY"] == secret
+
+
+@needs_aws
+def test_put_secrets_rotation_replaces_only_the_signing_key(
+    fake_ssm: tuple[dict[str, str], str],
+) -> None:
+    env, _ = fake_ssm
+    run("put-secrets.sh", env=env)
+    before = dict(_FakeSsm.store)
+    r = run("put-secrets.sh", "--rotate-secret-key", env=env)
+    assert r.returncode == 0, r.stderr
+    assert _FakeSsm.store["/aushadhi/prod/SECRET_KEY"] != before["/aushadhi/prod/SECRET_KEY"]
+    assert (
+        _FakeSsm.store["/aushadhi/prod/POSTGRES_PASSWORD"]
+        == before["/aushadhi/prod/POSTGRES_PASSWORD"]
+    )
+
+
+@needs_aws
+def test_put_secrets_takes_typed_secrets_exactly_and_checks_them(
+    fake_ssm: tuple[dict[str, str], str],
+) -> None:
+    env, _ = fake_ssm
+    odd = 'pa ss"word $HOME `x` 12345'
+    r = run("put-secrets.sh", "--demo-password", env=env, stdin=f"{odd}\n{odd}\n")
+    assert r.returncode == 0, r.stderr
+    assert _FakeSsm.store["/aushadhi/prod/DEMO_PASSWORD"] == odd  # no quoting damage
+    assert odd not in r.stdout + r.stderr
+    short = run("put-secrets.sh", "--demo-password", env=env, stdin="short\nshort\n")
+    assert short.returncode != 0 and "at least 12" in short.stderr
+    differ = run(
+        "put-secrets.sh", "--demo-password", env=env, stdin="a-long-password-1\na-long-password-2\n"
+    )
+    assert differ.returncode != 0 and "differ" in differ.stderr
+    key = run("put-secrets.sh", "--openrouter-key", env=env, stdin="sk-or-v1-" + "a" * 30 + "\n")
+    assert key.returncode == 0 and "sk-or-v1" not in key.stdout + key.stderr
+
+
+def test_put_secrets_rejects_bad_options(box: dict[str, str]) -> None:
+    assert run("put-secrets.sh", "--nope", env=box).returncode != 0
+    assert "invalid --path" in run("put-secrets.sh", "--path", "/a b;rm", env=box).stderr
+
+
+def deploy_stub(tmp_path: Path, final_status: str) -> str:
+    """An `aws` that answers send-command and get-command-invocation like Systems Manager."""
+    reply = tmp_path / "invocation.json"
+    reply.write_text(
+        json.dumps(
+            {
+                "Status": final_status,
+                "StandardOutputContent": "deployed ok\n",
+                "StandardErrorContent": "",
+            }
+        )
+    )
+    stub = tmp_path / "aws-deploy"
+    stub.write_text(
+        "#!/usr/bin/env bash\n"
+        'echo "$*" >>"$STUB_LOG"\n'
+        'case "$*" in\n'
+        "  *send-command*) echo cmd-123 ;;\n"
+        f"  *get-command-invocation*) cat {reply} ;;\n"
+        "esac\n"
+    )
+    stub.chmod(0o755)
+    return str(stub)
+
+
+SHA40 = "0123456789abcdef0123456789abcdef01234567"
+IMG = "ghcr.io/example/app@sha256:" + "b" * 64
+
+
+def test_deploy_remote_sends_one_exact_command_and_reports_success(
+    box: dict[str, str], tmp_path: Path
+) -> None:
+    env = {**box, "AWS_CMD": deploy_stub(tmp_path, "Success"), "POLL_SECONDS": "0"}
+    r = run(
+        "deploy-remote.sh",
+        "--instance",
+        "i-0123456789abcdef0",
+        "--sha",
+        SHA40,
+        "--image",
+        IMG,
+        env=env,
+    )
+    assert r.returncode == 0, r.stderr
+    sent = next(ln for ln in Path(box["STUB_LOG"]).read_text().splitlines() if "send-command" in ln)
+    assert f"/usr/local/bin/aushadhi-deploy {SHA40} {IMG}" in sent and "AWS-RunShellScript" in sent
+    assert "deployed ok" in r.stderr and "status: Success" in r.stderr
+
+
+def test_deploy_remote_fails_when_the_remote_deploy_fails(
+    box: dict[str, str], tmp_path: Path
+) -> None:
+    env = {**box, "AWS_CMD": deploy_stub(tmp_path, "Failed"), "POLL_SECONDS": "0"}
+    r = run("deploy-remote.sh", "--instance", "i-0123456789abcdef0", "--reconcile", env=env)
+    assert r.returncode != 0 and "status: Failed" in r.stderr
+    assert "aushadhi-deploy --reconcile" in Path(box["STUB_LOG"]).read_text()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--instance", "nope", "--sha", SHA40, "--image", IMG],
+        ["--instance", "i-0123456789abcdef0", "--sha", "abc", "--image", IMG],
+        ["--instance", "i-0123456789abcdef0", "--sha", SHA40, "--image", "ghcr.io/x/y:latest"],
+        ["--instance", "i-0123456789abcdef0", "--sha", SHA40, "--image", IMG + "; reboot"],
+        ["--instance", "i-0123456789abcdef0", "--sha", SHA40 + ";id", "--image", IMG],
+        ["--instance", "i-0123456789abcdef0", "--sha", SHA40, "--image", IMG, "--timeout", "x"],
+        ["--bogus"],
+    ],
+)
+def test_deploy_remote_refuses_anything_that_is_not_a_plain_sha_and_digest(
+    box: dict[str, str], args: list[str]
+) -> None:
+    r = run("deploy-remote.sh", *args, env=box)
+    assert r.returncode != 0
+    assert not Path(box["STUB_LOG"]).exists()  # nothing was sent
+
+
+def test_the_host_wrapper_refuses_a_malformed_sha(box: dict[str, str]) -> None:
+    r = run("aushadhi-deploy", "main", IMG, env=box)
+    assert r.returncode == 2 and "usage" in r.stderr

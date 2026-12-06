@@ -6,7 +6,7 @@
 # Each container sees only its own group. Names are allow-listed, values are checked, and
 # nothing is ever printed. Source it, then call `render_env`.
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
 
 declare -A ALLOWED=(
   [app]="SECRET_KEY DEMO_PASSWORD OPENROUTER_API_KEY DEMO_MODE LLM_MODE AGENTS_ENABLED AGENT_ENGINE LLM_BUDGET_USD SIMULATED_NOW TOKEN_TTL_MINUTES"

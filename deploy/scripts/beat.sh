@@ -2,7 +2,7 @@
 # Once a minute: is the public site answering, and how old is the last good backup? Both go to
 # CloudWatch, where missing data counts as "down", so a dead host or a dead timer also alarms.
 # shellcheck source=lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/lib.sh"
 
 site=$(cat "$DATA_DIR/deploy/site_address" 2>/dev/null || true)
 up=0

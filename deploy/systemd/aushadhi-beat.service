@@ -1,0 +1,7 @@
+[Unit]
+Description=Aushadhi Relay health beat (site answering? backup fresh?)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aushadhi-beat
+TimeoutStartSec=30
