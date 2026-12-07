@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from fractions import Fraction
 
 from aushadhi_relay.core.consumption import UseEstimate, estimate_daily_use
 from aushadhi_relay.core.inputs import CaseInputs
@@ -33,12 +34,19 @@ class ShortageAssessment:
     calc: str  # human-readable arithmetic, for the evidence trail
 
 
-def urgency_for(cover_days: float, policy: Policy) -> Urgency:
-    if cover_days <= policy.urgency_critical_days:
+def _limit(days: float) -> Fraction:
+    """A policy threshold as an exact fraction (7.0 is exactly 7; 0.1 is exactly 1/10)."""
+    return Fraction(str(days))
+
+
+def urgency_for(cover_days: float | Fraction, policy: Policy) -> Urgency:
+    """Pass an exact Fraction wherever the cover came from arithmetic: a float that is one ulp
+    above a threshold would land in the wrong band (found by the hidden suite)."""
+    if cover_days <= _limit(policy.urgency_critical_days):
         return Urgency.CRITICAL
-    if cover_days <= policy.urgency_high_days:
+    if cover_days <= _limit(policy.urgency_high_days):
         return Urgency.HIGH
-    if cover_days <= policy.urgency_medium_days:
+    if cover_days <= _limit(policy.urgency_medium_days):
         return Urgency.MEDIUM
     return Urgency.LOW
 
@@ -110,15 +118,16 @@ def assess_shortage(inputs: CaseInputs, policy: Policy) -> ShortageAssessment:
             "no demand in the window",
         )
 
-    cover = usable / use.avg_daily
-    shortage = cover <= policy.shortage_cover_days
+    cover_exact = Fraction(usable) / use.exact
+    cover = float(cover_exact)
+    shortage = cover_exact <= _limit(policy.shortage_cover_days)
     if shortage and suspicious:
         cls = Classification.ALERT_NEEDS_VERIFICATION
     elif shortage:
         cls = Classification.CONFIRMED_SHORTAGE
     else:
         cls = Classification.NO_SHORTAGE
-    need = ceil_to_pack(policy.target_cover_days * use.avg_daily - usable, med.pack_size)
+    need = ceil_to_pack(policy.target_cover_days * use.exact - usable, med.pack_size)
     if cls is Classification.NO_SHORTAGE:
         need = 0
     calc = (
@@ -127,7 +136,7 @@ def assess_shortage(inputs: CaseInputs, policy: Policy) -> ShortageAssessment:
         f"{use.avg_daily:.1f} - {usable} = {need} (whole packs of {med.pack_size})"
     )
     return ShortageAssessment(
-        cls, urgency_for(cover, policy), cover, usable, need, use, age, _sorted(issues), calc
+        cls, urgency_for(cover_exact, policy), cover, usable, need, use, age, _sorted(issues), calc
     )
 
 

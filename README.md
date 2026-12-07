@@ -52,10 +52,11 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 | Evidence | Where |
 |---|---|
 | Rules-only baseline reproduces all 8 original answer keys; property-tested safety invariants | `make eval`, [docs/05-synthetic-data.md](docs/05-synthetic-data.md) |
-| Agents vs. baseline on 26 scenarios (development, held-out, fresh), including injection variants; 3 runs; failures disclosed | `make eval-agents`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
+| **Hidden suite:** a fresh-seed generator of boundary and edge cases, scored by an independent exact-arithmetic oracle (26,000 cases across 40 seeds: 0 disagreements after fixing the 103 it first found), plus attack cases built to break the agents (live agent scores not yet run) | `make hidden`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
+| Eleven hand-written worked examples (`s01`-`s11`): fixtures, demo and recorded replays; **not** used as the measure of quality | `make eval-agents` (replay) |
 | Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
 | Chaos tests: 40 seeded fault scripts against the safety invariants, under both loop engines (free) | `tests/test_agent_chaos.py`, `tests/test_agent_graph.py` |
-| Test suite: 886 tests, 97% line coverage (floor 90%), `mypy --strict`, ruff | `make check`, `make cov` |
+| Test suite: 979 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
 | Deployment rehearsal: the real deploy scripts run against a local registry and compose stack (deploy by digest, bad release rolls back, backup then restore) plus Terraform validation, mocked plan tests and a security scan, on every push | `deploy/scripts/smoke.sh`, CI `infra` and `docker` jobs |
 
 ## Quick start
@@ -104,7 +105,7 @@ More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decis
 ## Limits you should know about
 
 - Data and policy rules are **synthetic**. Results say nothing about real facilities, and real policy would change approver rules and reserves.
-- The scenario and attack authors are the same person who built the system and prompts. Held-out and fresh sets reduce, but do not remove, that bias.
+- The scenario and attack authors are the same person who built the system and prompts. The hidden suite (fresh seed each run, independent oracle) reduces that bias for the rules; it does not remove it, since the oracle implements the same written spec.
 - Public jailbreak corpora are generic; they do not target this system's tools. The domain-specific attacks do, but are hand-written.
 - Language models are non-deterministic: live runs vary (see the 3-run tables). Safety rests on code that cannot be talked out of its checks, not on the model behaving.
 
@@ -117,7 +118,7 @@ More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decis
 | [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Architecture, state machine, stack options |
 | [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones, risks, definition of done |
 | [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The synthetic district and how ground truth is verified |
-| [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) | Agents vs. baseline, held-out results, failures |
+| [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) | The hidden suite, what it found, what is not yet measured |
 | [docs/07-stress-testing.md](docs/07-stress-testing.md) | Generated cases, attack corpus, latency and cost |
 | [docs/08-deployment.md](docs/08-deployment.md) | Deploying to AWS, operating it, rolling back, restoring, the accepted risks |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every decision, why, alternatives, status |

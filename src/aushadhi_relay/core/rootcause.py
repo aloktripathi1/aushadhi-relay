@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
+from fractions import Fraction
 
 from aushadhi_relay.core.assess import ShortageAssessment
 from aushadhi_relay.core.consumption import estimate_daily_use
@@ -62,8 +63,8 @@ def infer_root_cause(
     if (
         recent
         and prior
-        and prior.avg_daily > 0
-        and recent.avg_daily >= policy.spike_ratio * prior.avg_daily
+        and prior.exact > 0
+        and recent.exact >= Fraction(str(policy.spike_ratio)) * prior.exact  # exactly 2x counts
     ):
         findings.append(
             CauseFinding(
@@ -99,7 +100,9 @@ def infer_root_cause(
     if received and assessment.use and assessment.use.avg_daily > 0:
         last = received[-1]
         expected = assessment.use.avg_daily * policy.order_cycle_days
-        if last.qty_received < policy.underdelivery_ratio * expected:
+        if last.qty_received < Fraction(str(policy.underdelivery_ratio)) * (
+            assessment.use.exact * policy.order_cycle_days
+        ):
             findings.append(
                 CauseFinding(
                     RootCause.DISTRIBUTION_IMBALANCE,

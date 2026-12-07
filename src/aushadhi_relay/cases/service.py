@@ -31,6 +31,7 @@ from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.db.case_store import CaseStore
 from aushadhi_relay.db.inputs import load_case_inputs
 from aushadhi_relay.domain import Classification
+from aushadhi_relay.domain.text import plain
 from aushadhi_relay.policy import Policy
 
 
@@ -426,11 +427,11 @@ class CaseService:
     def _briefing_facts(
         self, case: Case, inputs: CaseInputs, plan: CasePlan, option: ResolutionOption
     ) -> dict[str, Any]:
-        names = {fid: f.name for fid, f in inputs.facilities.items()}
+        names = {fid: plain(f.name) for fid, f in inputs.facilities.items()}  # staff-entered text
         cover = plan.assessment.reported_cover_days
         return {
-            "medicine": inputs.medicine.name,
-            "recipient": inputs.recipient.name,
+            "medicine": plain(inputs.medicine.name),
+            "recipient": plain(inputs.recipient.name),
             "units": option.total_qty,
             "need": option.need_qty,
             "cover_days": "unknown" if cover is None else f"{cover:.1f}",

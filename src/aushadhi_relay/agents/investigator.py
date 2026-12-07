@@ -10,6 +10,7 @@ from aushadhi_relay.agents.tools import investigator_tools
 from aushadhi_relay.core.assess import ShortageAssessment
 from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.domain import RootCause
+from aushadhi_relay.domain.text import plain
 from aushadhi_relay.llm import LLMClient
 
 SYSTEM = """You are the Investigator in a medicine-supply decision-support system for public \
@@ -55,8 +56,9 @@ def investigate(
     engine: str = "native",
 ) -> AgentRun[Investigation]:
     user = (
-        f"Shortage: {inputs.medicine.name} {inputs.medicine.strength} at facility "
-        f"{inputs.recipient.id} ({inputs.recipient.name}); parent facility: "
+        f"Shortage: {plain(inputs.medicine.name)} {plain(inputs.medicine.strength, 40)} "
+        f"at facility "
+        f"{inputs.recipient.id} ({plain(inputs.recipient.name)}); parent facility: "
         f"{inputs.recipient.parent_id}. Today is {inputs.now:%Y-%m-%d}. Investigate the cause."
     )
     runner = run_agent_graph if engine == "langgraph" else run_agent  # same guarantees (D-042)

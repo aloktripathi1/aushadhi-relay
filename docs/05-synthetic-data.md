@@ -2,6 +2,8 @@
 
 > Everything in this document and in `src/aushadhi_relay/synth/` is **synthetic**. No real facility, medicine stock, consumption figure, or policy is represented. Names such as "Sampleganj" are fictional. See D-007 and D-016.
 
+> **Update (D-047):** the eight scenarios below are **worked examples**: fixtures, demo data and teaching material whose numbers can be checked on paper. They are no longer the evaluation. Quality is measured by the generated hidden suite (`synth/hidden.py`, `synth/breakers.py`) against an independent exact-arithmetic oracle (`synth/oracle.py`); see [docs/06](06-agent-evaluation.md).
+
 ## Why this exists
 
 We have no access to real inventory data (A1). A scenario generator gives us one source for three needs: **test fixtures**, an **evaluation set with an answer key**, and **demo data**. Each scenario is a healthy baseline district with one hand-authored problem injected, plus a `GroundTruth` record stating the correct answer.

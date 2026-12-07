@@ -5,16 +5,22 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from fractions import Fraction
 
 from aushadhi_relay.domain import ConsumptionRecord
 
 
 @dataclass(frozen=True)
 class UseEstimate:
-    avg_daily: float
+    exact: Fraction  # units per day, exactly: thresholds are compared on this, never on a float
     window_days: int
     covered_days: int  # days of the window actually backed by records
     newest_as_of: datetime
+
+    @property
+    def avg_daily(self) -> float:
+        """For display and ratios only. Do not compare it with a threshold or round it up."""
+        return float(self.exact)
 
     @property
     def complete(self) -> bool:
@@ -32,7 +38,7 @@ def estimate_daily_use(
     """
     end = now.date() - timedelta(days=1)
     start = end - timedelta(days=window_days - 1)
-    total = 0.0
+    total = Fraction(0)
     covered = 0
     newest: datetime | None = None
     for r in records:
@@ -40,7 +46,7 @@ def estimate_daily_use(
         if hi < lo:
             continue
         days = (hi - lo).days + 1
-        total += r.quantity * days / r.days
+        total += Fraction(r.quantity * days, r.days)
         covered += days
         newest = r.provenance.as_of if newest is None else max(newest, r.provenance.as_of)
     if covered == 0 or newest is None:

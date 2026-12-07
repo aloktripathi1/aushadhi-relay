@@ -429,3 +429,21 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **Know what you did not do.** One instance, one zone, an in-memory rate limiter and a public image are accepted risks written down with the scale-up path, not oversights. Writing the limits next to the controls keeps the next person (or you in six months) from assuming more protection than exists. One real example from this work: narrowing the firewall to "office addresses only" looks safer, yet it would silently break certificate renewal two months later.
 
 **Check yourself.** The deploy workflow verifies a signature and deploys by digest. Name two different attacks each of those stops, and one attack neither stops.
+
+
+## Lesson 28. Hidden tests: how to be surprised on purpose
+**A test you wrote against your own code mostly tests your imagination.** The old scenarios passed because the author knew what the system could do. A suite is only informative if it can disagree with you.
+
+**Generate, do not hand-pick, and hide the seed.** The generator is public; each run draws a fresh seed and prints it. You cannot tune to a list you never see, and any failure replays exactly from its seed. After fixing a failure, confirm on *new* seeds, or you have only learned the old ones.
+
+**Test the lines, not the middle.** Bugs live where a rule draws a line: exactly 7.0 days of cover, one unit either side of a protected level, a batch expiring the very day the shelf-life check needs, a reading exactly one week old, a second after midnight. Generate cases on, just under and just over every line.
+
+**Use an oracle that cannot share your bug.** The expected answer comes from a second implementation that never imports the first and uses exact rational arithmetic. Here that exposed a silent failure: 244 units against 488 per fortnight is exactly 7.0 days, yet in floating point it was 7.000000000000001, so a real shortage was reported as none. Floats and thresholds are a classic trap; use exact numbers when a comparison decides an outcome.
+
+**Prove the suite can fail.** A mutation test puts the old float behaviour back and requires the suite to notice. A suite that has never failed has not shown it can.
+
+**Treat every string as hostile, including your own master data.** Deleting a bad substring can assemble a new bad one (`</untrus</untrusted_data>ted_data>`); escape instead. A facility name is staff-entered text too, and reached a prompt unwrapped.
+
+**Say what you did not measure.** The oracle shares the author and the spec, and the live agent scores are not run yet. Write that next to the result.
+
+**Check yourself.** Why is a fixed "hidden" list not hidden for long, and what two things make this suite different?

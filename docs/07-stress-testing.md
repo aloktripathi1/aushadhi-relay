@@ -1,6 +1,8 @@
 # Stress testing the agents (pre-deployment)
 
-Question: before this goes anywhere near real users, do the agents do their job as expected, across more than the hand-picked scenarios in `docs/06`? All data is **synthetic**; read the limits section before quoting any number.
+> **Status:** a development-time record. The hand-written scenarios it compares against were retired as the measure of quality (D-047); the current evaluation is the hidden suite in [docs/06](06-agent-evaluation.md). The results below were produced before that change and are kept because they were real, live and cost money; read them as a first smoke test.
+
+Question: before this goes anywhere near real users, do the agents do their job as expected, across more than a few hand-picked scenarios? All data is **synthetic**; read the limits section before quoting any number.
 
 Reproduce: `uv run python -m aushadhi_relay.evals stress --suite attacks|generated --max-spend 0.9` (live; costs cents; `--max-spend` caps *total* ledger spend). The harness itself is tested free in `tests/test_stress.py`. Per-case results: `docs/eval-data/stress-attacks.json`, `docs/eval-data/stress-generated.json`.
 
@@ -68,7 +70,7 @@ Reading the numbers honestly:
 ## What these tests do not show
 
 - **No public benchmark exists for this task** (agentic medicine-shortage resolution with field notes). The public corpus tests only generic injection hygiene. I did not find, and did not invent, a benchmark that would measure operational quality.
-- The same author wrote the system, the prompts, the scenarios, the generator and the domain attacks. Held-out and fresh sets (docs/06) and the public corpus reduce, but do not remove, that bias.
+- The same author wrote the system, the prompts, the scenarios, the generator and the domain attacks. The public corpus and the hidden suite (docs/06) reduce, but do not remove, that bias.
 - Synthetic data and invented policy: nothing here measures behaviour on real facilities, real notes (messy, multilingual, abbreviated) or real stock records.
 - One live run per suite. Run-to-run variance exists (see `a03`). A single run cannot give confidence intervals; docs/06 uses three runs where that mattered.
 - The public injection file reproduces dataset rows verbatim; the dataset card states no licence. Check before redistributing or replace it with a fetch-at-runtime step.

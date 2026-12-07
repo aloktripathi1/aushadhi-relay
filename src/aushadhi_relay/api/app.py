@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints
@@ -21,6 +22,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from aushadhi_relay.agents.driver import AgentModels
 from aushadhi_relay.agents.factory import build_hooks
 from aushadhi_relay.api.guards import GuardMiddleware, LoginGuard, SlidingWindow
+from aushadhi_relay.api.validation import Payload, Reason, ShortId
 from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
 from aushadhi_relay.cases import (
     TRANSITIONS,
@@ -41,15 +43,13 @@ from aushadhi_relay.config import Settings
 from aushadhi_relay.db.case_store import CaseNotFound, ConcurrentUpdate
 from aushadhi_relay.db.chat_store import ChatStore, MessageNotFound
 from aushadhi_relay.db.health import check_database
+from aushadhi_relay.db.inputs import UnknownReference
 from aushadhi_relay.db.models import LlmCallRow
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.domain import Facility, Medicine, Role
 from aushadhi_relay.policy import Policy, load_policy
 
 Clock = Callable[[], datetime]
-
-
-ShortId = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
 
 class LoginBody(BaseModel):
@@ -64,8 +64,8 @@ class DetectBody(BaseModel):
 
 class ActionBody(BaseModel):
     action: Action
-    reason: Annotated[str, StringConstraints(max_length=2000)] = ""
-    payload: dict[str, Any] = Field(default_factory=dict)
+    reason: Reason = ""
+    payload: Payload = Field(default_factory=dict)
 
 
 class ReplyBody(BaseModel):
@@ -218,6 +218,19 @@ def create_app(
     @app.exception_handler(MessageNotFound)
     def _no_message(_: Any, exc: MessageNotFound) -> Any:
         return _problem(404, f"no such message: {exc}")
+
+    @app.exception_handler(UnknownReference)
+    def _unknown_reference(_: Any, exc: UnknownReference) -> Any:
+        return _problem(404, "unknown facility or medicine")
+
+    @app.exception_handler(RequestValidationError)
+    def _invalid(_: Any, exc: RequestValidationError) -> Any:
+        # Never echo the input back: it may hold characters that cannot be encoded in a reply.
+        problems = [
+            {"loc": [str(x) for x in e["loc"]], "msg": str(e["msg"])[:200], "type": e["type"]}
+            for e in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": problems})
 
     @app.exception_handler(CaseNotFound)
     def _missing(_: Any, exc: CaseNotFound) -> Any:

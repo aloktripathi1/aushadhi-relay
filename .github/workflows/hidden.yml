@@ -1,0 +1,25 @@
+name: Weekly hidden suite
+# A large run of the free boundary/edge-case suite on a fresh seed. A failure prints the seed;
+# replay it locally with: uv run python -m aushadhi_relay.evals hidden --suite rules --seed <N>
+on:
+  schedule:
+    - cron: "17 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --frozen
+      - name: Fresh-seed sweep
+        run: |
+          for i in 1 2 3 4 5; do
+            uv run python -m aushadhi_relay.evals hidden --suite rules --per-family 100
+          done

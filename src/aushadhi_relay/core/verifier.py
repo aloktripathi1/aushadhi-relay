@@ -127,7 +127,7 @@ def verify_option(
                 src,
             )
             continue
-        protected = math.ceil(use.avg_daily * policy.protect_days[facility.type])
+        protected = math.ceil(use.exact * policy.protect_days[facility.type])
         if good - qty < committed + protected:
             bad(
                 ViolationCode.SOURCE_BELOW_PROTECTED,

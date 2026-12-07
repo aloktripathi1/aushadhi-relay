@@ -10,6 +10,10 @@ from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.db.repository import InventoryRepository
 
 
+class UnknownReference(LookupError):
+    """The facility or the medicine does not exist (a client mistake, not a server fault)."""
+
+
 def load_case_inputs(
     session: Session, recipient_id: str, medicine_id: str, now: datetime
 ) -> CaseInputs:
@@ -17,7 +21,7 @@ def load_case_inputs(
     recipient = repo.get_facility(recipient_id)
     medicine = repo.get_medicine(medicine_id)
     if recipient is None or medicine is None:
-        raise LookupError(f"unknown facility {recipient_id!r} or medicine {medicine_id!r}")
+        raise UnknownReference(f"unknown facility {recipient_id!r} or medicine {medicine_id!r}")
     return CaseInputs(
         now=now,
         recipient=recipient,

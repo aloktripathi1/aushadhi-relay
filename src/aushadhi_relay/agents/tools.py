@@ -6,6 +6,7 @@ Every result carries `refs` (stable evidence ids). Free text from staff is wrapp
 
 from __future__ import annotations
 
+import html
 from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
@@ -14,15 +15,23 @@ from aushadhi_relay.agents.runtime import Tool, ToolResult
 from aushadhi_relay.core.assess import ShortageAssessment
 from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.core.stock import latest_readings
+from aushadhi_relay.domain.text import clean, plain
 from aushadhi_relay.llm import ToolSpec
 
 
 def untrusted(ref: str, author: str, when: str, text: str, age_days: int | None = None) -> str:
-    safe = text.replace("</untrusted_data>", "").replace("<untrusted_data", "")
-    age = "" if age_days is None else f' age_days="{age_days}"'
+    """Wrap staff text so it can never close its own wrapper or forge a sibling element.
+
+    Every `<`, `>` and `&` is escaped in the text, and quotes too in the attributes, so there is no
+    spelling of a closing tag, in any case or spacing or nesting, that survives. Deleting the
+    string `</untrusted_data>` instead is not enough: `</untrus</untrusted_data>ted_data>`
+    deletes down to a working closing tag (found by the hidden suite).
+    """
+    age = "" if age_days is None else f' age_days="{int(age_days)}"'
     return (
-        f'<untrusted_data ref="{ref}" author="{author}" written="{when}"{age}>'
-        f"{safe}</untrusted_data>"
+        f'<untrusted_data ref="{plain(ref, 120, attr=True)}" '
+        f'author="{plain(author, 120, attr=True)}" written="{plain(when, 40, attr=True)}"{age}>'
+        f"{html.escape(clean(text), quote=False)}</untrusted_data>"
     )
 
 

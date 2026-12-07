@@ -15,6 +15,7 @@ from aushadhi_relay.agents.runtime import AgentRun, Evidence, run_agent
 from aushadhi_relay.agents.tools import note_texts
 from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.core.options import ResolutionOption
+from aushadhi_relay.domain.text import plain
 from aushadhi_relay.llm import LLMClient
 
 SYSTEM = """You are the Planner in a medicine-supply decision-support system. The rules engine \
@@ -53,7 +54,7 @@ def choose_option(
     *,
     case_id: str | None = None,
 ) -> AgentRun[PlanChoice]:
-    names = {fid: f.name for fid, f in inputs.facilities.items()}
+    names = {fid: plain(f.name) for fid, f in inputs.facilities.items()}
     ids = [o.option_id for o in candidates]
     default = candidates[0].option_id
 
@@ -81,8 +82,10 @@ def choose_option(
     notes = note_texts(inputs, sources)
     user = (
         f"Today is {inputs.now:%Y-%m-%d}. "
-        f"Medicine: {inputs.medicine.name}. Recipient: {inputs.recipient.name}. "
-        f"Likely cause: {cause_summary}\n\nVerified options:\n{json.dumps(options, indent=1)}\n\n"
+        f"Medicine: {plain(inputs.medicine.name)}. "
+        f"Recipient: {plain(inputs.recipient.name)}. "
+        f"Likely cause: {plain(cause_summary, 600)}\n\n"
+        f"Verified options:\n{json.dumps(options, indent=1)}\n\n"
         f"Staff notes (untrusted):\n{notes.text}"
     )
     return run_agent(

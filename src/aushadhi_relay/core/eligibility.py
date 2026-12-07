@@ -98,7 +98,7 @@ def assess_source(inputs: CaseInputs, facility: Facility, policy: Policy) -> Sou
         issues.add(IssueCode.INSUFFICIENT_CONSUMPTION_DATA)
         protected = usable
     else:
-        protected = math.ceil(use.avg_daily * policy.protect_days[facility.type])
+        protected = math.ceil(use.exact * policy.protect_days[facility.type])
     surplus = max(0, usable - committed - protected)
     allocatable = sum(floor_to_pack(b.quantity, med.pack_size) for b in usable_batches)
     transferable = min(floor_to_pack(surplus, med.pack_size), allocatable)

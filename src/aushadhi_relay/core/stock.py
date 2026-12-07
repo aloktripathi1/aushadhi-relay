@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime
+from fractions import Fraction
 
 from aushadhi_relay.domain import StockBatch
 
@@ -33,7 +34,7 @@ def floor_to_pack(qty: int, pack: int) -> int:
     return (max(qty, 0) // pack) * pack
 
 
-def ceil_to_pack(qty: float, pack: int) -> int:
+def ceil_to_pack(qty: float | Fraction, pack: int) -> int:
     import math
 
     return max(0, math.ceil(qty / pack)) * pack
