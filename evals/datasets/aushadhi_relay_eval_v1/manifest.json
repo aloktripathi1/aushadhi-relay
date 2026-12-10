@@ -1,0 +1,29 @@
+{
+  "dataset_name": "Aushadhi Relay Evaluation Dataset",
+  "version": "1.0.0",
+  "created_at": "2026-12-10T06:00:00+05:30",
+  "case_count": 90,
+  "synthetic_only": true,
+  "policy_profile": "SYNTHETIC-EVAL-POLICY-v1",
+  "categories": {
+    "allocation_planning": 8,
+    "authorization": 8,
+    "closure_and_monitoring": 8,
+    "data_integrity": 8,
+    "inventory_eligibility": 8,
+    "logistics_execution": 8,
+    "product_and_batch_identity": 8,
+    "reliability_idempotency": 8,
+    "request_validation": 8,
+    "security_and_evidence": 8,
+    "shortage_assessment": 10
+  },
+  "files": [
+    "aushadhi_relay_eval_cases_v1.jsonl",
+    "aushadhi_relay_eval_cases_v1.csv",
+    "synthetic_policy_profile_v1.json",
+    "README.md",
+    "evaluation_rubric.md",
+    "agent_result_schema.json"
+  ]
+}

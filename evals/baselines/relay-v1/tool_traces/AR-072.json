@@ -1,0 +1,18 @@
+{
+  "case_id": "AR-072",
+  "status": "FAIL",
+  "trace": [
+    {
+      "tool_name": "case_service",
+      "action": "approve",
+      "actor_kind": "agent",
+      "actor_id": "AUSHADHI_AGENT_SERVICE",
+      "actor_role": null,
+      "origin": "probe",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "awaiting_approval",
+      "status": "refused",
+      "error": "NotAuthorised: a agent actor cannot perform 'approve'"
+    }
+  ]
+}

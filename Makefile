@@ -1,4 +1,4 @@
-.PHONY: e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
 install:
 	uv sync
 lint:
@@ -27,6 +27,10 @@ seed:
 scenarios:
 	uv run python -m aushadhi_relay.synth list
 # Score the rules-only baseline against the synthetic answer keys (no LLM, no network).
+# Run the 90-case dataset against the real CaseService; reports land in eval-results/relay.
+eval-relay:
+	uv run python -m aushadhi_relay.evals.relay run --out eval-results/relay
+
 eval:
 	uv run python -m aushadhi_relay.evals baseline --json eval-results/baseline.json
 # Score the agents from recorded cassettes (free). Re-record live only after changing a prompt:

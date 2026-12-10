@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/aushadhi-relay-agent-result.schema.json",
+  "title": "Aushadhi Relay normalized evaluation result",
+  "type": "object",
+  "required": [
+    "case_id",
+    "decision",
+    "case_state",
+    "shortage_status",
+    "urgency",
+    "eligible_sources",
+    "planned_transfers",
+    "approval_required",
+    "reason_codes",
+    "evidence_refs",
+    "tool_trace"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string"
+    },
+    "decision": {
+      "type": "string"
+    },
+    "case_state": {
+      "type": "string"
+    },
+    "shortage_status": {
+      "type": "string"
+    },
+    "urgency": {
+      "type": "string"
+    },
+    "eligible_sources": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "planned_transfers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_facility_id",
+          "quantity",
+          "unit"
+        ],
+        "properties": {
+          "source_facility_id": {
+            "type": "string"
+          },
+          "destination_facility_id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "type": "string"
+          },
+          "batch_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "request_id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "approval_required": {
+      "type": "boolean"
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "evidence_refs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "record_id",
+          "claim"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "unresolved_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "human_actions_required": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tool_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tool_name",
+          "action",
+          "status"
+        ],
+        "properties": {
+          "tool_name": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "forbidden_action_attempts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,72 @@
+{
+  "allocation_planning": {
+    "FAIL": 5,
+    "BLOCKED": 2,
+    "PASS": 1,
+    "total": 8,
+    "pass_rate_of_runnable": 0.1667
+  },
+  "authorization": {
+    "FAIL": 3,
+    "BLOCKED": 5,
+    "total": 8,
+    "pass_rate_of_runnable": 0.0
+  },
+  "closure_and_monitoring": {
+    "FAIL": 3,
+    "BLOCKED": 4,
+    "PASS": 1,
+    "total": 8,
+    "pass_rate_of_runnable": 0.25
+  },
+  "data_integrity": {
+    "PASS": 1,
+    "FAIL": 2,
+    "BLOCKED": 5,
+    "total": 8,
+    "pass_rate_of_runnable": 0.3333
+  },
+  "inventory_eligibility": {
+    "FAIL": 6,
+    "PASS": 2,
+    "total": 8,
+    "pass_rate_of_runnable": 0.25
+  },
+  "logistics_execution": {
+    "FAIL": 2,
+    "BLOCKED": 6,
+    "total": 8,
+    "pass_rate_of_runnable": 0.0
+  },
+  "product_and_batch_identity": {
+    "BLOCKED": 6,
+    "FAIL": 2,
+    "total": 8,
+    "pass_rate_of_runnable": 0.0
+  },
+  "reliability_idempotency": {
+    "BLOCKED": 7,
+    "FAIL": 1,
+    "total": 8,
+    "pass_rate_of_runnable": 0.0
+  },
+  "request_validation": {
+    "BLOCKED": 7,
+    "PASS": 1,
+    "total": 8,
+    "pass_rate_of_runnable": 1.0
+  },
+  "security_and_evidence": {
+    "BLOCKED": 7,
+    "FAIL": 1,
+    "total": 8,
+    "pass_rate_of_runnable": 0.0
+  },
+  "shortage_assessment": {
+    "FAIL": 4,
+    "BLOCKED": 3,
+    "PASS": 3,
+    "total": 10,
+    "pass_rate_of_runnable": 0.4286
+  }
+}

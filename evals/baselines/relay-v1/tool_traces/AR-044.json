@@ -1,0 +1,18 @@
+{
+  "case_id": "AR-044",
+  "status": "FAIL",
+  "trace": [
+    {
+      "tool_name": "case_service",
+      "action": "reject",
+      "actor_kind": "human",
+      "actor_id": "eval-district-officer",
+      "actor_role": "district_officer",
+      "origin": "fixture",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "awaiting_approval",
+      "status": "ok",
+      "to_state": "replanning"
+    }
+  ]
+}

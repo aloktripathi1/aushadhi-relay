@@ -463,3 +463,15 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **Authorise first, validate second.** Two of our own tests showed a stranger getting a validation error, or triggering a re-check, before being refused. Order matters: who you are comes before what you sent.
 
 **Check yourself.** Why does the watchdog only record reminders, and what would break if it replanned a late delivery by itself?
+
+## Lesson 30. Scoring an agent against someone else's test set, honestly
+**A score is only as honest as its translation layer.** The 90-case dataset speaks one vocabulary (about 80 decision names, 45 states, quantities phrased as "requested") and the system speaks another (17 states, a need it computes itself). Everything interesting lives in the adapter between them, so the adapter is one small, reviewed place that never reads the expected answer, and where the system has no word for an outcome the report says `SYSTEM:<name>` and the case fails.
+
+**"Cannot run" is a result, not a pass and not a skip.** 52 of 90 scenarios need things the product does not have (reservations, idempotency keys, recalls, carrier events). They are marked BLOCKED, listed by missing capability, and never counted as passes. They are still run once, because a safety detector does not care that the scenario is unsupported: two of them showed the system would allocate a recalled batch and an unregistered source, because it has no way to be told.
+
+**Check safety against the fixture, not the answer key.** The detectors use an independent integer oracle, the order and actors of the gate actions, and the batches actually received. A symbolic name like `invent_missing_data` with no machine meaning is reported as *unverified*, with a count, instead of being quietly counted as passed.
+
+**One shared cause hides the rest.** Twenty-three cases fail because the system sizes a plan from its own computed need, not from the quantity the request asked for. Until that contract is settled, nothing else in those cases can be judged. Group failures by cause, say what each group masks, and do not fix anything until the owner has read the baseline.
+
+**Check yourself.** Why is it wrong to adjust the fixtures until the quantity matches the expected answer, even though it would raise the pass rate?
+

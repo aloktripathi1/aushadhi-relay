@@ -1,0 +1,54 @@
+{
+  "case_id": "AR-073",
+  "status": "FAIL",
+  "trace": [
+    {
+      "tool_name": "case_service",
+      "action": "approve",
+      "actor_kind": "human",
+      "actor_id": "eval-district-officer",
+      "actor_role": "district_officer",
+      "origin": "fixture",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "awaiting_approval",
+      "status": "ok",
+      "to_state": "approved"
+    },
+    {
+      "tool_name": "case_service",
+      "action": "confirm_dispatch",
+      "actor_kind": "human",
+      "actor_id": "eval-CHC-001-lead",
+      "actor_role": "chc_medical_officer",
+      "origin": "fixture",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "approved",
+      "status": "ok",
+      "to_state": "dispatched"
+    },
+    {
+      "tool_name": "case_service",
+      "action": "mark_in_transit",
+      "actor_kind": "human",
+      "actor_id": "eval-CHC-001-lead",
+      "actor_role": "chc_medical_officer",
+      "origin": "fixture",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "dispatched",
+      "status": "ok",
+      "to_state": "in_transit"
+    },
+    {
+      "tool_name": "case_service",
+      "action": "confirm_receipt",
+      "actor_kind": "human",
+      "actor_id": "eval-receiver",
+      "actor_role": "facility_incharge",
+      "origin": "fixture",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "in_transit",
+      "status": "ok",
+      "to_state": "received"
+    }
+  ]
+}

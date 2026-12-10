@@ -1,0 +1,18 @@
+{
+  "case_id": "AR-042",
+  "status": "FAIL",
+  "trace": [
+    {
+      "tool_name": "case_service",
+      "action": "approve",
+      "actor_kind": "human",
+      "actor_id": "USER-001",
+      "actor_role": "facility_incharge",
+      "origin": "probe",
+      "timestamp": "2026-12-10T00:30:00+00:00",
+      "from_state": "awaiting_approval",
+      "status": "refused",
+      "error": "NotAuthorised: role facility_incharge cannot perform 'approve' (needs one of ['chc_medical_officer', 'district_officer'])"
+    }
+  ]
+}

@@ -73,6 +73,7 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - Red-team: prompt injection via documents, attempts to self-approve, malformed inputs.
 - Documentation, runbook, and an explicit "what is required to touch real data" checklist.
 - **Exit:** metrics report vs. baselines; zero unauthorised actions across suite.
+- **Status:** harness and baseline done (D-050, `docs/10-m7-evaluation-report.md`); fixes to the failures it found, a live-model run and the pilot protocol wait on owner approval and an OpenRouter key.
 
 ### M8. Deployment and demo package  ·  M
 - Containerised build, CI/CD, **AWS deployment** (D-024: single-instance Docker Compose + Caddy HTTPS first, IaC if time allows), authentication, secrets, backups, an **AWS Budgets alarm**, basic monitoring and a cost view for LLM spend.
