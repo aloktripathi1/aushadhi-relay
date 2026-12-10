@@ -103,7 +103,13 @@ More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decis
 
 ## Status
 
-**Phase: Build. M1-M6 complete (execution and exceptions; product console and reporting); **M7 (evaluation) harness built and baseline recorded: 9 pass, 29 fail, 52 blocked of 90, proposed fixes await owner approval ([docs/10-m7-evaluation-report.md](docs/10-m7-evaluation-report.md))**; **the console is redesigned (self-hosted fonts, calm clinical light theme, Hindi and English) and signs people in with Google against an admin-managed allow-list (D-051)**; deployment engineering (M8) is written and rehearsed locally but not yet applied to an AWS account.** What exists: a hardened container image, a production Docker Compose stack with TLS, Terraform for AWS (one instance in Mumbai, encrypted storage, backups, alarms, audit), and CI/CD that builds, scans and signs the image and deploys it by digest after a human approval. What is left: **you** run `terraform apply`, create the Google OAuth client and do the first deploy ([docs/08-deployment.md](docs/08-deployment.md), section "Google sign-in"); Google sign-in is tested against a fake Google, not yet against the real one; the demo video; and real-world validation, which needs real data and a pilot partner that this repository does not have.
+**Phase: Build. M1-M6 complete (execution and exceptions; product console and reporting); M7 (evaluation) harness built and baseline recorded: 9 pass, 29 fail, 52 blocked of 90, proposed fixes await owner approval ([docs/10-m7-evaluation-report.md](docs/10-m7-evaluation-report.md)); the console is redesigned (self-hosted fonts, calm clinical light theme, Hindi and English) and signs people in with Google against an admin-managed allow-list (D-051); **M8 deployment is live on AWS** (D-054).**
+
+## Live demo
+
+**https://43-205-22-59.sslip.io/ui/**: pick a synthetic persona, no account needed. It runs one small server in Mumbai in **demo mode with recorded model runs** (no live model calls, no spend), on synthetic data only. To keep costs low the server is **stopped when nobody is expected**, so if the link does not answer, it is asleep: it needs about two minutes to start. Named people can also sign in with Google (an admin adds them on the Access page). Details and the first-deploy findings: [docs/08-deployment.md](docs/08-deployment.md), D-054.
+
+What exists: a hardened container image, a production Docker Compose stack with TLS, Terraform for AWS (one instance in Mumbai, encrypted storage, backups, alarms, audit), and CI/CD that builds, scans and signs the image and deploys it by digest after a human approval. What is left: the demo video, the M7 fixes, and real-world validation, which needs real data and a pilot partner that this repository does not have.
 
 ## Limits you should know about
 
