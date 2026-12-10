@@ -459,3 +459,18 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Alternatives:** assign roles by Google Workspace group or email domain (needs Workspace; coarser, and a domain match would grant authority to strangers on that domain); sign-in by "any Google account is a viewer" (exposes case data to the open internet); an auth library or a hosted identity service such as Cognito (more moving parts and a new dependency tree for one provider); keeping the shared password (cannot attribute approvals).
 - **Risks and limits:** Google's sslip.io acceptance as a redirect host is not something this session can test; the fallback is to use a real domain. While the consent screen is in "Testing", only listed test users can sign in. Accounts are matched by verified email, so a Google account that changes its email loses access until an admin re-grants it. There is no session revocation before expiry other than deactivating the grant, which is checked on every request.
 
+
+### D-052: Console usability pass: tabbed case page, real navigation, calm refresh
+- **Status:** Accepted (owner: "make it clean, properly aligned, intuitive, smooth, real user experience"). Keeps D-049 (no framework, no build step) and the D-051 design system.
+- **Context:** the case page was one long column with up to five side cards that repeated each other; the 20-second refresh rebuilt the page (animations replayed, open sections closed, a typed reason could be lost); the browser Back button and reload did not work; prose showed internal ids.
+- **Decision:**
+  1. The case page has a header (progress), tabs (Summary, Plan and route, AI activity, History) and one side card that says what happens next: your decision, or who is being waited on.
+  2. The address fragment holds the page (`#/inbox`, `#/case/<id>`), so Back and reload work. The sign-in fragment is handled first and still removed at once (D-051).
+  3. The background refresh redraws only when server data changed, never while someone is typing, and never animates.
+  4. Display only: facility ids in prose are shown as names and the "(synthetic)" suffix is dropped; the "synthetic data" label is now fixed in the top bar as well as the footer (D-007). Stored records are unchanged.
+- **Safety:** no API, state machine or approval change. The confirmation step and its tick box stay as they are.
+
+### D-053: Visual refresh and no footer
+- **Status:** Accepted (owner: "remove this synthetic data written below and use a good design, font... like a quality app").
+- **Decision:** remove the footer; the "synthetic data" badge in the top bar, now shown at every width and on the sign-in screen, carries the D-007 label. Refresh the look (dark navigation rail, welcome header on the inbox, softer cards, icon figures). Keep the self-hosted fonts (D-051); adding a new typeface would need a new licensed file in the repo.
+- **Field Chat (same pass):** one conversation per case (list and thread), the addressee on every message, superseded messages folded away. Display only; replies use the same endpoint and permission checks.

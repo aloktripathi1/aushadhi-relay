@@ -5,6 +5,7 @@ const state = {
   token: sessionStorage.getItem("token"), user: null, lang: localStorage.getItem("lang") || "en",
   tab: "inbox", caseId: null, facilities: {}, medicines: {}, timer: null, health: null,
   view: localStorage.getItem("view") || "list", casesCache: [],
+  caseTab: "summary", sig: "", chatCase: null,
 };
 
 // ---------------------------------------------------------------- tiny DOM helpers
@@ -51,7 +52,7 @@ const I18N = {
     "waiting for you": "आपकी प्रतीक्षा में", "live cases": "सक्रिय मामले", "cases in total": "कुल मामले", "AI calls": "AI कॉल",
     "Transfer route": "स्थानांतरण मार्ग", "How this was kept safe": "यह कैसे सुरक्षित रखा गया", "AI usage on this case": "इस मामले में AI उपयोग",
     "Options the rules verified": "नियमों से जाँचे गए विकल्प", "Checks run by code": "कोड द्वारा की गई जाँच", "Trade-offs": "समझौते",
-    "Stock cover": "स्टॉक कवर", "days of cover left": "दिन का स्टॉक शेष", "Case board": "केस बोर्ड", "List": "सूची", "Board": "बोर्ड",
+    "Stock cover": "स्टॉक कवर", "days of cover left": "दिन का स्टॉक शेष", "days of cover when the case opened": "दिन का स्टॉक था, जब मामला खुला", "Case board": "केस बोर्ड", "List": "सूची", "Board": "बोर्ड",
     "Needs a person": "व्यक्ति की ज़रूरत", "In progress": "प्रगति में", "Done": "पूर्ण", "Search or jump to": "खोजें या जाएँ",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
@@ -60,6 +61,8 @@ const I18N = {
     "Detected": "पहचान", "Investigate": "जाँच", "Sources": "स्रोत", "Plan": "योजना", "Approval": "स्वीकृति", "Dispatch": "रवानगी",
     "In transit": "रास्ते में", "Received": "प्राप्त", "Resolved": "समाधान", "synthetic data": "कृत्रिम डेटा",
     "Availability": "उपलब्धता", "Reports": "रिपोर्ट", "Waiting on": "प्रतीक्षा में", "overdue": "देरी", "Guided demo": "निर्देशित डेमो",
+    "Welcome back": "स्वागत है", "To": "प्राप्तकर्ता:", "no longer applies": "अब लागू नहीं", "Conversations": "बातचीत", "Earlier updates": "पुराने संदेश", "Reply needed": "जवाब चाहिए", "Summary": "सारांश", "Plan and route": "योजना और मार्ग", "History": "इतिहास", "Next step": "अगला कदम",
+    "See the full plan": "पूरी योजना देखें", "View case": "मामला देखें", "Sections of this case": "इस मामले के भाग",
     "Verify": "जाँच", "Work": "काम", "Insight": "जानकारी", "Admin": "प्रशासन", "Access": "पहुँच", "Approve": "स्वीकृति", "Move stock": "स्टॉक भेजना", "Escalated": "बढ़ाया गया", "Planning": "योजना बन रही है",
   },
 };
@@ -75,7 +78,13 @@ const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.t
 const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || ACTION_EN[a] || human(a);
 const fname = (id) => (state.facilities[id] ? state.facilities[id].name.replace(/ \(synthetic\)/, "") : id);
 const mname = (id) => (state.medicines[id] ? state.medicines[id].name : id);
-const when = (iso) => String(iso).replace("T", " ").slice(0, 16) + " UTC";
+// Prose for people: facility ids become names. The "synthetic" suffix is noise here because the
+// label is fixed in the top bar. Evidence references are never passed through this.
+const pretty = (text) => String(text ?? "").replace(/ \(synthetic\)/g, "")
+  .replace(/(?<![\w:-])(?:phc|chc|wh)-\d+(?:-\d+)?(?![\w:-])/g, (id) => fname(id));
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const day = (iso) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso)); return m ? `${+m[3]} ${MONTHS[m[2] - 1]} ${m[1]}` : String(iso); };
+const when = (iso) => `${day(iso)}, ${String(iso).slice(11, 16)} UTC`;
 const ago = (iso) => {
   const ms = Date.now() - Date.parse(iso);
   if (!Number.isFinite(ms) || ms < 0 || ms > 3 * 365 * 864e5) return when(iso); // the synthetic clock may differ
@@ -154,6 +163,7 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
 // ---------------------------------------------------------------- shell
 const initials = (name) => String(name || "?").split(/[,(]/)[0].trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 const shortName = (name) => String(name || "").split(/[,(]/)[0].trim();
+const pageHead = (title, sub, ...actions) => h("div", { class: "page-head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "muted" }, sub) : null), ...actions);
 function renderWho() {
   const w = $("#who");
   w.replaceChildren();
@@ -161,7 +171,7 @@ function renderWho() {
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
       h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
   const u = state.user;
-  w.append(...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
+  w.append(h("span", { class: "badge synthetic hide-sm" }, t("synthetic data")), ...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
     lang,
     ...(u ? [h("div", { class: "me hide-sm", title: u.name }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(u.name)),
       h("div", {}, h("div", { class: "who-name" }, shortName(u.name)), h("div", { class: "who-role" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
@@ -182,16 +192,36 @@ function renderAgentStatus() {
       a.enabled ? h("span", { class: "tiny" }, a.mode) : null),
     h("div", { class: "tiny", style: "margin-top:6px" }, a.enabled
       ? "Agents explain and choose among verified options. They cannot approve."
-      : "Running on deterministic rules alone."),
-    ...(a.models && a.models[0] ? [h("div", { class: "tiny mono", style: "margin-top:4px" }, a.models[0])] : []));
+      : "Running on deterministic rules alone."));
 }
 
 function signOut() {
   sessionStorage.removeItem("token"); state.token = null; state.user = null; state.caseId = null; state.tab = "inbox";
-  clearInterval(state.timer); render();
+  state.sig = ""; history.replaceState(null, "", location.pathname); clearInterval(state.timer); render();
 }
 
-function go(tab, caseId = null) { state.tab = tab; state.caseId = caseId; window.scrollTo({ top: 0 }); render(); }
+const TABS = ["inbox", "cases", "overview", "availability", "reports", "chat", "report", "access"];
+const route = () => (state.caseId ? "#/case/" + encodeURIComponent(state.caseId) : "#/" + state.tab);
+function readRoute() {
+  const m = /^#\/(\w+)(?:\/([^/]+))?$/.exec(location.hash);
+  if (!m) return false;
+  if (m[1] === "case" && m[2]) state.caseId = decodeURIComponent(m[2]);
+  else if (TABS.includes(m[1])) { state.tab = m[1]; state.caseId = null; }
+  else return false;
+  return true;
+}
+function go(tab, caseId = null) {
+  if (caseId !== state.caseId) state.caseTab = "summary";
+  state.tab = tab; state.caseId = caseId;
+  if (location.hash !== route()) history.pushState(null, "", route());
+  window.scrollTo({ top: 0 }); render();
+}
+window.addEventListener("popstate", () => {
+  if (!state.token) return;
+  state.caseTab = "summary";
+  if (!readRoute()) { state.tab = "inbox"; state.caseId = null; }
+  render();
+});
 
 function renderTabs(counts = {}) {
   const nav = $("#tabs");
@@ -213,19 +243,27 @@ function renderTabs(counts = {}) {
   }
 }
 
-async function render() {
+// Someone half way through typing must never lose it to a background refresh.
+const busy = () => document.hidden || document.querySelector("dialog[open], .running, .running-card")
+  || document.activeElement?.matches("input, textarea, select")
+  || [...document.querySelectorAll("#app textarea, #app .receipt input, #app .quick input")].some((el) => el.value !== el.defaultValue);
+async function snapshot() { return JSON.stringify(await Promise.all([api("/cases"), api("/chat")])); }
+async function refresh() {
+  if (busy()) return;
+  const sig = await snapshot().catch(() => state.sig);
+  if (sig !== state.sig && !busy()) render({ quiet: true });
+}
+
+async function render({ quiet = false } = {}) {
   clearInterval(state.timer);
   renderWho();
   document.documentElement.lang = state.lang;
   const app = $("#app");
+  app.classList.toggle("enter", !quiet);
   $("#shell").classList.toggle("anon", !state.token);
   try {
     if (!state.health) state.health = await api("/health").catch(() => null);
     renderAgentStatus();
-    $("#foot-note").textContent = state.lang === "hi"
-      ? "केवल निर्णय सहायता। हर स्थानांतरण को अधिकार वाला व्यक्ति स्वीकृत करता है। यहाँ सभी लोग, स्टॉक और नियम काल्पनिक हैं।"
-      : "Decision support only. A person with authority approves every transfer. All people, stock and rules shown here are invented.";
-    $("#foot-badge").textContent = t("synthetic data");
     if (!state.token) { renderCrumb(["Sign in"]); await renderLogin(app); return; }
     if (!state.user) state.user = await api("/auth/me");
     if (!state.authConfig) state.authConfig = await api("/auth/config").catch(() => null);
@@ -242,10 +280,17 @@ async function render() {
     else if (state.tab === "cases") { renderCrumb([t("All cases")]); await renderAllCases(app); }
     else if (state.tab === "availability") { renderCrumb([t("Availability")]); await renderAvailability(app); }
     else if (state.tab === "reports") { renderCrumb([t("Reports")]); await renderReports(app); }
-    else if (state.tab === "chat") { renderCrumb([t("Field Chat")]); renderChat(app, chat); }
+    else if (state.tab === "chat") {
+      renderCrumb([t("Field Chat")]);
+      const cases = await api("/cases");
+      if (state.personas === undefined) state.personas = await api("/auth/personas").catch(() => null);
+      renderChat(app, chat, cases);
+    }
     else if (state.tab === "access") { renderCrumb([t("Access")]); await renderAccess(app); }
     else { renderCrumb([t("Report a shortage")]); renderReport(app); }
-    state.timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open], .running") && !document.activeElement?.matches("input, textarea, select")) render(); }, 20000);
+    state.sig = await snapshot().catch(() => "");
+    clearInterval(state.timer);
+    state.timer = setInterval(refresh, 20000);
   } catch (e) { app.replaceChildren(err(e)); }
 }
 
@@ -303,7 +348,7 @@ function passwordForm() {
 async function signIn(userId, password) {
   try {
     const r = await api("/auth/login", { method: "POST", body: { user_id: userId, password } });
-    state.token = r.token; sessionStorage.setItem("token", r.token); state.user = r.user; state.tab = "inbox"; state.caseId = null; render();
+    state.token = r.token; sessionStorage.setItem("token", r.token); state.user = r.user; go("inbox");
   } catch (e) { $("#app").prepend(err(e)); }
 }
 
@@ -312,7 +357,8 @@ async function signIn(userId, password) {
   const frag = new URLSearchParams(location.hash.slice(1));
   if (frag.get("token")) { state.token = frag.get("token"); sessionStorage.setItem("token", state.token); state.tab = "inbox"; }
   if (frag.get("auth_error")) state.authError = frag.get("auth_error");
-  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  if (frag.get("token") || frag.get("auth_error")) history.replaceState(null, "", location.pathname + location.search);
+  readRoute();
 })();
 
 // ---------------------------------------------------------------- access (district officer, Google sign-in only)
@@ -355,17 +401,16 @@ async function renderOverview(app, inbox) {
   const [st, all] = await Promise.all([api("/stats"), api("/cases")]);
   const live = {};
   for (const v of all) if (!["resolved", "closed_unresolved", "closed_not_a_shortage"].includes(v.case.state) && v.case.urgency) live[v.case.recipient_id] = v.case.urgency;
-  const kpi = (v, l, cls = "") => h("div", { class: "card kpi" }, h("div", { class: "v " + cls }, String(v)), h("div", { class: "l" }, l));
+  const kpi = (v, l, cls = "", ic = "chart") => h("div", { class: "card kpi" }, h("span", { class: "kpi-ic " + cls }, icon(ic)), h("div", { class: "v " + cls }, String(v)), h("div", { class: "l" }, l));
   const maxU = Math.max(1, ...Object.values(st.live_by_urgency));
   const bars = ["critical", "high", "medium", "low"].map((u) => h("div", { class: "bar" }, h("span", {}, human(u)),
     h("div", { class: "track" }, h("div", { class: "fill " + u, style: `width:${((st.live_by_urgency[u] || 0) / maxU) * 100}%` })), h("span", { class: "num" }, String(st.live_by_urgency[u] || 0))));
   const agents = state.health && state.health.agents;
   app.replaceChildren(
-    h("h1", {}, t("District overview")),
-    h("p", { class: "muted" }, "What needs a person, and what the AI has been doing."),
+    pageHead(t("District overview"), "What needs a person, and what the AI has been doing."),
     h("div", { class: "grid kpis" },
-      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok"), kpi(st.live, t("live cases")), kpi(all.filter((v) => v.waiting_on && v.waiting_on.overdue).length, t("overdue"), all.some((v) => v.waiting_on && v.waiting_on.overdue) ? "bad" : "ok"),
-      kpi(st.ai.calls, t("AI calls") + (st.ai.replayed ? ` (${st.ai.replayed} replayed)` : "")), kpi(usd(st.ai.cost_usd), "AI spend, synthetic demo")),
+      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok", "inbox"), kpi(st.live, t("live cases"), "", "list"), kpi(all.filter((v) => v.waiting_on && v.waiting_on.overdue).length, t("overdue"), all.some((v) => v.waiting_on && v.waiting_on.overdue) ? "bad" : "ok", "shield"),
+      kpi(st.ai.calls, t("AI calls") + (st.ai.replayed ? ` (${st.ai.replayed} replayed)` : ""), "", "spark"), kpi(usd(st.ai.cost_usd), "AI spend", "", "chart")),
     h("div", { class: "layout", style: "margin-top:16px" },
       h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "District map"), h("span", { class: "tiny muted" }, "pulsing = live shortage; click to open")),
         districtMap({ live, onPick: (fid) => { const hit = all.find((v) => v.case.recipient_id === fid && v.case.urgency); if (hit) go("cases", hit.case.case_id); } })),
@@ -389,20 +434,31 @@ const TERMINAL = ["resolved", "closed_unresolved", "closed_not_a_shortage"];
 const BOARD = [["Verify", ["needs_verification"], "human"], ["Approve", ["awaiting_approval"], "human"],
   ["Move stock", ["approved", "dispatched", "in_transit", "received", "reconciled"], "ai"], ["Escalated", ["escalated"], "warn"]];
 const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { class: "chip overdue", title: "past its deadline; reminders have gone out" }, t("overdue")) : null);
-const age = (c) => ago(c.opened_at);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function caseRow(v, waiting) {
   const c = v.case;
   return h("button", { class: "case-item " + (c.urgency || ""), onclick: () => go(state.tab, c.case_id) },
-    h("div", { class: "row spread" },
+    h("span", { class: "urg", "aria-hidden": "true" }, mname(c.medicine_id).slice(0, 2)),
+    h("span", { class: "case-main" },
       h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
-      h("div", { class: "row" }, overdueChip(v), c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state))),
-    h("div", { class: "small muted", style: "margin-top:4px" }, `Needs ${c.need_qty} units · opened ${age(c)}`),
-    v.my_actions.length ? h("div", { class: "small", style: "margin-top:6px" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null);
+      h("span", { class: "small muted" }, [c.need_qty ? `Needs ${c.need_qty} units` : null, `opened ${day(c.opened_at)}`].filter(Boolean).join(" · ")),
+      v.my_actions.length ? h("span", { class: "small" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null),
+    h("span", { class: "case-side" }, overdueChip(v), c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state)),
+    h("span", { class: "chev", "aria-hidden": "true" }, "›"));
+}
+const emptyState = (mark, text, ...actions) => h("div", { class: "card empty" }, h("div", { class: "big", "aria-hidden": "true" }, mark), h("p", {}, text), actions.length ? h("div", { class: "row center" }, actions) : null);
+const reportButton = () => h("button", { class: "btn primary", onclick: () => go("report") }, t("Report a shortage"));
+function hero(title, count) {
+  return h("div", { class: "hero" },
+    h("div", {}, h("div", { class: "eyebrow" }, `${t("Welcome back")}, ${shortName(state.user.name)}`), h("h1", {}, title),
+      h("p", {}, count ? `${plural(count, "case")} ${count === 1 ? "needs" : "need"} a decision or an action from you.` : "You are all caught up.")),
+    h("div", { class: "row" }, h("button", { class: "btn", onclick: () => go("overview") }, icon("map"), t("District overview")),
+      h("button", { class: "btn solid", onclick: () => go("report") }, icon("plus"), t("Report a shortage"))));
 }
 function renderCaseList(app, title, items, empty, waiting = false) {
-  app.replaceChildren(h("h1", {}, title), h("p", { class: "muted" }, items.length ? `${items.length} case${items.length === 1 ? "" : "s"}` : ""),
+  app.replaceChildren(hero(title, items.length),
     ...(items.length ? items.map((v) => caseRow(v, waiting))
-      : [h("div", { class: "card empty" }, h("div", { class: "big" }, "✓"), h("p", {}, empty))]));
+      : [emptyState("✓", empty, h("button", { class: "btn", onclick: () => go("cases") }, t("All cases")))]));
 }
 
 async function renderAllCases(app) {
@@ -410,8 +466,8 @@ async function renderAllCases(app) {
   state.casesCache = items;
   const toggle = h("div", { class: "lang", role: "group", "aria-label": "View" }, ...[["list", t("List")], ["board", t("Board")]].map(([k, label]) =>
     h("button", { "aria-pressed": String(state.view === k), onclick: () => { state.view = k; localStorage.setItem("view", k); render(); } }, label)));
-  const head = h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("All cases")), h("p", { class: "muted" }, `${items.length} case${items.length === 1 ? "" : "s"}`)), toggle);
-  if (!items.length) { app.replaceChildren(head, h("div", { class: "card empty" }, h("div", { class: "big" }, "∅"), h("p", {}, "No cases yet. Report a shortage to start one."))); return; }
+  const head = pageHead(t("All cases"), plural(items.length, "case"), toggle);
+  if (!items.length) { app.replaceChildren(head, emptyState("∅", "No cases yet. Report a shortage to start one.", reportButton())); return; }
   if (state.view === "list") { app.replaceChildren(head, ...items.map((v) => caseRow(v, false))); return; }
   const inCols = new Set([...BOARD.flatMap(([, states]) => states), ...TERMINAL]);
   const cols = [...BOARD.map(([label, states, tone]) => [t(label), (c) => states.includes(c.state), tone]),
@@ -498,28 +554,38 @@ function pipeline(c) {
 
 async function renderCase(app, id) {
   const v = await api("/cases/" + id);
+  if (state.caseId !== id) return; // the reader moved on while this was loading
   const c = v.case, ins = v.insights || {};
-  renderCrumb([h("a", { href: "#", style: "color:inherit", onclick: (e) => { e.preventDefault(); go(state.tab); } }, "← " + t("Back")), mname(c.medicine_id) + " · " + fname(c.recipient_id)]);
-  const left = h("div", {}), right = h("div", { class: "stickycol" });
-  left.append(headerCard(c, v, ins));
-  const wait = waitingCard(c, v);
-  if (wait) left.append(wait);
-  const recon = reconCard(v.events);
-  if (recon) left.append(recon);
-  if (v.plan) left.append(routeCard(c, v.plan, ins));
-  if (v.plan) left.append(planCard(v.plan, ins));
-  const ag = agentCard(ins, v);
-  if (ag) left.append(ag);
-  left.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)),
-    h("details", { open: true }, h("summary", {}, "Every recorded step"), timeline(v.events))));
-  const guide = await guideCard(c, v);
-  if (guide) right.append(guide);
-  if (v.my_actions.length) right.append(actionsCard(c, v));
-  else right.append(h("div", { class: "card human" }, h("h2", {}, "No action for you"), h("p", { class: "small muted" }, c.state === "resolved" ? "This case is resolved." : "This case is waiting on someone else, or on an automatic step.")));
-  right.append(safetyCard(c, v));
-  const usage = usageCard(v.usage);
-  if (usage) right.append(usage);
-  app.replaceChildren(h("div", { class: "layout" }, left, right));
+  const guide = await guideInfo(c, v);
+  renderCrumb([h("a", { href: "#/" + state.tab, onclick: (e) => { e.preventDefault(); go(state.tab); } }, "← " + t("Back")), h("span", { class: "muted" }, mname(c.medicine_id) + " · " + fname(c.recipient_id))]);
+
+  const recon = reconCard(v.events), agent = agentCard(ins, v), usage = usageCard(v.usage);
+  const panels = [
+    ["summary", "Summary", [summaryCard(c, v, ins), recon]],
+    v.plan ? ["plan", "Plan and route", [planCard(v.plan, ins), routeCard(c, v.plan, ins)]] : null,
+    agent || usage ? ["ai", "AI activity", [agent, usage]] : null,
+    ["history", "History", [h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)), timeline(v.events))]],
+  ].filter(Boolean);
+  if (!panels.some(([k]) => k === state.caseTab)) state.caseTab = "summary";
+
+  const tabs = panels.map(([k, label]) => h("button", { role: "tab", id: "tab-" + k, "aria-controls": "panel-" + k, onclick: () => select(k) }, t(label)));
+  const bodies = panels.map(([k, , kids]) => h("div", { role: "tabpanel", id: "panel-" + k, "aria-labelledby": "tab-" + k }, kids));
+  const select = (key) => {
+    state.caseTab = key;
+    panels.forEach(([k], i) => { const on = k === key; tabs[i].setAttribute("aria-selected", String(on)); tabs[i].tabIndex = on ? 0 : -1; bodies[i].hidden = !on; });
+  };
+  const strip = h("div", { class: "tabstrip", role: "tablist", "aria-label": t("Sections of this case"), onkeydown: (e) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    const i = (panels.findIndex(([k]) => k === state.caseTab) + step + panels.length) % panels.length;
+    select(panels[i][0]); tabs[i].focus();
+  } }, tabs);
+  select(state.caseTab);
+
+  const side = h("div", { class: "stickycol" },
+    v.my_actions.length ? actionsCard(c, v, guide, v.plan ? () => { select("plan"); strip.scrollIntoView({ block: "nearest" }); } : null) : nextCard(c, v, guide),
+    safetyCard(c, v));
+  app.replaceChildren(headerCard(c, v), h("div", { class: "layout case-layout" }, h("div", { class: "case-body" }, strip, bodies), side));
 }
 
 function coverFrom(events) {
@@ -529,32 +595,37 @@ function coverFrom(events) {
   return days ? { days: parseFloat(days[1]), target: target ? parseInt(target[1], 10) : 30, perDay: per ? parseFloat(per[1]) : null } : null;
 }
 
-function coverGauge(cv) {
+function coverGauge(cv, label) {
   if (!cv) return null;
   const frac = Math.min(1, cv.days / cv.target), tone = cv.days < 3 ? "crit" : cv.days < 7 ? "warn" : "ok";
   return h("div", { class: "gauge", "aria-label": `${cv.days} days of cover left, target ${cv.target}` },
-    h("div", { class: "gauge-top" }, h("span", { class: "v " + tone }, cv.days.toFixed(1)), h("span", { class: "l" }, t("days of cover left")), h("span", { class: "tiny muted", style: "margin-left:auto" }, `target ${cv.target}`)),
+    h("div", { class: "gauge-top" }, h("span", { class: "v " + tone }, cv.days.toFixed(1)), h("span", { class: "l" }, label), h("span", { class: "tiny muted", style: "margin-left:auto" }, `target ${cv.target}`)),
     h("div", { class: "gauge-track" }, h("div", { class: "gauge-fill " + tone, style: `width:${Math.max(2, frac * 100)}%` }), h("div", { class: "gauge-tick", style: "left:100%" })),
     cv.perDay ? h("div", { class: "tiny muted" }, `Uses about ${cv.perDay} units a day`) : null);
 }
 
-function headerCard(c, v, ins) {
+function headerCard(c, v) {
+  return h("div", { class: "card case-head" },
+    h("div", { class: "card-head" },
+      h("div", {}, h("h1", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
+        h("div", { class: "tiny muted" }, `${t("opened")} ${when(c.opened_at)} · `, h("span", { class: "mono" }, c.case_id))),
+      h("div", { class: "row" }, overdueChip(v), c.urgency ? chip(c.urgency + " urgency", c.urgency) : null, chip(c.state, "state-" + c.state))),
+    pipeline(c));
+}
+
+function summaryCard(c, v, ins) {
   const b = ins.briefing, hi = state.lang === "hi";
+  const stat = (value, label, cls = "") => h("div", { class: "stat" }, h("div", { class: "v " + cls }, value), h("div", { class: "l" }, label));
   return h("div", { class: "card brief" },
-    h("div", { class: "card-head" }, h("h1", { style: "margin:0" }, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
-      h("div", { class: "row" }, c.urgency ? chip(c.urgency + " urgency", c.urgency) : null, chip(c.state, "state-" + c.state))),
-    pipeline(c),
+    h("div", { class: "stats" },
+      stat(String(c.need_qty), t("units needed")),
+      v.plan ? stat(String(v.plan.total_qty), t("units proposed")) : null,
+      c.required_approver ? stat(human(c.required_approver), c.approved_by ? "approved by " + personName(c.approved_by) : t("must approve"), "word") : null),
+    coverGauge(coverFrom(v.events), t("days of cover when the case opened")),
     b ? h("div", { class: "briefing" },
       h("div", { class: "row" }, h("span", { class: "badge " + (b.source === "agent" ? "ai" : "") }, h("span", { class: "row", style: "gap:4px" }, icon("spark"), b.source === "agent" ? t("AI briefing") : t("Standard summary"))),
-        h("span", { class: "tiny muted" }, b.source === "agent" ? "Check it against the verified plan below." : "AI was unavailable; this is the rules' own summary.")),
-      h("h2", { style: "margin-top:8px;font-size:17px" }, hi ? b.headline_hi : b.headline_en), h("p", { class: "body" }, hi ? b.body_hi : b.body_en)) : null,
-    h("div", { class: "numbers" },
-      h("div", {}, h("div", { class: "v" }, String(c.need_qty)), h("div", { class: "l" }, t("units needed"))),
-      v.plan ? h("div", {}, h("div", { class: "v" }, String(v.plan.total_qty)), h("div", { class: "l" }, t("units proposed"))) : null,
-      h("div", {}, h("div", { class: "v", style: "font-size:16px" }, age(c)), h("div", { class: "l" }, t("opened"))),
-      c.required_approver ? h("div", {}, h("div", { class: "v", style: "font-size:16px" }, human(c.required_approver)), h("div", { class: "l" }, c.approved_by ? "approved by " + c.approved_by : t("must approve"))) : null),
-    coverGauge(coverFrom(v.events)),
-    h("div", { class: "tiny muted mono", style: "margin-top:8px" }, c.case_id));
+        h("span", { class: "tiny muted" }, b.source === "agent" ? "Check it against the verified plan." : "AI was unavailable; this is the rules' own summary.")),
+      h("h2", {}, pretty(hi ? b.headline_hi : b.headline_en)), h("p", { class: "body" }, pretty(hi ? b.body_hi : b.body_en))) : null);
 }
 
 // The proposed transfer drawn on the real facility coordinates, with the other verified option dashed.
@@ -586,7 +657,7 @@ function planCard(p, ins) {
       [ok, "Every quantity re-computed by a second, independent verifier"], [true, "Only batches that expire after the transfer window"],
       [!p.requires_verification.length, "Source stock does not need a physical check"], [true, `Approver chosen by rule ${p.approver_rule_id}`]]
       .map(([yes, x]) => h("div", { class: "check " + (yes ? "yes" : "warn") }, h("span", { class: "g" }, yes ? "✓" : "!"), h("span", {}, x)))),
-    h("h3", {}, t("Trade-offs")), h("ul", { style: "margin:0;padding-left:18px" }, p.tradeoffs.map((x) => h("li", { class: "small" }, x))),
+    h("h3", {}, t("Trade-offs")), h("ul", { style: "margin:0;padding-left:18px" }, p.tradeoffs.map((x) => h("li", { class: "small" }, pretty(x)))),
     chosen && chosen.options && chosen.options.length > 1 ? optionCompare(chosen) : null,
     h("p", { class: "tiny muted" }, `Approver rule ${p.approver_rule_id}: ${p.approver_rule}`));
 }
@@ -609,11 +680,11 @@ function agentCard(ins, v) {
     h("div", { class: "who" }, h("span", { class: "badge ai" }, "Investigator"), `Why it happened: ${human(inv.root_cause)}`,
       h("span", { class: "row", style: "gap:6px" }, h("span", { class: "meter", title: "confidence" }, h("i", { style: `width:${pct(inv.confidence)}` })), h("span", { class: "tiny muted" }, pct(inv.confidence) + " confident"))),
     h("div", { class: "tiny muted" }, `${(inv.trace || []).length} tool calls`),
-    h("p", { class: "small" }, inv.summary), evidenceChips(inv.evidence, inv.trace),
-    (inv.data_issues || []).length ? h("div", { class: "notice small" }, h("strong", {}, "Data issues the agent flagged: "), (inv.data_issues || []).join(" ")) : null, traceList(inv.trace)));
+    h("p", { class: "small" }, pretty(inv.summary)), evidenceChips(inv.evidence, inv.trace),
+    (inv.data_issues || []).length ? h("div", { class: "notice small" }, h("strong", {}, "Data issues the agent flagged: "), pretty((inv.data_issues || []).join(" "))) : null, traceList(inv.trace)));
   if (pc) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "2"),
     h("div", { class: "who" }, h("span", { class: "badge ai" }, "Planner"), `Chose option ${pc.option_id}` + (pc.chosen_rank > 1 ? `, not the rules' default (${pc.rules_first_choice})` : ", the rules' default")),
-    h("p", { class: "small" }, pc.rationale), (pc.concerns || []).map((x) => h("div", { class: "small" }, h("span", { class: "bad" }, "⚠ "), x)), evidenceChips(pc.evidence, inv && inv.trace)));
+    h("p", { class: "small" }, pretty(pc.rationale)), (pc.concerns || []).map((x) => h("div", { class: "small" }, h("span", { class: "bad" }, "⚠ "), pretty(x))), evidenceChips(pc.evidence, inv && inv.trace)));
   if (br) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "3"),
     h("div", { class: "who" }, h("span", { class: "badge " + (br.source === "agent" ? "ai" : "") }, "Communicator"), br.source === "agent" ? "Drafted the briefing in English and Hindi" : "AI unavailable: used the standard summary"),
     h("div", { class: "tiny muted" }, br.source === "agent" ? "Every number in the briefing was checked against the plan by code." : "")));
@@ -647,7 +718,7 @@ function evidenceChips(evidence, trace) {
   if (!evidence || !evidence.length) return null;
   const open = h("div", {});
   return h("div", {}, evidence.map((e) => h("div", { class: "small", style: "margin:4px 0" },
-    "• " + e.claim + " ",
+    "• " + pretty(e.claim) + " ",
     h("button", { class: "ref", title: "Show what the agent read", onclick: () => {
       const hit = (trace || []).find((x) => String(x.result).includes(String(e.ref).split(":").pop()));
       open.replaceChildren(h("pre", { class: "src" }, hit ? `${hit.tool}(${JSON.stringify(hit.args)})\n${hit.result}` : "This reference was read during the run; its text is in the audit trail."));
@@ -665,7 +736,7 @@ function safetyCard(c, v) {
   const ok = !v.plan || v.plan.verifier_violations.length === 0;
   return h("div", { class: "card" }, h("h2", {}, h("span", { class: "row", style: "gap:8px" }, icon("shield"), t("How this was kept safe"))), h("div", { class: "safety", style: "margin-top:8px" }, [
     ["AI proposed. It cannot approve, dispatch or close.", true], ["Code computed every quantity and eligibility.", true],
-    ["A second verifier re-checked the plan.", ok], [c.approved_by ? `Approved by ${c.approved_by}.` : "A person with authority still has to decide.", !!c.approved_by]]
+    ["A second verifier re-checked the plan.", ok], [c.approved_by ? `Approved by ${personName(c.approved_by)}.` : "A person with authority still has to decide.", !!c.approved_by]]
     .map(([x, yes]) => h("div", { class: "check " + (yes ? "yes" : "no") }, h("span", { class: "g" }, yes ? "✓" : "○"), h("span", {}, x)))));
 }
 
@@ -676,7 +747,7 @@ function usageCard(u) {
       .map(([l, x]) => h("div", {}, h("div", { class: "v", style: "font-size:18px" }, String(x)), h("div", { class: "l" }, l)))));
 }
 
-function actionsCard(c, v) {
+function actionsCard(c, v, guide, showPlan) {
   const reason = h("textarea", { placeholder: "Reason (required for reject, modify, more information, refute, close)", "aria-label": "Reason" });
   const msg = h("div", {});
   const normal = v.my_actions.filter((a) => a !== "confirm_receipt");
@@ -701,15 +772,21 @@ function actionsCard(c, v) {
     });
     return b;
   });
+  const glance = plan && showPlan ? h("div", { class: "glance" },
+    h("strong", {}, `${plan.total_qty} units of ${mname(c.medicine_id)}`),
+    h("div", { class: "small muted" }, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id)),
+    h("button", { class: "link", onclick: showPlan }, t("See the full plan") + " →")) : null;
   return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "badge human" }, human(state.user.role))),
+    guide ? h("p", { class: "small" }, h("strong", {}, t("Guided demo") + ": "), guide.text) : null,
+    glance,
     h("p", { class: "small muted" }, "Decisions are recorded under your name."),
-    normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, normal.includes("confirm_dispatch") ? h("div", { style: "margin:8px 0" }, vehicle, h("div", { class: "tiny muted" }, "The arrival time is estimated from distance; the case is flagged if the load is late.")) : null, h("div", { class: "btns" }, buttons), receipt, msg);
+    normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, normal.includes("confirm_dispatch") ? h("div", { style: "margin:8px 0" }, vehicle, h("div", { class: "tiny muted" }, "The arrival time is estimated from distance; the case is flagged if the load is late.")) : null, h("div", { class: "btns" }, buttons), receipt, msg, guide ? switchButton(guide) : null);
 }
 
 function receiptForm(plan, post) {
   const lines = plan ? plan.lines : [{ batch_no: "", quantity: 0 }];
   const inputs = lines.map((l) => ({ batch: h("input", { value: l.batch_no, "aria-label": "Batch" }), qty: h("input", { type: "number", min: "0", value: l.quantity, "aria-label": "Quantity received" }) }));
-  return h("div", { style: "margin-top:12px" }, h("h3", {}, "Confirm what actually arrived"),
+  return h("div", { class: "receipt" }, h("h3", {}, "Confirm what actually arrived"),
     inputs.map((i) => h("div", { class: "row", style: "margin-bottom:6px" }, i.batch, i.qty)),
     h("button", { class: "btn primary", onclick: () => post("confirm_receipt", { lines: inputs.map((i) => ({ batch_no: i.batch.value, quantity: parseInt(i.qty.value || "0", 10) })) }) }, "Confirm receipt"));
 }
@@ -744,33 +821,68 @@ function timeline(events) {
       h("span", { class: "pin" }, kind === "human" ? "P" : kind === "agent" ? "AI" : "·"),
       h("div", {}, h("strong", {}, human(e.action)), " ", h("span", { class: "muted small" }, `→ ${human(e.to_state)} · ${when(e.at)} · ${e.actor.kind === "human" ? e.actor.id + (e.actor.role ? " (" + human(e.actor.role) + ")" : "") : e.actor.kind}`)),
       e.reason ? h("div", { class: "small" }, "“" + e.reason + "”") : null,
-      lines.length ? h("div", { class: "small" }, lines.map((x) => h("div", {}, x))) : null,
+      lines.length ? h("div", { class: "small" }, lines.map((x) => h("div", {}, pretty(x)))) : null,
       e.evidence_refs.length ? h("div", { class: "mono muted" }, e.evidence_refs.join("  ")) : null,
       h("div", { class: "mono muted" }, `#${e.seq} · ${e.rule_version}`));
   }));
 }
 
 // ---------------------------------------------------------------- Field Chat
-function renderChat(app, messages) {
-  const L = state.lang;
-  const body = h("div", { class: "phone-body", id: "chat-body" });
-  if (!messages.length) body.append(h("div", { class: "bubble" }, L === "hi" ? "अभी कोई संदेश नहीं है।" : "No messages yet."));
-  for (const m of messages) {
-    const stale = m.status === "superseded";
-    body.append(h("div", { class: "bubble" + (stale ? " stale" : "") }, L === "hi" ? m.text_hi : m.text_en,
-      h("div", { class: "meta" }, `${when(m.created_at)}${stale ? (L === "hi" ? " · अब लागू नहीं" : " · no longer applies") : ""}`),
-      m.status === "open" ? quickReplies(m) : null));
-    if (m.status === "answered") {
-      const c = m.choices.find((x) => x.id === m.answer_choice);
-      body.append(h("div", { class: "bubble me" }, (c ? (L === "hi" ? c.label_hi : c.label_en) : m.answer_choice) + (m.answer_quantity != null ? ` (${m.answer_quantity})` : ""),
-        h("div", { class: "meta" }, when(m.answered_at))));
-    }
-  }
-  app.replaceChildren(h("h1", {}, t("Field Chat")), h("p", { class: "muted" }, "A simulated WhatsApp-style channel for people in the field."),
-    h("div", { class: "phone" },
-      h("div", { class: "phone-head" }, h("strong", {}, "Aushadhi Relay"), h("span", { class: "small" }, state.user.name.split(",")[0])), body),
-    h("p", { class: "small muted", style: "text-align:center" }, "Replies are the same decisions as the console buttons, recorded under your name."));
-  body.scrollTop = body.scrollHeight;
+// One conversation per case: the list on the left, that case's messages on the right.
+function renderChat(app, messages, cases) {
+  const hi = state.lang === "hi";
+  const head = pageHead(t("Field Chat"), "Messages to people in the field, simulated like WhatsApp. A reply is the same decision as a console button, recorded under your name.");
+  if (!messages.length) { app.replaceChildren(head, emptyState("✉", hi ? "अभी कोई संदेश नहीं है।" : "No messages yet.", reportButton())); return; }
+
+  const threads = new Map();
+  for (const m of [...messages].sort((x, y) => x.id - y.id)) (threads.get(m.case_id) || threads.set(m.case_id, []).get(m.case_id)).push(m);
+  const needsReply = (list) => list.some((m) => m.status === "open");
+  const order = [...threads.keys()].sort((x, y) => needsReply(threads.get(y)) - needsReply(threads.get(x)) || threads.get(y).at(-1).id - threads.get(x).at(-1).id);
+  if (!threads.has(state.chatCase)) state.chatCase = order[0];
+
+  const info = (id) => cases.find((v) => v.case.case_id === id);
+  const title = (id) => { const v = info(id); return v ? `${mname(v.case.medicine_id)} · ${fname(v.case.recipient_id)}` : id; };
+  const text = (m) => pretty(hi ? m.text_hi : m.text_en);
+  const to = (m) => human(m.to_role) + (m.to_facility_id ? " · " + fname(m.to_facility_id) : "");
+
+  const message = (m) => {
+    const choice = m.status === "answered" ? m.choices.find((c) => c.id === m.answer_choice) : null;
+    return [
+      h("div", { class: "msg" + (m.status === "superseded" ? " old" : "") + (m.status === "open" ? " ask" : "") },
+        h("div", { class: "msg-to" }, `${t("To")} ${to(m)}`),
+        h("div", {}, text(m)),
+        h("div", { class: "msg-meta" }, when(m.created_at) + (m.status === "superseded" ? " · " + t("no longer applies") : "")),
+        m.status === "open" ? quickReplies(m) : null),
+      m.status === "answered" ? h("div", { class: "msg mine" },
+        h("div", {}, (choice ? (hi ? choice.label_hi : choice.label_en) : m.answer_choice) + (m.answer_quantity != null ? ` (${m.answer_quantity})` : "")),
+        h("div", { class: "msg-meta" }, `${personName(m.answered_by)} · ${when(m.answered_at)}`)) : null,
+    ];
+  };
+
+  const list = h("nav", { class: "chat-list", "aria-label": t("Conversations") });
+  const thread = h("section", { class: "chat-thread", "aria-live": "polite" });
+  const open = (id) => {
+    state.chatCase = id;
+    [...list.children].forEach((el) => el.setAttribute("aria-current", String(el.dataset.case === id)));
+    const all = threads.get(id), old = all.filter((m) => m.status === "superseded"), current = all.filter((m) => m.status !== "superseded");
+    const v = info(id);
+    const body = h("div", { class: "chat-body" },
+      old.length ? h("details", { class: "chat-old", open: !current.length }, h("summary", {}, `${t("Earlier updates")} (${old.length})`), h("div", { class: "chat-stack" }, old.map(message))) : null,
+      current.map(message));
+    thread.replaceChildren(
+      h("header", { class: "chat-head" }, h("div", {}, h("h2", {}, title(id)), v ? chip(v.case.state, "state-" + v.case.state) : null),
+        h("button", { class: "btn", onclick: () => go("cases", id) }, t("View case") + " →")),
+      body);
+    body.scrollTop = body.scrollHeight;
+  };
+  list.append(...order.map((id) => {
+    const all = threads.get(id), last = all.at(-1);
+    return h("button", { "data-case": id, onclick: () => open(id) },
+      h("span", { class: "chat-title" }, title(id), needsReply(all) ? h("span", { class: "badge human" }, t("Reply needed")) : null),
+      h("span", { class: "chat-snippet" }, text(last)));
+  }));
+  app.replaceChildren(head, h("div", { class: "card chat" }, list, thread));
+  open(state.chatCase);
 }
 function quickReplies(m) {
   const L = state.lang, box = h("div", { class: "quick" }), note = h("div", {});
@@ -789,9 +901,10 @@ function quickReplies(m) {
 
 // ---------------------------------------------------------------- report a shortage
 function renderReport(app) {
-  const fac = Object.values(state.facilities).filter((f) => f.type === "phc" || state.user.role === "district_officer");
   const own = state.user.facility_id;
-  const f = h("select", { "aria-label": "Facility" }, fac.filter((x) => state.user.role === "district_officer" || x.id === own).map((x) => h("option", { value: x.id }, x.name)));
+  // The API lets the district officer report anywhere and everyone else only for their own facility.
+  const choices = Object.values(state.facilities).filter((x) => state.user.role === "district_officer" || x.id === own);
+  const f = h("select", { "aria-label": "Facility" }, choices.map((x) => h("option", { value: x.id }, fname(x.id))));
   const m = h("select", { "aria-label": "Medicine" }, Object.values(state.medicines).map((x) => h("option", { value: x.id }, `${x.name} ${x.strength}`)));
   const out = h("div", {});
   const go_ = h("button", { class: "btn primary" }, t("Check and open case"));
@@ -806,9 +919,9 @@ function renderReport(app) {
       else { toast("Case opened"); go("cases", r.case.case_id); }
     } catch (e) { out.replaceChildren(err(e)); go_.disabled = false; }
   });
-  app.replaceChildren(h("div", { class: "card", style: "max-width:600px" }, h("h1", {}, t("Report a shortage")),
-    h("p", { class: "muted" }, "The system checks the stock records and usage first. If there is no real shortage it says so and opens nothing."),
-    h("label", {}, t("Facility")), f, h("label", {}, t("Medicine")), m, h("div", { style: "margin-top:14px" }, go_), out));
+  go_.classList.add("block");
+  app.replaceChildren(h("div", { class: "narrow" }, pageHead(t("Report a shortage"), "The system checks the stock records and usage first. If there is no real shortage it says so and opens nothing."),
+    h("div", { class: "card form" }, h("label", {}, t("Facility"), f), h("label", {}, t("Medicine"), m), go_, out)));
 }
 
 // ---------------------------------------------------------------- who a case is waiting on (M5)
@@ -819,16 +932,21 @@ function whoIsWaitedOn(c, w) {
   return t("District officer");
 }
 
-function waitingCard(c, v) {
-  const w = v.waiting_on;
-  if (!w || TERMINAL.includes(c.state)) return null;
-  return h("div", { class: "card waiting" + (w.overdue ? " late" : "") },
+function nextCard(c, v, guide) {
+  const w = TERMINAL.includes(c.state) ? null : v.waiting_on;
+  const body = w ? [
     h("div", { class: "card-head" }, h("h2", {}, t("Waiting on") + " " + whoIsWaitedOn(c, w)),
-      w.overdue ? h("span", { class: "badge warn" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "badge" }, "on time")),
+      w.overdue ? h("span", { class: "badge warn" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "badge ok" }, "on time")),
     h("p", { class: "small" }, `Needed: ${w.what}.`),
-    h("div", { class: "tiny muted" }, `Since ${when(w.since)} · due ${when(w.due_at)}`),
+    h("div", { class: "tiny muted" }, `Due ${when(w.due_at)}`),
     w.overdue ? h("div", { class: "notice warn small" }, "Reminders have gone out in Field Chat" + (w.level >= 2 ? " and the district officer has been alerted." : ".")
-      + " The system never decides in someone's place.") : null);
+      + " The system never decides in someone's place.") : null,
+  ] : [
+    h("div", { class: "card-head" }, h("h2", {}, t("Next step"))),
+    h("p", { class: "small muted" }, c.state === "resolved" ? "This case is resolved. Nothing more is needed." : TERMINAL.includes(c.state) ? "This case is closed." : "This case is waiting on an automatic step."),
+  ];
+  return h("div", { class: "card waiting" + (w && w.overdue ? " late" : "") }, body,
+    guide ? h("div", { class: "guide" }, h("div", { class: "tiny muted" }, t("Guided demo")), h("p", { class: "small" }, guide.text), switchButton(guide)) : null);
 }
 
 // What was planned, what the source says it sent, what the recipient says arrived.
@@ -858,19 +976,21 @@ function personaFor(c, w) {
   if (w.scope === "approver") return people.find((p) => p.role === w.role && (p.role === "district_officer" || (c.source_ids || []).includes(p.facility_id))) || people.find((p) => p.role === w.role);
   return people.find((p) => p.role === "district_officer");
 }
-async function guideCard(c, v) {
+async function guideInfo(c, v) {
   if (!state.health || !state.health.demo_mode) return null;
   if (state.personas === undefined) state.personas = await api("/auth/personas").catch(() => null);
   if (!state.personas) return null;
   let text, who = null;
-  if (TERMINAL.includes(c.state)) text = "This case is closed. Open Reports to see how the district is doing, or report another shortage.";
-  else if (v.my_actions.some((a) => !PROBLEM_ACTIONS.has(a))) text = `It is your turn: ${v.my_actions.filter((a) => !PROBLEM_ACTIONS.has(a)).map(actionLabel).join(", ")}. Read the plan, then decide.`;
-  else if (v.waiting_on) { text = `Next: ${whoIsWaitedOn(c, v.waiting_on)} must give ${v.waiting_on.what}.`; who = personaFor(c, v.waiting_on); }
+  const mine = v.my_actions.filter((a) => !PROBLEM_ACTIONS.has(a));
+  if (TERMINAL.includes(c.state)) text = "Open Reports to see how the district is doing, or report another shortage.";
+  else if (mine.length) text = `It is your turn: ${mine.map(actionLabel).join(", ")}. Read the plan, then decide.`;
+  else if (v.waiting_on) { who = personaFor(c, v.waiting_on); text = who ? "Switch to that person to carry the case on." : "This step belongs to someone without a demo login."; }
   else text = "The system is working on this case. It will move on by itself in a moment.";
-  return h("div", { class: "card guide" }, h("div", { class: "card-head" }, h("h2", {}, t("Guided demo")), h("span", { class: "badge" }, "demo roles")),
-    h("p", { class: "small" }, text),
-    who && who.id !== state.user.id ? h("button", { class: "btn primary", onclick: () => switchTo(who.id) }, `Sign in as ${who.name.split(",")[0]}`) : null);
+  return { text, who };
 }
+const personName = (id) => { const p = (state.personas || []).find((x) => x.id === id); return p ? shortName(p.name) : id; };
+const switchButton = ({ who }) => (who && who.id !== state.user.id
+  ? h("button", { class: "btn primary block", onclick: () => switchTo(who.id) }, `Sign in as ${shortName(who.name)}`) : null);
 
 // ---------------------------------------------------------------- the watchdog (officer's button)
 function watchdogCard() {
@@ -907,11 +1027,10 @@ async function renderAvailability(app) {
       h("td", { class: "num" }, h("strong", {}, String(r.transferable_qty))),
       h("td", { class: "num" }, r.cover_days == null ? "—" : r.cover_days.toFixed(1) + " d"),
       h("td", {}, r.reading_age_days == null ? "—" : h("span", { class: "chip " + (stale ? "high" : "") }, r.reading_age_days.toFixed(0) + " d" + (stale ? " · stale" : ""))),
-      h("td", {}, h("span", { class: "chip " + (STATUS_CHIP[r.status] || "") }, human(r.status))));
+      h("td", {}, h("span", { class: "chip " + (STATUS_CHIP[r.status] || "") }, r.status === "ok" ? "OK" : human(r.status))));
   });
-  app.replaceChildren(h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("Availability")),
-    h("p", { class: "muted" }, "Where one medicine is across the district, on the same rules the planner uses. “Can give” is what a facility could send today and still keep its own safety level.")), pick),
-    h("div", { class: "card", style: "overflow-x:auto" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
+  app.replaceChildren(pageHead(t("Availability"), "Where one medicine is across the district, on the same rules the planner uses. “Can give” is what a facility could send today and still keep its own safety level.", pick),
+    h("div", { class: "card table-scroll" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
       .map((x, i) => h("th", { class: i >= 2 && i <= 6 && i !== 7 ? "num" : "" }, x)))), h("tbody", {}, rows))),
     h("p", { class: "tiny muted" }, `As of ${when(data.as_of)}. Usable excludes quarantined and near-expiry batches. Synthetic data.`));
 }
