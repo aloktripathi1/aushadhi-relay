@@ -17,7 +17,7 @@ bad() { printf '   FAIL %s\n' "$*"; FAIL=1; }
 check() { if "${@:2}" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 # Like check, but allows up to 20 s for the proxy to answer again after a container swap, as the
 # production deploy workflow does when it polls /health. It still fails if the site never returns.
-check_wait() { local i; for i in $(seq 1 20); do "${@:2}" >/dev/null 2>&1 && { ok "$1"; return; }; sleep 1; done; bad "$1"; }
+check_wait() { for _ in $(seq 1 20); do "${@:2}" >/dev/null 2>&1 && { ok "$1"; return; }; sleep 1; done; bad "$1"; }
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 cleanup() {
