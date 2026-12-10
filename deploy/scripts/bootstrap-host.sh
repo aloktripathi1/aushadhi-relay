@@ -50,7 +50,7 @@ mount_data_volume() {
   dev=/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_${DATA_VOLUME_ID//-/}
   for _ in $(seq 1 180); do [ -b "$dev" ] && break; sleep 1; done
   [ -b "$dev" ] || die "data volume $DATA_VOLUME_ID is not attached"
-  blkid "$dev" >/dev/null 2>&1 || { mkfs.xfs -L aushadhi-data "$dev"; log "formatted the new data volume"; }
+  blkid "$dev" >/dev/null 2>&1 || { mkfs.xfs -L aushadhidata "$dev"; log "formatted the new data volume"; }
   install -d "$DATA_DIR"
   uuid=$(blkid -s UUID -o value "$dev")
   grep -q "$uuid" /etc/fstab || echo "UUID=$uuid $DATA_DIR xfs defaults,noatime,nofail 0 2" >>/etc/fstab
