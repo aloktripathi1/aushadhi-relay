@@ -508,15 +508,15 @@ def test_put_secrets_generates_once_keeps_afterwards_and_never_prints(
     env, _ = fake_ssm
     first = run("put-secrets.sh", env=env)
     assert first.returncode == 0, first.stderr
-    assert "created  /aushadhi/prod/SECRET_KEY" in first.stdout
-    assert set(_FakeSsm.store) == {"/aushadhi/prod/SECRET_KEY", "/aushadhi/prod/POSTGRES_PASSWORD"}
-    secret = _FakeSsm.store["/aushadhi/prod/SECRET_KEY"]
+    assert "created  /aushadhi/prod/app/SECRET_KEY" in first.stdout
+    assert set(_FakeSsm.store) == {"/aushadhi/prod/app/SECRET_KEY", "/aushadhi/prod/db/POSTGRES_PASSWORD"}
+    secret = _FakeSsm.store["/aushadhi/prod/app/SECRET_KEY"]
     assert len(secret) == 64 and int(secret, 16) >= 0  # 32 random bytes as hex
-    assert len(_FakeSsm.store["/aushadhi/prod/POSTGRES_PASSWORD"]) == 48
+    assert len(_FakeSsm.store["/aushadhi/prod/db/POSTGRES_PASSWORD"]) == 48
     assert all(v not in first.stdout + first.stderr for v in _FakeSsm.store.values())
     assert all(p["Type"] == "SecureString" for p in _FakeSsm.puts)
     again = run("put-secrets.sh", env=env)
-    assert again.stdout.count("kept") == 2 and _FakeSsm.store["/aushadhi/prod/SECRET_KEY"] == secret
+    assert again.stdout.count("kept") == 2 and _FakeSsm.store["/aushadhi/prod/app/SECRET_KEY"] == secret
 
 
 @needs_aws
@@ -528,10 +528,10 @@ def test_put_secrets_rotation_replaces_only_the_signing_key(
     before = dict(_FakeSsm.store)
     r = run("put-secrets.sh", "--rotate-secret-key", env=env)
     assert r.returncode == 0, r.stderr
-    assert _FakeSsm.store["/aushadhi/prod/SECRET_KEY"] != before["/aushadhi/prod/SECRET_KEY"]
+    assert _FakeSsm.store["/aushadhi/prod/app/SECRET_KEY"] != before["/aushadhi/prod/app/SECRET_KEY"]
     assert (
-        _FakeSsm.store["/aushadhi/prod/POSTGRES_PASSWORD"]
-        == before["/aushadhi/prod/POSTGRES_PASSWORD"]
+        _FakeSsm.store["/aushadhi/prod/db/POSTGRES_PASSWORD"]
+        == before["/aushadhi/prod/db/POSTGRES_PASSWORD"]
     )
 
 
@@ -543,7 +543,7 @@ def test_put_secrets_takes_typed_secrets_exactly_and_checks_them(
     odd = 'pa ss"word $HOME `x` 12345'
     r = run("put-secrets.sh", "--demo-password", env=env, stdin=f"{odd}\n{odd}\n")
     assert r.returncode == 0, r.stderr
-    assert _FakeSsm.store["/aushadhi/prod/DEMO_PASSWORD"] == odd  # no quoting damage
+    assert _FakeSsm.store["/aushadhi/prod/app/DEMO_PASSWORD"] == odd  # no quoting damage
     assert odd not in r.stdout + r.stderr
     short = run("put-secrets.sh", "--demo-password", env=env, stdin="short\nshort\n")
     assert short.returncode != 0 and "at least 12" in short.stderr

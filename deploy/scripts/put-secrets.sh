@@ -34,6 +34,10 @@ while [ $# -gt 0 ]; do
 done
 [[ $PARAM_PATH =~ ^/[A-Za-z0-9/_-]+$ ]] || die "invalid --path"
 
+# The instance reads /aushadhi/prod/<group>/NAME (see render-env.sh): the database password is
+# for PostgreSQL only; everything else is for the app.
+group_of() { [ "$1" = POSTGRES_PASSWORD ] && echo db || echo app; }
+
 aws_() { $AWS --region "$REGION" "$@"; }
 exists() { aws_ ssm get-parameter --name "$1" --query Parameter.Name --output text >/dev/null 2>&1; }
 
@@ -45,7 +49,8 @@ put() {  # put NAME OVERWRITE(0|1); the value arrives on file descriptor 3
 }
 
 generate() {  # generate NAME BYTES: only if absent (or rotating)
-  local name=$PARAM_PATH/$1 overwrite=0
+  local name overwrite=0
+  name=$PARAM_PATH/$(group_of "$1")/$1
   if exists "$name"; then
     if [ "$1" = SECRET_KEY ] && [ "$ROTATE" = 1 ]; then overwrite=1
     else echo "kept     $name"; return; fi
@@ -55,7 +60,8 @@ generate() {  # generate NAME BYTES: only if absent (or rotating)
 }
 
 prompt() {  # prompt NAME LABEL MINLEN
-  local name=$PARAM_PATH/$1 a b
+  local name a b
+  name=$PARAM_PATH/$(group_of "$1")/$1
   read -rsp "$2: " a; echo >&2
   [ "${#a}" -ge "$3" ] || die "$1 must be at least $3 characters"
   if [ "$1" = DEMO_PASSWORD ]; then
