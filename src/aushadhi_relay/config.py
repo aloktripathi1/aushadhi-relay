@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     login_lockout_failures: int = Field(default=5, ge=1)  # bad passwords per (address, user)
     login_lockout_seconds: int = Field(default=300, ge=1)
 
+    # Seconds between watchdog sweeps of waiting cases; 0 turns the background sweep off (D-048).
+    sweep_interval_seconds: int = Field(default=0, ge=0, le=86_400)
+
     def production_problems(self) -> list[str]:
         """Everything wrong with these settings for a public deployment (empty means fine)."""
         if self.environment != "production":

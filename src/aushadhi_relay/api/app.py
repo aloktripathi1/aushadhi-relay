@@ -5,8 +5,11 @@ machine refuses any decision from them. The API has no endpoint that lets a call
 who they are.
 """
 
+import asyncio
+import contextlib
 import hmac
-from collections.abc import Callable, Iterator
+import logging
+from collections.abc import AsyncIterator, Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
@@ -36,14 +39,17 @@ from aushadhi_relay.cases import (
     NotAuthorised,
     available_actions,
 )
+from aushadhi_relay.cases.deadlines import deadline_for
+from aushadhi_relay.cases.reporting import as_dict, build_report
 from aushadhi_relay.cases.service import CaseService
 from aushadhi_relay.chat.dispatcher import chat_observer
 from aushadhi_relay.chat.model import ChatMessage, MessageStatus
 from aushadhi_relay.config import Settings
+from aushadhi_relay.core.availability import district_availability
 from aushadhi_relay.db.case_store import CaseNotFound, ConcurrentUpdate
 from aushadhi_relay.db.chat_store import ChatStore, MessageNotFound
 from aushadhi_relay.db.health import check_database
-from aushadhi_relay.db.inputs import UnknownReference
+from aushadhi_relay.db.inputs import UnknownReference, load_case_inputs
 from aushadhi_relay.db.models import LlmCallRow
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.domain import Facility, Medicine, Role
@@ -81,6 +87,8 @@ class CaseView(BaseModel):
     # latest agent commentary by kind: investigation, plan_choice, briefing, agent_fallback
     insights: dict[str, dict[str, Any]] = Field(default_factory=dict)
     usage: dict[str, Any] = Field(default_factory=dict)  # model calls made for this case
+    # who the case is waiting on and until when; overdue ones have been reminded (D-048)
+    waiting_on: dict[str, Any] | None = None
 
 
 def create_app(
@@ -111,7 +119,50 @@ def create_app(
         return settings.simulated_now or datetime.now(UTC)
 
     production = settings.environment == "production"
+    log = logging.getLogger("aushadhi.sweep")
+
+    def run_sweep() -> dict[str, Any]:
+        with factory() as session:
+            try:
+                report = service(session).sweep(now())
+                session.commit()
+            except Exception:
+                session.rollback()
+                raise
+        return {
+            "checked": report.checked,
+            "reminded": report.reminded,
+            "advanced": report.advanced,
+            "invalidated": report.invalidated,
+            "reopened": report.reopened,
+            "errors": report.errors,
+        }
+
+    async def sweep_forever(every: int) -> None:
+        while True:
+            await asyncio.sleep(every)
+            try:
+                result = await asyncio.to_thread(run_sweep)
+                if result["reminded"] or result["errors"] or result["invalidated"]:
+                    log.info("sweep: %s", result)
+            except Exception:  # the watchdog must outlive any single failure
+                log.exception("sweep failed")
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        task = None
+        if settings.sweep_interval_seconds > 0:
+            task = asyncio.create_task(sweep_forever(settings.sweep_interval_seconds))
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
     app = FastAPI(
+        lifespan=lifespan,
         title="Aushadhi Relay",
         description="Decision support for medicine shortages. Synthetic data only.",
         version="0.1.0",
@@ -166,7 +217,22 @@ def create_app(
         for e in all_events:
             if e.action is Action.ANNOTATE:
                 insights[str(e.payload["kind"])] = {**e.payload, "by": e.actor.id, "at": e.at}
+        waiting = deadline_for(case, all_events, policy)
+        waiting_on = None
+        if waiting is not None:
+            at = now()
+            waiting_on = {
+                "kind": waiting.kind.value,
+                "scope": waiting.scope.value,
+                "role": waiting.role.value if waiting.role else None,
+                "what": waiting.what,
+                "since": waiting.since,
+                "due_at": waiting.due_at,
+                "overdue": waiting.overdue(at),
+                "level": waiting.level(at, policy),
+            }
         return CaseView(
+            waiting_on=waiting_on,
             case=case,
             my_actions=human_actions(case, user),
             plan=plan_event.payload if plan_event else None,
@@ -360,6 +426,38 @@ def create_app(
                 "failed": calls[3],
             },
         }
+
+    @app.get("/availability")
+    def availability(user: UserDep, session: SessionDep, medicine_id: ShortId) -> dict[str, Any]:
+        """Where one medicine is, facility by facility, on the same rules the planner uses."""
+        repo = InventoryRepository(session)
+        facilities = repo.list_facilities()
+        anchor = next((f for f in facilities if f.type.value == "warehouse"), None) or facilities[0]
+        inputs = load_case_inputs(session, anchor.id, medicine_id, now())
+        rows = district_availability(inputs, policy)
+        return {
+            "medicine_id": medicine_id,
+            "as_of": now(),
+            "rows": [r.__dict__ | {"facility_type": r.facility_type.value} for r in rows],
+        }
+
+    @app.get("/reports/recurring")
+    def recurring(user: UserDep, session: SessionDep, days: int = 90) -> dict[str, Any]:
+        """Repeat shortages and how the district handled them. Managers and officers only."""
+        if user.role is Role.FACILITY_INCHARGE:
+            raise HTTPException(403, "this report is for managers and officers")
+        if not 1 <= days <= 3650:
+            raise HTTPException(422, "days must be between 1 and 3650")
+        svc = service(session)
+        items = [(c, svc.store.events(c.case_id)) for c in svc.store.list_cases()]
+        return as_dict(build_report(items, now(), policy, days))
+
+    @app.post("/sweep")
+    def sweep(user: UserDep) -> dict[str, Any]:
+        """Run the watchdog now (the district officer's button; the same code the timer runs)."""
+        if user.role is not Role.DISTRICT_OFFICER:
+            raise HTTPException(403, "only the district officer can run the sweep")
+        return run_sweep()
 
     @app.get("/inbox")
     def inbox(user: UserDep, session: SessionDep) -> list[CaseView]:

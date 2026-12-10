@@ -54,6 +54,31 @@ TEMPLATES: dict[str, Template] = {
         hi="{recipient} में {medicine} के लिए कोई सुरक्षित स्रोत नहीं मिला: {need} इकाइयाँ चाहिए "
         "({urgency})। कृपया अगला क़दम तय करें।",
     ),
+    "reminder": Template(
+        en="Reminder: the {medicine} case for {recipient} is waiting for {waiting_for}. "
+        "It is {hours} h past its deadline.",
+        hi="याद दिलाना: {recipient} के लिए {medicine} का मामला {waiting_for} का इंतज़ार कर रहा है। "
+        "तय समय से {hours} घंटे ऊपर हो गए हैं।",
+    ),
+    "overdue-alert": Template(
+        en="Overdue: the {medicine} case for {recipient} has been waiting {hours} h past its "
+        "deadline for {waiting_for}. Please follow up.",
+        hi="देरी: {recipient} के लिए {medicine} का मामला तय समय से {hours} घंटे ऊपर "
+        "{waiting_for} का इंतज़ार कर रहा है। कृपया पूछताछ करें।",
+    ),
+}
+
+# What each overdue wait is for, in plain words (English, Hindi).
+OVERDUE_WHAT = {
+    "verification": ("a stock count and confirmation", "स्टॉक की गिनती और पुष्टि"),
+    "approval": ("an approval decision", "मंज़ूरी का फ़ैसला"),
+    "dispatch": ("the stock to be handed over for dispatch", "स्टॉक को डिस्पैच के लिए सौंपना"),
+    "departure": ("the vehicle to leave", "गाड़ी का रवाना होना"),
+    "receipt": (
+        "confirmation of what arrived (the load is past its expected time)",
+        "जो मिला उसकी पुष्टि (गाड़ी अपेक्षित समय से देर पर है)",
+    ),
+    "escalation_review": ("a decision on the next step", "अगले क़दम का फ़ैसला"),
 }
 
 URGENCY = {

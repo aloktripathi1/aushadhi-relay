@@ -62,6 +62,7 @@ class Action(StrEnum):
     CONFIRM_DISPATCH = "confirm_dispatch"
     MARK_IN_TRANSIT = "mark_in_transit"
     TRANSIT_FAILED = "transit_failed"
+    TRANSPORT_UNAVAILABLE = "transport_unavailable"
     SOURCE_STOCK_INVALID = "source_stock_invalid"
     CONFIRM_RECEIPT = "confirm_receipt"
     RECONCILE = "reconcile"
@@ -119,7 +120,11 @@ class Case(DomainModel):
     required_approver: Role | None = None
     approver_rule_id: str | None = None
     approved_by: str | None = None
+    dispatched_qty: int | None = None  # what the source says it handed over (D-048)
+    vehicle: str | None = None
+    eta: UtcDateTime | None = None  # when the load is due at the recipient
     received_qty: int | None = None
+    credited_qty: int = 0  # received in earlier, short attempts; counts toward the need
     opened_at: UtcDateTime
     updated_at: UtcDateTime
 

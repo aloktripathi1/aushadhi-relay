@@ -331,7 +331,9 @@ def test_restore_proves_a_backup_without_touching_the_live_database(
     key = str(dump.relative_to(pg["UPLOAD_DIR"]))
     r = run("restore.sh", key, env=pg)
     assert r.returncode == 0, r.stderr
-    assert "schema revision: 0007" in r.stderr and "rows in case_event" in r.stderr
+    with engine.connect() as conn:
+        head = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+    assert f"schema revision: {head}" in r.stderr and "rows in case_event" in r.stderr
     assert "proof only" in r.stderr
     with engine.connect() as conn:  # the scratch database is gone again
         assert (

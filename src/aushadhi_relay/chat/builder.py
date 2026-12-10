@@ -10,6 +10,7 @@ from typing import Any
 from aushadhi_relay.cases import Action, Case, CaseEvent, CaseState
 from aushadhi_relay.chat.model import Choice, NewMessage
 from aushadhi_relay.chat.templates import (
+    OVERDUE_WHAT,
     URGENCY,
     VERIFY_NOTE,
     WHY,
@@ -32,6 +33,15 @@ def role_at(facility_type: FacilityType) -> Role:
         FacilityType.DISTRICT_HOSPITAL: Role.CHC_MEDICAL_OFFICER,
         FacilityType.PHC: Role.FACILITY_INCHARGE,
     }[facility_type]
+
+
+_NO_TRANSPORT = Choice(
+    id="no-transport",
+    label_en="Cannot send: no transport",
+    label_hi="भेज नहीं सकते: गाड़ी उपलब्ध नहीं",
+    action=Action.TRANSPORT_UNAVAILABLE,
+    reason_en="Source reports transport is unavailable (via Field Chat)",
+)
 
 
 def _lines_by_source(plan: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
@@ -199,6 +209,7 @@ def build_messages(
                             action=Action.CONFIRM_DISPATCH,
                             reason_en="Dispatch confirmed via Field Chat",
                         ),
+                        _NO_TRANSPORT,
                     ),
                     qty=sum(ln["quantity"] for ln in lines),
                     medicine=medicine,
@@ -223,6 +234,7 @@ def build_messages(
                             label_hi="गाड़ी रवाना हो गई",
                             action=Action.MARK_IN_TRANSIT,
                         ),
+                        _NO_TRANSPORT,
                     ),
                     medicine=medicine,
                     recipient=recipient.name,
@@ -252,6 +264,13 @@ def build_messages(
                         label_hi="कम मिला (संख्या लिखें)",
                         action=Action.CONFIRM_RECEIPT,
                         needs_quantity=True,
+                    ),
+                    Choice(
+                        id="not-arrived",
+                        label_en="Nothing has arrived: treat as lost",
+                        label_hi="कुछ नहीं पहुँचा: खोया हुआ मानें",
+                        action=Action.TRANSIT_FAILED,
+                        reason_en="Recipient reports the load has not arrived (via Field Chat)",
                     ),
                 ),
                 qty=plan["total_qty"],
@@ -291,6 +310,13 @@ def build_messages(
                     action=Action.AUTHORISE_CLOSURE,
                     reason_en="Closed by the district officer via Field Chat; to be re-indented",
                 ),
+                Choice(
+                    id="look-again",
+                    label_en="Look for new options",
+                    label_hi="नए विकल्प खोजें",
+                    action=Action.NEW_OPTION,
+                    reason_en="District officer asked the system to look again (via Field Chat)",
+                ),
             ),
             **facts,
             urgency=urgency_en,
@@ -298,4 +324,46 @@ def build_messages(
         out.append(
             msg.model_copy(update={"text_hi": render("escalated", **facts, urgency=urgency_hi)[1]})
         )
+    return out
+
+
+def build_reminders(
+    case: Case, event: CaseEvent, plan: Mapping[str, Any] | None, d: Directory
+) -> list[NewMessage]:
+    """Messages for an overdue wait: the person who owes the next step, and (from the second
+    level) the district officer. Information only: the answer is still given where it was asked."""
+    p = event.payload
+    medicine = d.medicines[case.medicine_id].name
+    recipient = d.facilities[case.recipient_id]
+    level = int(p.get("level", 1))
+    what = OVERDUE_WHAT.get(str(p.get("wait")), ("a next step", "अगला क़दम"))
+    hours = f"{float(p.get('hours_late', 0)):.0f}"
+    scope = str(p.get("scope"))
+    facts = dict(medicine=medicine, recipient=recipient.name, hours=hours)
+
+    def message(role: Role, facility_id: str | None, template: str) -> NewMessage:
+        en, _ = render(template, **facts, waiting_for=what[0])
+        _, hi = render(template, **facts, waiting_for=what[1])
+        return NewMessage(
+            case_id=case.case_id,
+            to_role=role,
+            to_facility_id=facility_id,
+            template_id=template,
+            text_en=en,
+            text_hi=hi,
+            state_at_send=case.state,
+            created_at=event.at,
+        )
+
+    out: list[NewMessage] = []
+    if scope == "recipient":
+        out.append(message(Role.FACILITY_INCHARGE, recipient.id, "reminder"))
+    elif scope == "source" and plan is not None:
+        for src in _lines_by_source(plan):
+            out.append(message(role_at(d.facilities[src].type), src, "reminder"))
+    elif scope == "approver" and p.get("role"):
+        role = Role(str(p["role"]))
+        out.append(message(role, None, "reminder"))
+    if level >= 2 or scope == "district":
+        out.append(message(Role.DISTRICT_OFFICER, None, "overdue-alert"))
     return out

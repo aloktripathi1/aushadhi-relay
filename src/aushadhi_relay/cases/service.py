@@ -10,13 +10,14 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, ClassVar, Protocol
 
 from sqlalchemy.orm import Session
 
 from aushadhi_relay.cases.approvals import required_approver
-from aushadhi_relay.cases.machine import apply, decide, open_event
+from aushadhi_relay.cases.deadlines import deadline_for, entered_at, reminders_sent
+from aushadhi_relay.cases.machine import GuardFailed, apply, decide, open_event
 from aushadhi_relay.cases.model import (
     SYSTEM_ACTOR,
     Action,
@@ -26,7 +27,17 @@ from aushadhi_relay.cases.model import (
     CaseEvent,
     CaseState,
 )
-from aushadhi_relay.core import CasePlan, ResolutionOption, plan_case, verify_option
+from aushadhi_relay.cases.reconcile import reconcile
+from aushadhi_relay.core import (
+    CasePlan,
+    OptionKind,
+    ResolutionOption,
+    TransferLine,
+    ViolationCode,
+    plan_case,
+    verify_option,
+)
+from aushadhi_relay.core.geo import distance_km, transit_hours
 from aushadhi_relay.core.inputs import CaseInputs
 from aushadhi_relay.db.case_store import CaseStore
 from aushadhi_relay.db.inputs import load_case_inputs
@@ -89,6 +100,16 @@ WAITING_ON_PEOPLE = frozenset(
     }
 )
 _RETURNS_TO_PLANNER = (Action.REJECT, Action.MODIFY, Action.REQUEST_INFO)
+
+
+@dataclass
+class SweepReport:
+    checked: int = 0
+    reminded: list[tuple[str, int]] = field(default_factory=list)  # (case, level)
+    advanced: list[tuple[str, str]] = field(default_factory=list)  # interrupted automatic steps
+    invalidated: list[str] = field(default_factory=list)  # approved plans that no longer verify
+    reopened: list[str] = field(default_factory=list)  # escalated cases with a new option
+    errors: list[tuple[str, str]] = field(default_factory=list)
 
 
 class CaseService:
@@ -179,6 +200,20 @@ class CaseService:
         data = dict(payload or {})
         if action in _RETURNS_TO_PLANNER:
             data.setdefault("option_id", case.plan_option_id)  # remember what was turned down
+        # Who may do this comes first: a stranger's request must not trigger any checking.
+        decide(
+            case, action, actor, now, reason=reason, payload=data, rule_version=self.rule_version
+        )
+        if action is Action.CONFIRM_DISPATCH and case.state is CaseState.APPROVED:
+            stale = self._invalidate_if_stale(case, now)
+            if stale is not None:  # the world changed since approval: nothing was dispatched
+                return stale
+            data = self._dispatch_details(case, data, now)
+        if action is Action.NEW_OPTION and case.state is CaseState.ESCALATED:
+            inputs = self._load(case.recipient_id, case.medicine_id, now)
+            plan = plan_case(inputs, self._policy, credit_qty=case.credited_qty)
+            if not self._untried(case, plan):
+                raise GuardFailed("no new verified option exists yet; the evidence has not changed")
         event = decide(
             case,
             action,
@@ -291,7 +326,8 @@ class CaseService:
         if handler is None:
             raise AssertionError(f"no automatic step from {case.state}")  # pragma: no cover
         inputs = self._load(case.recipient_id, case.medicine_id, now)
-        return handler(self, case, inputs, plan_case(inputs, self._policy), actor, now)
+        plan = plan_case(inputs, self._policy, credit_qty=case.credited_qty)
+        return handler(self, case, inputs, plan, actor, now)
 
     def _step_detected(
         self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
@@ -378,13 +414,36 @@ class CaseService:
     def _step_received(
         self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
     ) -> Case:
-        return self.act(case.case_id, Action.RECONCILE, actor, now)
+        events = self._store.events(case.case_id)
+        planned = next(e for e in reversed(events) if e.action is Action.SUBMIT_PLAN).payload
+        sent = next((e for e in reversed(events) if e.action is Action.CONFIRM_DISPATCH), None)
+        got = next(e for e in reversed(events) if e.action is Action.CONFIRM_RECEIPT).payload
+        result = reconcile(
+            planned["lines"],
+            sent.payload.get("lines", planned["lines"]) if sent else planned["lines"],
+            got["lines"],
+        )
+        reason = (
+            "plan, dispatch and receipt agree"
+            if not result.discrepancies and result.status.value == "matched"
+            else f"{result.status.value}: {len(result.discrepancies)} discrepancy record(s)"
+        )
+        return self.act(
+            case.case_id, Action.RECONCILE, actor, now, reason=reason, payload=result.as_payload()
+        )
 
     def _step_reconciled(
         self, case: Case, inputs: CaseInputs, plan: CasePlan, actor: Actor, now: datetime
     ) -> Case:
         if case.received_qty is not None and case.received_qty >= case.plan_qty:
-            return self.act(case.case_id, Action.RESOLVE, actor, now)
+            remaining = max(0, case.need_qty - case.credited_qty - case.received_qty)
+            return self.act(
+                case.case_id,
+                Action.RESOLVE,
+                actor,
+                now,
+                payload={"remaining_need": remaining},
+            )
         reason = "received less than the approved quantity"
         return self.act(case.case_id, Action.RECEIPT_SHORT, actor, now, reason=reason)
 
@@ -439,6 +498,181 @@ class CaseService:
             "rule": case.approver_rule_id or "",
             "approver": case.required_approver.value if case.required_approver else "",
         }
+
+    # ------------------------------------------------------------------ execution (D-048)
+    def _plan_event(self, case_id: str) -> CaseEvent:
+        return next(
+            e for e in reversed(self._store.events(case_id)) if e.action is Action.SUBMIT_PLAN
+        )
+
+    def _approved_plan_violations(self, case: Case, now: datetime) -> list[str]:
+        """Re-verify the approved plan against today's stock with the independent verifier.
+
+        Need drifting with the calendar is not a reason to cancel a plan a person approved, so
+        over-allocation is ignored; every rule about the source's stock still applies.
+        """
+        plan = self._plan_event(case.case_id).payload
+        lines = tuple(
+            TransferLine(
+                ln["source_id"],
+                ln["batch_no"],
+                int(ln["quantity"]),
+                date.fromisoformat(ln["expiry"]),
+            )
+            for ln in plan["lines"]
+        )
+        option = ResolutionOption(
+            option_id=plan["option_id"],
+            kind=OptionKind(plan["kind"]),
+            lines=lines,
+            source_ids=tuple(plan["source_ids"]),
+            total_qty=int(plan["total_qty"]),
+            need_qty=int(plan["need_qty"]),
+            covers_need=int(plan["total_qty"]) >= int(plan["need_qty"]),
+            shortfall=0,
+            requires_verification=tuple(plan.get("requires_verification", ())),
+            max_distance_km=None,
+            est_transit_hours=None,
+            min_headroom=0,
+            tradeoffs=(),
+        )
+        inputs = self._load(case.recipient_id, case.medicine_id, now)
+        found = verify_option(option, inputs, self._policy)
+        return [
+            f"{v.code.value}: {v.message}"
+            for v in found
+            if v.code is not ViolationCode.OVER_ALLOCATION
+        ]
+
+    def _invalidate_if_stale(self, case: Case, now: datetime) -> Case | None:
+        """If the approved plan no longer verifies, record it and send the case back to planning."""
+        problems = self._approved_plan_violations(case, now)
+        if not problems:
+            return None
+        return self.act(
+            case.case_id,
+            Action.SOURCE_STOCK_INVALID,
+            SYSTEM_ACTOR,
+            now,
+            reason="stock at the source changed since approval: " + "; ".join(problems[:3]),
+            payload={"violations": problems},
+        )
+
+    def _dispatch_details(self, case: Case, data: dict[str, Any], now: datetime) -> dict[str, Any]:
+        """Fill in and check what the source reports: lines, vehicle and ETA (FR-EXE-02)."""
+        plan = self._plan_event(case.case_id).payload
+        lines = data.get("lines")
+        if lines is None:
+            lines = [
+                {
+                    "source_id": ln["source_id"],
+                    "batch_no": ln["batch_no"],
+                    "quantity": ln["quantity"],
+                }
+                for ln in plan["lines"]
+            ]
+        if not isinstance(lines, list) or not lines:
+            raise GuardFailed("dispatch lines must be a non-empty list")
+        total = 0
+        for ln in lines:
+            qty = ln.get("quantity") if isinstance(ln, dict) else None
+            if not isinstance(qty, int) or isinstance(qty, bool) or qty <= 0:
+                raise GuardFailed("dispatch quantities must be positive whole numbers")
+            if not isinstance(ln.get("batch_no"), str) or not ln["batch_no"]:
+                raise GuardFailed("every dispatch line needs a batch number")
+            total += qty
+        if data.get("eta") is None:
+            data["eta"] = (now + timedelta(hours=self._transit_hours(case))).isoformat()
+        else:
+            try:
+                eta = datetime.fromisoformat(str(data["eta"]))
+            except ValueError as exc:
+                raise GuardFailed("eta must be an ISO date and time") from exc
+            if eta.tzinfo is None:
+                raise GuardFailed("eta must carry a time zone")
+            if eta < now:
+                raise GuardFailed("the ETA is in the past")
+        return {**data, "lines": lines, "dispatched_qty": total}
+
+    def _transit_hours(self, case: Case) -> float:
+        """Slowest source's door-to-door estimate, or a day when distances are unknown."""
+        inputs = self._load(case.recipient_id, case.medicine_id, case.updated_at)
+        hours: list[float] = []
+        for sid in case.source_ids:
+            km = distance_km(inputs.recipient, inputs.facilities[sid])
+            hours.append(
+                transit_hours(km, self._policy)
+                if km is not None
+                else 24.0 * self._policy.transit_days
+            )
+        return max(hours, default=24.0)
+
+    # ------------------------------------------------------------------ the watchdog (D-048)
+    def sweep(self, now: datetime) -> SweepReport:
+        """Look at every live case once: nudge what is waiting, repair what is stuck, never decide.
+
+        Safe to run as often as you like: reminders are recorded once per level.
+        """
+        report = SweepReport()
+        for case in self._store.list_cases(live_only=True):
+            report.checked += 1
+            try:
+                with self._session.begin_nested():
+                    self._sweep_case(case, now, report)
+            except Exception as exc:  # one broken case must not blind the watchdog to the rest
+                report.errors.append((case.case_id, f"{type(exc).__name__}: {exc}"))
+        return report
+
+    def _sweep_case(self, case: Case, now: datetime, report: SweepReport) -> None:
+        if case.state not in WAITING_ON_PEOPLE:  # an automatic step was interrupted
+            before = case.state
+            case = self.advance(case.case_id, now)
+            report.advanced.append((case.case_id, f"{before.value} -> {case.state.value}"))
+        if case.state is CaseState.APPROVED:
+            stale = self._invalidate_if_stale(case, now)
+            if stale is not None:
+                report.invalidated.append(case.case_id)
+                case = self.advance(case.case_id, now)
+        if case.state is CaseState.ESCALATED:
+            inputs = self._load(case.recipient_id, case.medicine_id, now)
+            plan = plan_case(inputs, self._policy, credit_qty=case.credited_qty)
+            if self._untried(case, plan):
+                self.act(
+                    case.case_id,
+                    Action.NEW_OPTION,
+                    SYSTEM_ACTOR,
+                    now,
+                    reason="new evidence: a verified option now exists",
+                )
+                report.reopened.append(case.case_id)
+                case = self.advance(case.case_id, now)
+        events = self._store.events(case.case_id)
+        deadline = deadline_for(case, events, self._policy)
+        if deadline is None or not deadline.overdue(now):
+            return
+        level = deadline.level(now, self._policy)
+        if level <= reminders_sent(events, entered_at(events).seq):
+            return
+        late = (now - deadline.due_at).total_seconds() / 3600
+        self.annotate(
+            case.case_id,
+            Annotation(
+                SYSTEM_ACTOR,
+                {
+                    "kind": "overdue",
+                    "wait": deadline.kind.value,
+                    "level": level,
+                    "scope": deadline.scope.value,
+                    "role": deadline.role.value if deadline.role else None,
+                    "what": deadline.what,
+                    "due_at": deadline.due_at.isoformat(),
+                    "hours_late": round(late, 1),
+                },
+                reason=f"{late:.0f} h past the deadline, waiting for {deadline.what}",
+            ),
+            now,
+        )
+        report.reminded.append((case.case_id, level))
 
     def _untried(self, case: Case, plan: CasePlan) -> list[ResolutionOption]:
         """Verified options not yet put before an approver, best first."""

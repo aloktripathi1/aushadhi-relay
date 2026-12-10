@@ -115,15 +115,17 @@ def test_a_whole_case_can_be_run_from_field_chat_alone(client: TestClient) -> No
     assert short.status_code == 200
     assert short.json()["case"]["state"] == "awaiting_approval"  # short receipt replanned
 
-    (ask2,) = inbox(client, "u-wh-01")  # the warehouse option goes to the store manager
-    assert ask2["template_id"] == "approve-plan" and ask2["to_role"] == "store_manager"
-    for step, who in (("approve", "u-wh-01"), ("dispatched", "u-wh-01"), ("left", "u-wh-01")):
+    # 400 of 560 arrived and are credited: the new plan asks only for the remaining 160 (D-048)
+    (ask2,) = inbox(client, "u-chc-01")
+    assert ask2["template_id"] == "approve-plan" and "160 units" in ask2["text_en"]
+    for step, who in (("approve", "u-chc-01"), ("dispatched", "u-chc-01"), ("left", "u-chc-01")):
         (m,) = inbox(client, who)
         assert reply(client, who, m, step).status_code == 200, step
     (recv2,) = inbox(client, "u-phc-01-01")
     final = reply(client, "u-phc-01-01", recv2, "received-full")
     assert final.json()["case"]["state"] == "resolved"
-    assert final.json()["case"]["received_qty"] == 560
+    assert final.json()["case"]["received_qty"] == 160
+    assert final.json()["case"]["credited_qty"] == 400
 
     (done,) = inbox(client, "u-phc-01-01", status="info")
     assert done["template_id"] == "case-resolved" and done["choices"] == []

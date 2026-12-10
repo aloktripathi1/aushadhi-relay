@@ -6,7 +6,7 @@ net it must pass through.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from aushadhi_relay.core.assess import ShortageAssessment, assess_shortage
 from aushadhi_relay.core.eligibility import SourceAssessment, assess_source, candidate_sources
@@ -38,8 +38,17 @@ class CasePlan:
     issues: tuple[IssueCode, ...]  # recipient issues plus every source's issues
 
 
-def plan_case(inputs: CaseInputs, policy: Policy) -> CasePlan:
+def plan_case(inputs: CaseInputs, policy: Policy, *, credit_qty: int = 0) -> CasePlan:
+    """`credit_qty`: units already received in earlier, short deliveries of this case. The stock
+    of record does not show them yet, so the need is reduced by them (D-048)."""
     assessment = assess_shortage(inputs, policy)
+    if credit_qty > 0 and assessment.need_qty > 0:
+        remaining = max(0, assessment.need_qty - credit_qty)
+        assessment = replace(
+            assessment,
+            need_qty=remaining,
+            calc=f"{assessment.calc}; less {credit_qty} units already received for this case",
+        )
     root = infer_root_cause(inputs, assessment, policy)
     sources = tuple(assess_source(inputs, f, policy) for f in candidate_sources(inputs))
 

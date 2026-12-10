@@ -158,7 +158,7 @@ def test_error_codes_are_meaningful(client: TestClient) -> None:
     # reasons are mandatory when turning a plan down
     r = client.post(f"/cases/{cid}/actions", json={"action": "reject"}, headers=chc)
     assert r.status_code == 422 and "reason" in r.json()["detail"]
-    # a person cannot trigger an automatic step, even when it exists in the table
+    # two rejections exhaust the options and escalate the case
     store = login(client, "u-wh-01")
     for who, reason in ((chc, "no"), (store, "no")):
         client.post(
@@ -169,7 +169,8 @@ def test_error_codes_are_meaningful(client: TestClient) -> None:
     r = client.post(
         f"/cases/{cid}/actions", json={"action": "new_option"}, headers=login(client, "u-district")
     )
-    assert r.status_code == 403 and "automatic" in r.json()["detail"]
+    # the officer may ask the system to look again, but nothing new exists yet (D-048)
+    assert r.status_code == 422 and "no new verified option" in r.json()["detail"]
     # a malformed receipt is refused (state check first)
     r = client.post(
         f"/cases/{cid}/actions",

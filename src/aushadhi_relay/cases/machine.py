@@ -96,6 +96,24 @@ def _guard_submit_plan(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
     _need(p, "approver_rule_id", str)
 
 
+def _guard_dispatch(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
+    """Dispatch details are optional here (the service fills defaults) but never malformed."""
+    eta = p.get("eta")
+    if eta is not None:
+        try:
+            parsed = datetime.fromisoformat(str(eta))
+        except ValueError as exc:
+            raise GuardFailed("eta must be an ISO date and time") from exc
+        if parsed.tzinfo is None:
+            raise GuardFailed("eta must carry a time zone")
+    vehicle = p.get("vehicle")
+    if vehicle is not None and (not isinstance(vehicle, str) or len(vehicle) > 80):
+        raise GuardFailed("vehicle must be short text")
+    qty = p.get("dispatched_qty")
+    if qty is not None and (not isinstance(qty, int) or isinstance(qty, bool) or qty <= 0):
+        raise GuardFailed("dispatched_qty must be a positive whole number")
+
+
 def _guard_receipt(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
     lines = p.get("lines")
     if not isinstance(lines, list) or not lines:
@@ -157,7 +175,13 @@ TRANSITIONS: dict[tuple[CaseState, Action], Rule] = {
     (S.REPLANNING, A.OPTIONS_EXHAUSTED): Rule(S.ESCALATED, AUTO),
     # --- execution
     (S.APPROVED, A.CONFIRM_DISPATCH): Rule(
-        S.DISPATCHED, HUMAN, _fixed(SOURCE_ROLES), scope="source"
+        S.DISPATCHED, HUMAN, _fixed(SOURCE_ROLES), scope="source", guard=_guard_dispatch
+    ),
+    (S.APPROVED, A.TRANSPORT_UNAVAILABLE): Rule(
+        S.REPLANNING, HUMAN, _fixed(SOURCE_ROLES), scope="source", needs_reason=True
+    ),
+    (S.DISPATCHED, A.TRANSPORT_UNAVAILABLE): Rule(
+        S.REPLANNING, HUMAN, _fixed(SOURCE_ROLES), scope="source", needs_reason=True
     ),
     (S.APPROVED, A.SOURCE_STOCK_INVALID): Rule(
         S.REPLANNING,
@@ -182,7 +206,12 @@ TRANSITIONS: dict[tuple[CaseState, Action], Rule] = {
     (S.RECONCILED, A.RESOLVE): Rule(S.RESOLVED, SYS, guard=_guard_resolve),
     (S.RECONCILED, A.RECEIPT_SHORT): Rule(S.REPLANNING, SYS, guard=_guard_short),
     # --- exceptions
-    (S.ESCALATED, A.NEW_OPTION): Rule(S.PLANNING, AUTO),
+    # The officer or the watchdog may look again when evidence changes (D-048). The service
+    # refuses it unless a verified, untried option exists; the plan still goes to a human.
+    (S.PLANNING, A.OPTIONS_EXHAUSTED): Rule(S.ESCALATED, AUTO),
+    (S.ESCALATED, A.NEW_OPTION): Rule(
+        S.PLANNING, frozenset({K.HUMAN, K.SYSTEM, K.AGENT}), _fixed(frozenset({OFFICER}))
+    ),
     (S.ESCALATED, A.AUTHORISE_CLOSURE): Rule(
         S.CLOSED_UNRESOLVED, HUMAN, _fixed(frozenset({OFFICER})), needs_reason=True
     ),
@@ -303,6 +332,19 @@ def open_event(
     )
 
 
+def _cleared() -> dict[str, Any]:
+    """Fields that belong to one attempt: wiped when the case returns to planning."""
+    return {
+        "plan_option_id": None,
+        "plan_qty": 0,
+        "approved_by": None,
+        "received_qty": None,
+        "dispatched_qty": None,
+        "vehicle": None,
+        "eta": None,
+    }
+
+
 def apply(case: Case | None, event: CaseEvent) -> Case:
     """Fold one event into the case. Pure; trusts nothing about the event's consistency."""
     if event.action is Action.OPEN:
@@ -345,10 +387,19 @@ def apply(case: Case | None, event: CaseEvent) -> Case:
         )
     elif event.action is Action.APPROVE:
         changes["approved_by"] = event.actor.id
+    elif event.action is Action.CONFIRM_DISPATCH:
+        eta = p.get("eta")
+        changes.update(
+            dispatched_qty=p.get("dispatched_qty"),
+            vehicle=p.get("vehicle"),
+            eta=datetime.fromisoformat(str(eta)) if eta else None,
+        )
+    elif event.action is Action.RECEIPT_SHORT:
+        changes.update(**_cleared(), credited_qty=case.credited_qty + (case.received_qty or 0))
     elif event.action is Action.CONFIRM_RECEIPT:
         changes["received_qty"] = p["received_qty"]
     elif event.action is Action.REPLAN or event.action is Action.NEW_OPTION:
-        changes.update(plan_option_id=None, plan_qty=0, approved_by=None, received_qty=None)
+        changes.update(**_cleared())
     return case.model_copy(update=changes)
 
 

@@ -244,13 +244,13 @@ def test_readyz_says_not_ready_without_leaking_details() -> None:
 
 def test_readyz_detects_an_out_of_date_schema(engine: Engine) -> None:
     with engine.begin() as conn:
+        head = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
         conn.execute(text("UPDATE alembic_version SET version_num = '0001'"))
     try:
         ready, details = check_database(engine)
         assert not ready and details["schema"] == "out_of_date"
     finally:
         with engine.begin() as conn:
-            head = "0007"
             conn.execute(text("UPDATE alembic_version SET version_num = :v"), {"v": head})
     assert check_database(engine)[0]
 

@@ -12,7 +12,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from aushadhi_relay.domain import FacilityType, Role
+from aushadhi_relay.domain import FacilityType, Role, Urgency
 from aushadhi_relay.domain.types import DomainModel, Identifier, PosInt
 
 
@@ -38,6 +38,29 @@ class ApproverRule(DomainModel):
             and self.involves_warehouse is None
             and self.only_source_types is None
         )
+
+
+class ServiceLevels(DomainModel):
+    """How long each step may wait for a person before the system reminds and escalates.
+
+    Synthetic like every threshold (D-016). The system never acts for a person when a deadline
+    passes; it makes the wait visible to the right role (D-048).
+    """
+
+    approval_hours: dict[Urgency, PosInt]  # a plan waits for an approver
+    dispatch_hours: dict[Urgency, PosInt]  # approval until the source hands the stock over
+    verification_hours: PosInt  # a facility is asked to count its shelf
+    departure_hours: PosInt  # handed over until the vehicle leaves
+    receipt_grace_hours: PosInt  # after the ETA before a delay is raised
+    escalation_review_hours: PosInt  # an escalated case waits for the district officer
+    reminder_interval_hours: PosInt  # between a reminder and the alert to the district officer
+
+    @model_validator(mode="after")
+    def _every_urgency(self) -> Self:
+        for name in ("approval_hours", "dispatch_hours"):
+            if set(getattr(self, name)) != set(Urgency):
+                raise ValueError(f"{name} must give a value for every urgency")
+        return self
 
 
 class Policy(DomainModel):
@@ -70,6 +93,9 @@ class Policy(DomainModel):
     spike_ratio: float = Field(gt=1)  # recent use / prior use at or above this = demand spike
     order_cycle_days: PosInt  # an order is expected to cover this many days of use
     underdelivery_ratio: float = Field(gt=0, lt=1)  # received < ratio * expected = under-supply
+
+    # --- how long a person may take before the system reminds and escalates (D-048)
+    service_levels: ServiceLevels
 
     # --- who must approve (first matching rule wins; the last must match everything)
     approver_rules: tuple[ApproverRule, ...] = Field(min_length=1)
