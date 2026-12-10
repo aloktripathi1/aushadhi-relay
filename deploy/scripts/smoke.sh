@@ -15,6 +15,9 @@ step() { printf '\n== %s\n' "$*"; }
 ok() { printf '   ok   %s\n' "$*"; }
 bad() { printf '   FAIL %s\n' "$*"; FAIL=1; }
 check() { if "${@:2}" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
+# Like check, but allows up to 20 s for the proxy to answer again after a container swap, as the
+# production deploy workflow does when it polls /health. It still fails if the site never returns.
+check_wait() { local i; for i in $(seq 1 20); do "${@:2}" >/dev/null 2>&1 && { ok "$1"; return; }; sleep 1; done; bad "$1"; }
 
 # shellcheck disable=SC2329  # invoked by the EXIT trap
 cleanup() {
@@ -125,7 +128,7 @@ check "no scratch database is left behind" bash -c "docker exec aushadhi-db-1 ps
 
 step "a bad release must roll back by itself"
 if WAIT_SECONDS=40 bash deploy/scripts/apply.sh "$REPO@$bad_digest"; then bad "the bad release was accepted"; else ok "the bad release was rejected"; fi
-check "site still answers after rollback" curl -fsS "$URL/readyz"
+check_wait "site still answers after rollback" curl -fsS "$URL/readyz"
 check "release.env is back on the good image" grep -q "$good" "$WORK/data/deploy/release.env"
 check "a pre-deploy backup was taken" bash -c "ls $WORK/bucket/db/pre-deploy/relay-*.dump"
 
@@ -138,7 +141,7 @@ step "a restart keeps the data"
 compose_cmd() { bash -c '. deploy/scripts/lib.sh; compose "$@"' _ "$@"; }
 compose_cmd restart app >/dev/null 2>&1 || true
 sleep 5
-check "ready again after restart" curl -fsS "$URL/readyz"
+check_wait "ready again after restart" curl -fsS "$URL/readyz"
 check "data survived the restart" bash -c "[ \$(curl -fsS $URL/facilities -H 'authorization: Bearer $token' | jq length) -gt 5 ]"
 
 echo
