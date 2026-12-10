@@ -475,3 +475,16 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Check yourself.** Why is it wrong to adjust the fixtures until the quantity matches the expected answer, even though it would raise the pass rate?
 
+## Lesson 31. Signing in with Google proves who someone is, not what they may do
+**Authenticate, then authorise.** Google can tell us that a person controls an email address. It cannot tell us that this person may approve a transfer of medicine. So a Google account alone opens nothing: access needs a row in our own allow-list, with a role and a facility, and that row is read on every request. Switching a person off therefore works at once, even though their token is still unexpired.
+
+**The authorisation-code flow, in four guards.** The browser is sent to Google with a random `state` (so a forged callback is refused), a `nonce` (so an old token cannot be replayed) and a PKCE challenge (so a stolen code is useless without our secret verifier). We keep those three in a short-lived signed cookie, not in server memory, so there is nothing to look up and nothing to leak. The code is exchanged server-side over TLS, and the token's issuer, audience, expiry, nonce and `email_verified` are all checked before we believe it.
+
+**Keep the result out of the URL's query string.** The finished session token returns in the `#fragment`, which browsers never send to a server or write to access logs, and the page erases it from the address bar straight away.
+
+**Do not let the last key-holder lock everyone out.** The allow-list refuses to remove or demote the last active district officer, and a bootstrap list from configuration can only ever create that one role, so a fresh deployment is never stranded and never over-privileged.
+
+**Test the integration without the other party.** The Google tests run the real flow against a fake Google (`httpx.MockTransport`). It proves our checks, not Google's behaviour; that part only a real sign-in can show, and the report says so.
+
+**Check yourself.** A person leaves the district office. Their Google account still works. What stops them reaching the console, and how soon?
+

@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode
     demo_password: SecretStr | None = None  # required to sign in when demo_mode is false
     token_ttl_minutes: int = Field(default=480, gt=0)
+    # --- Google sign-in (D-051). Google proves identity; our allow-list decides the role.
+    google_client_id: str = ""
+    google_client_secret: SecretStr | None = None
+    public_base_url: str = ""  # e.g. https://13-233-1-2.sslip.io ; builds the OAuth redirect URI
+    bootstrap_admin_emails: str = ""  # comma-separated; each may sign in as a district officer
     # Synthetic data carries a fixed "now". Set this to run the app inside that moment.
     simulated_now: datetime | None = None
 
@@ -59,6 +64,20 @@ class Settings(BaseSettings):
     # Seconds between watchdog sweeps of waiting cases; 0 turns the background sweep off (D-048).
     sweep_interval_seconds: int = Field(default=0, ge=0, le=86_400)
 
+    @property
+    def google_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret and self.public_base_url)
+
+    @property
+    def password_login_enabled(self) -> bool:
+        """The shared-password login is a demo device; with Google on and demo off it is removed."""
+        return not (self.google_enabled and not self.demo_mode)
+
+    def bootstrap_admins(self) -> frozenset[str]:
+        return frozenset(
+            e.strip().lower() for e in self.bootstrap_admin_emails.split(",") if e.strip()
+        )
+
     def production_problems(self) -> list[str]:
         """Everything wrong with these settings for a public deployment (empty means fine)."""
         if self.environment != "production":
@@ -73,10 +92,19 @@ class Settings(BaseSettings):
             problems.append("DATABASE_URL still uses the development credentials")
         if self.demo_mode and self.llm_mode != "replay":
             problems.append("a public demo must use LLM_MODE=replay (it must not be able to spend)")
-        if not self.demo_mode:
+        if self.password_login_enabled and not self.demo_mode:
             pw = self.demo_password.get_secret_value() if self.demo_password else ""
             if len(pw) < 12:
                 problems.append("DEMO_PASSWORD must be at least 12 characters when DEMO_MODE=false")
+        if self.google_client_id or self.google_client_secret:
+            if not self.google_enabled:
+                problems.append(
+                    "Google sign-in needs GOOGLE_CLIENT_ID, _SECRET and PUBLIC_BASE_URL"
+                )
+            elif not self.public_base_url.startswith("https://"):
+                problems.append("PUBLIC_BASE_URL must be https:// for Google sign-in")
+        if self.google_enabled and not self.demo_mode and not self.bootstrap_admins():
+            problems.append("BOOTSTRAP_ADMIN_EMAILS must name the first administrator")
         if not self.rate_limit_enabled:
             problems.append("RATE_LIMIT_ENABLED must be true")
         if self.log_format != "json":

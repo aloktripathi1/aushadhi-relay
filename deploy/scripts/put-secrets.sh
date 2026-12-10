@@ -7,6 +7,7 @@
 #   put-secrets.sh [--region ap-south-1] [--path /aushadhi/prod]
 #                  [--demo-password]       ask for the shared sign-in password (private pilot)
 #                  [--openrouter-key]      ask for the OpenRouter key (live or record mode only)
+#                  [--google-client-secret] ask for the Google OAuth client secret (Google sign-in)
 #                  [--rotate-secret-key]   replace SECRET_KEY: everyone is signed out
 #
 # SECRET_KEY and POSTGRES_PASSWORD are generated on the first run and kept afterwards. The
@@ -15,7 +16,7 @@ set -Eeuo pipefail
 
 REGION=ap-south-1
 PARAM_PATH=/aushadhi/prod
-ASK_DEMO=0 ASK_KEY=0 ROTATE=0
+ASK_DEMO=0 ASK_KEY=0 ASK_GOOGLE=0 ROTATE=0
 AWS=${AWS_CMD:-aws}
 die() { echo "ERROR: $*" >&2; exit 1; }
 
@@ -25,8 +26,9 @@ while [ $# -gt 0 ]; do
     --path) PARAM_PATH=${2:?}; shift 2 ;;
     --demo-password) ASK_DEMO=1; shift ;;
     --openrouter-key) ASK_KEY=1; shift ;;
+    --google-client-secret) ASK_GOOGLE=1; shift ;;
     --rotate-secret-key) ROTATE=1; shift ;;
-    -h | --help) sed -n '2,15p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
@@ -69,4 +71,5 @@ generate SECRET_KEY 32
 generate POSTGRES_PASSWORD 24
 [ "$ASK_DEMO" = 0 ] || prompt DEMO_PASSWORD "Shared sign-in password (12+ characters)" 12
 [ "$ASK_KEY" = 0 ] || prompt OPENROUTER_API_KEY "OpenRouter API key (input is hidden)" 20
+[ "$ASK_GOOGLE" = 0 ] || prompt GOOGLE_CLIENT_SECRET "Google OAuth client secret (input is hidden)" 10
 echo "done. Parameters under $PARAM_PATH are encrypted with the account's default SSM key."

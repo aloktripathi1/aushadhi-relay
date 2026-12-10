@@ -126,10 +126,60 @@ The app **refuses to start** in production if the combination is unsafe (for exa
 
 Do **not** simply narrow `web_ingress_cidrs` to your office range: Let's Encrypt must reach ports 80 and 443 from the internet to issue and renew the certificate, so a narrow range works for about two months and then HTTPS breaks. A pilot is protected by the password, the lockout and the rate limits instead; if you need network-level restriction, put the site behind a DNS-01 certificate setup or an ALB first (see the scale-up path).
 
+### Google sign-in (D-051)
+
+Google proves who a person is; an allow-list in the database decides what they may do. Nobody without a grant gets in, whatever Google says. You do this in two passes because the address (`<ip>.sslip.io`) only exists after the first `terraform apply`.
+
+**Pass 1: deploy as normal** (steps in `terraform output next_steps`). The site comes up with the demo personas. Note the redirect URI Terraform prints:
+
+```bash
+terraform output -raw google_redirect_uri      # https://13-233-x-x.sslip.io/auth/google/callback
+```
+
+**Google Cloud console** (https://console.cloud.google.com, any project you own):
+
+1. *APIs & Services > OAuth consent screen*: user type **External**, app name "Aushadhi Relay", your email as support and developer contact. Scopes: only `openid`, `email`, `profile` (non-sensitive, so no Google verification is needed). Leave **Publishing status = Testing** and add every person who will sign in under **Test users** (up to 100). Move to "In production" only if you want any Google account to be able to *reach* the allow-list check.
+2. *APIs & Services > Credentials > Create credentials > OAuth client ID*: type **Web application**. Under **Authorised redirect URIs** paste the URI above, exactly. No JavaScript origins are needed.
+3. Copy the **client ID** and **client secret**.
+
+**Pass 2: give the app the settings**
+
+```bash
+# terraform.tfvars (not secret): the client ID and who is the first district officer
+google_client_id = "1234-abc.apps.googleusercontent.com"
+admin_emails     = "you@gmail.com"
+terraform apply
+
+deploy/scripts/put-secrets.sh --google-client-secret      # hidden prompt; never in Terraform state
+aws ssm put-parameter --overwrite --type SecureString --name /aushadhi/prod/app/DEMO_MODE --value false   # optional: Google only
+deploy/scripts/deploy-remote.sh --instance <id> --reconcile
+```
+
+Then open the site, choose **Continue with Google**, and sign in with the `admin_emails` account. It becomes a district officer; use **Access** in the sidebar to add everyone else with their role and facility.
+
+What changes in each mode:
+
+| `DEMO_MODE` | Google configured | Sign-in offered |
+|---|---|---|
+| true | no | one-click synthetic personas (the public demo) |
+| true | yes | personas **and** Google (Google users still need a grant) |
+| false | yes | **Google only.** The shared password is switched off, so every approval names a real person |
+| false | no | shared password (the older private-pilot mode) |
+
+The app refuses to start in production if Google is half configured, if `PUBLIC_BASE_URL` is not `https://`, or if Google is on with `DEMO_MODE=false` and no `admin_emails`.
+
+Things worth knowing:
+
+- **sslip.io**: Google accepts `https://<ip-with-dashes>.sslip.io/...` redirect URIs in testing, but this has not been exercised from the build environment. If Google refuses it, buy or borrow a domain, set `domain = "relay.example.org"` and point an A record at `terraform output public_ip`; the redirect URI follows automatically.
+- **Switching someone off** (Access > Switch off) ends their session on their next request. The district officer cannot switch off the last active district officer.
+- **Accounts are matched by verified email.** If someone's Google email changes, they lose access until re-added.
+- Failed sign-ins and every access change are in the application log (`aushadhi.auth`) with grant ids, not email addresses.
+- Rotating the OAuth client secret: create a new secret in Google, `put-secrets.sh --google-client-secret`, `--reconcile`, then delete the old one.
+
 ### Secret rotation
 
 - `SECRET_KEY`: `put-secrets.sh --rotate-secret-key`, then `--reconcile`. Everyone is signed out.
-- Demo password / OpenRouter key: run `put-secrets.sh` with the flag again, then `--reconcile`.
+- Demo password / OpenRouter key / Google client secret: run `put-secrets.sh` with the flag again, then `--reconcile`.
 - Database password: PostgreSQL stores it, so changing the parameter alone breaks the app. Change it inside the database first, then in SSM, then reconcile.
 
 ### Kill switches (fastest first)

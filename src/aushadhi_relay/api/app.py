@@ -14,6 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Any
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -24,9 +25,10 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from aushadhi_relay.agents.driver import AgentModels
 from aushadhi_relay.agents.factory import build_hooks
+from aushadhi_relay.api.accounts import install as install_accounts
 from aushadhi_relay.api.guards import GuardMiddleware, LoginGuard, SlidingWindow
 from aushadhi_relay.api.validation import Payload, Reason, ShortId
-from aushadhi_relay.auth import InvalidToken, User, issue_token, load_users, verify_token
+from aushadhi_relay.auth import Grants, InvalidToken, User, issue_token, load_users, verify_token
 from aushadhi_relay.cases import (
     TRANSITIONS,
     Action,
@@ -97,6 +99,7 @@ def create_app(
     *,
     policy: Policy | None = None,
     clock: Clock | None = None,
+    http: Callable[[], httpx.Client] | None = None,
 ) -> FastAPI:
     problems = settings.production_problems()
     if problems:
@@ -110,8 +113,14 @@ def create_app(
         secret = b"development-only-secret"  # demo personas carry no real authority
     else:
         raise RuntimeError("SECRET_KEY must be set when DEMO_MODE is off")
-    if not settings.demo_mode and settings.demo_password is None:
+    if (
+        settings.password_login_enabled
+        and not settings.demo_mode
+        and settings.demo_password is None
+    ):
         raise RuntimeError("DEMO_PASSWORD must be set when DEMO_MODE is off")
+    if settings.google_enabled and settings.secret_key is None:
+        raise RuntimeError("SECRET_KEY must be set for Google sign-in")
 
     def now() -> datetime:
         if clock is not None:
@@ -195,6 +204,9 @@ def create_app(
         except InvalidToken as exc:
             raise HTTPException(401, f"invalid session: {exc}") from exc
         user = users.get(user_id)
+        if user is None and settings.google_enabled:
+            with factory() as session:  # a person who was switched off loses access at once
+                user = Grants(session).active_user(user_id)
         if user is None:
             raise HTTPException(401, "unknown user")
         request.state.user_id = user.id
@@ -351,6 +363,8 @@ def create_app(
 
     @app.post("/auth/login")
     def login(body: LoginBody, request: Request) -> Any:
+        if not settings.password_login_enabled:
+            raise HTTPException(404, "password sign-in is switched off; use Google")
         ip = request.state.client_ip
         wait = login_guard.retry_after(ip, body.user_id)
         if wait:
@@ -373,6 +387,16 @@ def create_app(
             login_guard.succeeded(ip, body.user_id)
         ttl = timedelta(minutes=settings.token_ttl_minutes)
         return {"token": issue_token(secret, user.id, now(), ttl), "user": user}
+
+    install_accounts(
+        app,
+        settings=settings,
+        secret=secret,
+        now=now,
+        factory=factory,
+        current_user=current_user,
+        http=http,
+    )
 
     # ------------------------------------------------------------------ signed-in endpoints
     @app.get("/auth/me")

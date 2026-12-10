@@ -60,7 +60,7 @@ const I18N = {
     "Detected": "पहचान", "Investigate": "जाँच", "Sources": "स्रोत", "Plan": "योजना", "Approval": "स्वीकृति", "Dispatch": "रवानगी",
     "In transit": "रास्ते में", "Received": "प्राप्त", "Resolved": "समाधान", "synthetic data": "कृत्रिम डेटा",
     "Availability": "उपलब्धता", "Reports": "रिपोर्ट", "Waiting on": "प्रतीक्षा में", "overdue": "देरी", "Guided demo": "निर्देशित डेमो",
-    "Verify": "जाँच", "Approve": "स्वीकृति", "Move stock": "स्टॉक भेजना", "Escalated": "बढ़ाया गया", "Planning": "योजना बन रही है",
+    "Verify": "जाँच", "Work": "काम", "Insight": "जानकारी", "Admin": "प्रशासन", "Access": "पहुँच", "Approve": "स्वीकृति", "Move stock": "स्टॉक भेजना", "Escalated": "बढ़ाया गया", "Planning": "योजना बन रही है",
   },
 };
 const ACTION_HI = {
@@ -152,14 +152,20 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
 }
 
 // ---------------------------------------------------------------- shell
+const initials = (name) => String(name || "?").split(/[,(]/)[0].trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
+const shortName = (name) => String(name || "").split(/[,(]/)[0].trim();
 function renderWho() {
   const w = $("#who");
   w.replaceChildren();
   const lang = h("div", { class: "lang", role: "group", "aria-label": "Language" },
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
       h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
-  w.append(...(state.user ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
-    lang, ...(state.user ? [h("span", { class: "small hide-sm" }, state.user.name), h("button", { class: "btn ghost", onclick: signOut }, t("Sign out"))] : []));
+  const u = state.user;
+  w.append(...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
+    lang,
+    ...(u ? [h("div", { class: "me hide-sm", title: u.name }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(u.name)),
+      h("div", {}, h("div", { class: "who-name" }, shortName(u.name)), h("div", { class: "who-role" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
+      h("button", { class: "btn ghost", onclick: signOut }, t("Sign out"))] : []));
 }
 
 function renderCrumb(parts) {
@@ -192,10 +198,18 @@ function renderTabs(counts = {}) {
   nav.hidden = !state.user;
   nav.replaceChildren();
   if (!state.user) return;
-  const tabs = [["overview", "Overview", "home"], ["inbox", "Inbox", "inbox"], ["cases", "All cases", "list"], ["availability", "Availability", "map"], ...(state.user.role === "facility_incharge" ? [] : [["reports", "Reports", "chart"]]), ["chat", "Field Chat", "chat"], ["report", "Report a shortage", "plus"]];
-  for (const [id, label, ic] of tabs) {
-    nav.append(h("button", { "aria-current": state.tab === id ? "page" : null, onclick: () => go(id) }, h("span", { class: "row", style: "gap:10px" }, icon(ic), t(label)),
-      counts[id] ? h("span", { class: "count" }, counts[id]) : null));
+  const officer = state.user.role === "district_officer" && state.authConfig && state.authConfig.google;
+  const groups = [
+    ["Work", [["inbox", "Inbox", "inbox"], ["cases", "All cases", "list"], ["report", "Report a shortage", "plus"], ["chat", "Field Chat", "chat"]]],
+    ["Insight", [["overview", "Overview", "home"], ["availability", "Availability", "map"], ...(state.user.role === "facility_incharge" ? [] : [["reports", "Reports", "chart"]])]],
+    ...(officer ? [["Admin", [["access", "Access", "shield"]]]] : []),
+  ];
+  for (const [label, tabs] of groups) {
+    nav.append(h("div", { class: "navlabel" }, t(label)));
+    for (const [id, name, ic] of tabs) {
+      nav.append(h("button", { "aria-current": state.tab === id && !state.caseId ? "page" : null, onclick: () => go(id) }, h("span", { class: "row", style: "gap:10px" }, icon(ic), t(name)),
+        counts[id] ? h("span", { class: "count" }, counts[id]) : null));
+    }
   }
 }
 
@@ -204,6 +218,7 @@ async function render() {
   renderWho();
   document.documentElement.lang = state.lang;
   const app = $("#app");
+  $("#shell").classList.toggle("anon", !state.token);
   try {
     if (!state.health) state.health = await api("/health").catch(() => null);
     renderAgentStatus();
@@ -213,6 +228,7 @@ async function render() {
     $("#foot-badge").textContent = t("synthetic data");
     if (!state.token) { renderCrumb(["Sign in"]); await renderLogin(app); return; }
     if (!state.user) state.user = await api("/auth/me");
+    if (!state.authConfig) state.authConfig = await api("/auth/config").catch(() => null);
     if (!Object.keys(state.facilities).length) {
       for (const f of await api("/facilities")) state.facilities[f.id] = f;
       for (const m of await api("/medicines")) state.medicines[m.id] = m;
@@ -227,30 +243,58 @@ async function render() {
     else if (state.tab === "availability") { renderCrumb([t("Availability")]); await renderAvailability(app); }
     else if (state.tab === "reports") { renderCrumb([t("Reports")]); await renderReports(app); }
     else if (state.tab === "chat") { renderCrumb([t("Field Chat")]); renderChat(app, chat); }
+    else if (state.tab === "access") { renderCrumb([t("Access")]); await renderAccess(app); }
     else { renderCrumb([t("Report a shortage")]); renderReport(app); }
     state.timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open], .running") && !document.activeElement?.matches("input, textarea, select")) render(); }, 20000);
   } catch (e) { app.replaceChildren(err(e)); }
 }
 
 // ---------------------------------------------------------------- sign in
+const AUTH_ERRORS = {
+  not_granted: "This Google account has not been given access yet. Ask your district officer to add it, then sign in again.",
+  google_denied: "Sign-in was cancelled. Nothing was changed.",
+  email_unverified: "Google has not verified this email address, so it cannot be used here.",
+  flow_missing: "That sign-in did not start in this browser or has expired. Please start again.",
+  flow_expired: "That sign-in took too long. Please start again.",
+  flow_invalid: "That sign-in could not be checked. Please start again.",
+  state_mismatch: "That sign-in could not be checked. Please start again.",
+  default: "Google sign-in could not be completed. Please try again; if it keeps happening, tell your administrator.",
+};
+const googleG = () => s("svg", { viewBox: "0 0 18 18", width: 20, height: 20, "aria-hidden": "true" },
+  s("path", { fill: "#4285F4", d: "M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" }),
+  s("path", { fill: "#34A853", d: "M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" }),
+  s("path", { fill: "#FBBC05", d: "M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" }),
+  s("path", { fill: "#EA4335", d: "M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" }));
+
 async function renderLogin(app) {
-  const personas = await api("/auth/personas").catch(() => null);
+  const cfg = state.authConfig = await api("/auth/config").catch(() => ({ demo: true, google: false, password: false }));
+  const personas = cfg.demo ? await api("/auth/personas").catch(() => null) : null;
   const a = state.health && state.health.agents;
-  app.replaceChildren(h("div", { class: "hero" },
-    h("h1", {}, "Medicine shortages, caught early and fixed by people."),
-    h("p", { class: "lede" }, "Aushadhi Relay watches stock in a district's public health facilities, works out why a shortage is happening, and proposes a transfer plan. An officer with the right authority approves every transfer."),
-    h("div", { class: "steps3" },
-      h("div", { class: "step3 a" }, h("div", { class: "n" }, "1"), h("strong", {}, "AI proposes"), h("p", { class: "small muted" }, "Agents investigate the cause, read field notes and pick the best option from the verified list.")),
-      h("div", { class: "step3 b" }, h("div", { class: "n" }, "2"), h("strong", {}, "Code verifies"), h("p", { class: "small muted" }, "Quantities, expiry, eligibility and approver rules are computed by deterministic code and re-checked independently.")),
-      h("div", { class: "step3 c" }, h("div", { class: "n" }, "3"), h("strong", {}, "A human approves"), h("p", { class: "small muted" }, "Nothing moves until a named person with authority approves. Agents cannot approve, dispatch or close."))),
-    h("div", { class: "card" },
-      h("div", { class: "card-head" }, h("h2", {}, personas ? t("Choose a demo role") : "Sign in"),
+  const problem = state.authError ? (AUTH_ERRORS[state.authError] || AUTH_ERRORS.default) : null;
+  state.authError = null;
+  const step = (n, title, body) => h("li", {}, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), body));
+  app.replaceChildren(h("div", { class: "auth" },
+    h("section", { class: "auth-brand", "aria-label": "About" },
+      h("div", { class: "tag" }, h("span", { class: "logo", "aria-hidden": "true" }, icon("shield")), "Aushadhi Relay"),
+      h("h1", {}, state.lang === "hi" ? "दवा की कमी जल्दी पकड़ें, फ़ैसला इंसान का।" : "Medicine shortages, caught early and decided by people."),
+      h("p", {}, "Watches stock across a district's public health facilities, works out why a shortage is happening and proposes a transfer plan. An officer with the right authority approves every transfer."),
+      h("ul", { class: "trust" },
+        step("1", "AI proposes", " Agents investigate the cause and choose among options the rules already verified."),
+        step("2", "Code verifies", " Quantities, expiry, eligibility and approver rules come from deterministic code."),
+        step("3", "A person approves", " Nothing moves until a named person approves. Agents cannot approve, dispatch or close."))),
+    h("section", { class: "auth-panel", "aria-label": "Sign in" },
+      h("div", { class: "card-head", style: "margin:0" }, h("h2", {}, t(personas && !cfg.google ? "Choose a demo role" : "Sign in")),
         a ? h("span", { class: "badge " + (a.enabled ? "ai" : "") }, a.enabled ? "AI agents on · " + a.mode : "AI agents off") : null),
-      h("p", { class: "small muted" }, "All people, facilities and stock here are invented."),
-      personas
-        ? h("div", { class: "personas" }, personas.map((p) => h("button", { class: "persona", onclick: () => signIn(p.id) },
-          h("strong", {}, p.name), h("div", { class: "small muted" }, human(p.role) + (p.facility_id ? " · " + p.facility_id : " · district")))))
-        : passwordForm())));
+      problem ? h("div", { class: "error", role: "alert" }, problem) : null,
+      cfg.google ? h("a", { class: "btn-google", href: "/auth/google/start" }, googleG(), "Continue with Google") : null,
+      cfg.google ? h("p", { class: "auth-note" }, "Use the Google account your district officer added. Google confirms who you are; what you may do is set by your administrator.") : null,
+      cfg.google && (personas || cfg.password) ? h("div", { class: "divider" }, "or") : null,
+      personas ? h("div", { class: "personas" }, personas.map((p) => h("button", { class: "persona", onclick: () => signIn(p.id) },
+        h("span", { class: "avatar", "aria-hidden": "true" }, initials(p.name)),
+        h("span", {}, h("strong", {}, shortName(p.name)), h("div", { class: "small muted" }, human(p.role) + (p.facility_id ? " · " + p.facility_id : " · district")))))) : null,
+      personas ? h("p", { class: "auth-note" }, "Demo only: all people, facilities and stock here are invented.") : null,
+      cfg.password && !personas ? passwordForm() : null,
+      !cfg.google && !personas && !cfg.password ? h("p", { class: "muted" }, "Sign-in is not configured.") : null)));
 }
 function passwordForm() {
   const id = h("input", { placeholder: "user id", required: true, "aria-label": "User id" }), pw = h("input", { type: "password", placeholder: "password", "aria-label": "Password" });
@@ -261,6 +305,47 @@ async function signIn(userId, password) {
     const r = await api("/auth/login", { method: "POST", body: { user_id: userId, password } });
     state.token = r.token; sessionStorage.setItem("token", r.token); state.user = r.user; state.tab = "inbox"; state.caseId = null; render();
   } catch (e) { $("#app").prepend(err(e)); }
+}
+
+// Google sends the browser back to /ui/#token=... or #auth_error=...; the fragment never reaches a server or a log.
+(function takeSignInResult() {
+  const frag = new URLSearchParams(location.hash.slice(1));
+  if (frag.get("token")) { state.token = frag.get("token"); sessionStorage.setItem("token", state.token); state.tab = "inbox"; }
+  if (frag.get("auth_error")) state.authError = frag.get("auth_error");
+  if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+})();
+
+// ---------------------------------------------------------------- access (district officer, Google sign-in only)
+async function renderAccess(app) {
+  app.replaceChildren(skeleton(3));
+  const grants = await api("/admin/access");
+  const ROLES = ["facility_incharge", "chc_medical_officer", "store_manager", "district_officer"];
+  const email = h("input", { type: "email", required: true, placeholder: "name@example.org", autocomplete: "off" });
+  const name = h("input", { placeholder: "Full name", maxlength: 200 });
+  const role = h("select", {}, ROLES.map((r) => h("option", { value: r }, human(r))));
+  const fac = h("select", {}, Object.values(state.facilities).sort((x, y) => x.name.localeCompare(y.name)).map((f) => h("option", { value: f.id }, fname(f.id))));
+  const sync = () => { fac.disabled = role.value === "district_officer"; };
+  role.addEventListener("change", sync); sync();
+  const save = async (body, done) => {
+    try { await api("/admin/access", { method: "PUT", body }); toast(done); render(); } catch (e) { toast(e.message); }
+  };
+  const form = h("form", { class: "access-form", onsubmit: (e) => { e.preventDefault(); save({ email: email.value, name: name.value, role: role.value, facility_id: role.value === "district_officer" ? null : fac.value }, "Access saved"); } },
+    h("label", {}, "Google email", email), h("label", {}, "Name", name), h("label", {}, "Role", role), h("label", {}, "Facility", fac),
+    h("button", { class: "btn primary" }, "Add person"));
+  const rows = grants.map((g) => h("tr", { class: g.active ? "" : "off" },
+    h("td", {}, h("strong", {}, g.name), h("div", { class: "tiny muted" }, g.email)),
+    h("td", {}, h("span", { class: "role-pill" }, human(g.role))),
+    h("td", {}, g.facility_id ? fname(g.facility_id) : "District"),
+    h("td", { class: "small muted" }, g.last_login_at ? ago(g.last_login_at) : "never"),
+    h("td", {}, h("span", { class: "chip " + (g.active ? "state-resolved" : "") }, g.active ? "Active" : "Switched off")),
+    h("td", {}, h("button", { class: "btn ghost", onclick: () => save({ email: g.email, name: g.name, role: g.role, facility_id: g.facility_id, active: !g.active }, g.active ? "Access switched off" : "Access restored") }, g.active ? "Switch off" : "Restore"))));
+  app.replaceChildren(
+    h("h1", {}, "Access"),
+    h("p", { class: "muted" }, "Who may sign in with Google, and what each person may do. Approval authority comes from the role you give here, so add people carefully."),
+    h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Add or change a person")), form,
+      h("p", { class: "tiny muted" }, "Saving an email that is already listed changes that person's role. Anyone not listed cannot get in, whatever Google says.")),
+    h("div", { class: "card", style: "overflow-x:auto" }, h("div", { class: "card-head" }, h("h2", {}, "People with access"), h("span", { class: "tiny muted" }, grants.length + " listed")),
+      h("table", {}, h("thead", {}, h("tr", {}, ["Person", "Role", "Facility", "Last sign-in", "Status", ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows))));
 }
 
 // ---------------------------------------------------------------- overview

@@ -136,3 +136,23 @@ variable "github_environment" {
   type        = string
   default     = "production"
 }
+
+variable "google_client_id" {
+  description = "Google OAuth client ID (ends in .apps.googleusercontent.com). Empty leaves Google sign-in off. Not secret; the client secret goes in with put-secrets.sh."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.google_client_id == "" || can(regex("^[0-9A-Za-z._-]+\\.apps\\.googleusercontent\\.com$", var.google_client_id))
+    error_message = "That does not look like a Google OAuth client ID."
+  }
+}
+
+variable "admin_emails" {
+  description = "Comma-separated Google emails allowed to sign in as the first district officer(s). Required when Google sign-in is on and DEMO_MODE is false."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.admin_emails == "" || can(regex("^[^\\s,@]+@[^\\s,@]+(,[^\\s,@]+@[^\\s,@]+)*$", var.admin_emails))
+    error_message = "Use plain comma-separated email addresses, no spaces."
+  }
+}

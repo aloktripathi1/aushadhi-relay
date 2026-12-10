@@ -34,6 +34,7 @@ CSP = (
     "img-src 'self' data:; connect-src 'self'; font-src 'self'; base-uri 'none'; "
     "form-action 'self'; frame-ancestors 'none'; object-src 'none'"
 )
+_OAUTH_PATHS = frozenset({"/auth/google/start", "/auth/google/callback"})
 SECURITY_HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
@@ -212,6 +213,8 @@ class GuardMiddleware(BaseHTTPMiddleware):
             return None
         s = self.settings
         checks = [("all", ip, s.rate_limit_per_minute, "requests")]
+        if path in _OAUTH_PATHS:
+            checks.append(("login", ip, s.rate_limit_login_per_minute, "sign-in attempts"))
         if request.method == "POST":
             checks.append(("write", ip, s.rate_limit_write_per_minute, "changes"))
             if path == "/auth/login":

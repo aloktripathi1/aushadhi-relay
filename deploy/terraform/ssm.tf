@@ -34,3 +34,26 @@ resource "aws_ssm_parameter" "app" {
     ignore_changes = [value]
   }
 }
+
+# Google sign-in (D-051). The client ID and the first administrator's email are not secret, so
+# they live here; the client SECRET is created by put-secrets.sh --google-client-secret.
+# PUBLIC_BASE_URL always follows the site address so the OAuth redirect URI cannot drift from it.
+resource "aws_ssm_parameter" "public_base_url" {
+  name  = "${local.param_path}/app/PUBLIC_BASE_URL"
+  type  = "SecureString"
+  value = "https://${local.site_address}"
+}
+
+resource "aws_ssm_parameter" "google_client_id" {
+  count = var.google_client_id != "" ? 1 : 0
+  name  = "${local.param_path}/app/GOOGLE_CLIENT_ID"
+  type  = "SecureString"
+  value = var.google_client_id
+}
+
+resource "aws_ssm_parameter" "bootstrap_admin_emails" {
+  count = var.admin_emails != "" ? 1 : 0
+  name  = "${local.param_path}/app/BOOTSTRAP_ADMIN_EMAILS"
+  type  = "SecureString"
+  value = var.admin_emails
+}

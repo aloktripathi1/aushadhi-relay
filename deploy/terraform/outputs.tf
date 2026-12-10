@@ -12,6 +12,11 @@ output "site_url" {
   value = "https://${local.site_address}"
 }
 
+output "google_redirect_uri" {
+  description = "Paste this into the Google OAuth client's Authorised redirect URIs (exactly)."
+  value       = "https://${local.site_address}/auth/google/callback"
+}
+
 output "backup_bucket" {
   value = aws_s3_bucket.backups.bucket
 }
@@ -41,5 +46,7 @@ output "next_steps" {
          aws ssm start-session --target ${aws_instance.app.id}   (then: sudo tail /var/log/aushadhi-bootstrap.log)
     4. Deploy a release:     deploy/scripts/deploy-remote.sh --instance ${aws_instance.app.id} --region ${var.region} --sha <commit> --image <repo@sha256:digest>
     5. Open ${"https://${local.site_address}"}
+    6. Google sign-in (optional): see docs/08-deployment.md. Redirect URI to register:
+         https://${local.site_address}/auth/google/callback
   EOT
 }

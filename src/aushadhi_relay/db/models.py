@@ -326,3 +326,34 @@ class FieldNoteRow(_ProvenanceMixin, Base):
     written_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     author: Mapped[str] = mapped_column(String(120))
     text: Mapped[str] = mapped_column(Text)
+
+
+class AccessGrantRow(Base):
+    """Who may sign in with Google and in which role (D-051). No row means no access.
+
+    There is deliberately no foreign key to `facility`: the facility list is reloaded on
+    development databases and must never take the allow-list with it.
+    """
+
+    __tablename__ = "access_grant"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('facility_incharge', 'chc_medical_officer', 'store_manager', "
+            "'district_officer')",
+            name="ck_grant_role",
+        ),
+        CheckConstraint("email = lower(email) AND email LIKE '%_@_%'", name="ck_grant_email"),
+        Index("ux_grant_email", "email", unique=True),
+    )
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(320))
+    name: Mapped[str] = mapped_column(String(200))
+    role: Mapped[str] = mapped_column(String(32))
+    facility_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    created_by: Mapped[str] = mapped_column(String(320))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[str] = mapped_column(String(320))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

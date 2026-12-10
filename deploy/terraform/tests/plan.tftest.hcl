@@ -164,3 +164,40 @@ run "bad_domain_is_rejected" {
   }
   expect_failures = [var.domain]
 }
+
+run "google_sign_in_is_off_until_a_client_id_is_given_and_always_follows_the_site_address" {
+  command = plan
+  variables {
+    domain = "relay.example.org"
+  }
+
+  assert {
+    condition     = length(aws_ssm_parameter.google_client_id) == 0 && length(aws_ssm_parameter.bootstrap_admin_emails) == 0
+    error_message = "Google settings must be absent by default"
+  }
+  assert {
+    condition     = aws_ssm_parameter.public_base_url.value == "https://relay.example.org"
+    error_message = "PUBLIC_BASE_URL must follow the site address"
+  }
+}
+
+run "google_sign_in_settings_are_stored_when_given" {
+  command = plan
+  variables {
+    google_client_id = "1234-abc.apps.googleusercontent.com"
+    admin_emails     = "boss@example.org,deputy@example.org"
+  }
+
+  assert {
+    condition     = length(aws_ssm_parameter.google_client_id) == 1 && length(aws_ssm_parameter.bootstrap_admin_emails) == 1
+    error_message = "the client id and admin emails should reach SSM"
+  }
+}
+
+run "a_malformed_client_id_or_admin_list_is_rejected" {
+  command = plan
+  variables {
+    google_client_id = "not-a-google-id"
+  }
+  expect_failures = [var.google_client_id]
+}
