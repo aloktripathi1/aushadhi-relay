@@ -61,9 +61,13 @@ try {
     const mine = page.locator(".actions button, .card button.btn.primary").filter({ hasText: /Approve|Confirm|Mark|Acknowledge|I have|Received|Yes|Dispatch|Confirm receipt|Stock is|Confirm stock/i });
     if (await mine.count()) {
       const label = (await mine.first().innerText()).trim();
+      // Remember the button: the console re-renders after an action, and clicking the stale one
+      // again would (correctly) be refused with a 409, so wait for it to leave before the next look.
+      const clicked = await mine.first().elementHandle();
       await mine.first().click(); await settle();
       const dlg = page.locator("dialog[open]");
       if (await dlg.count()) { const ack = dlg.locator("input[type=checkbox]"); if (await ack.count()) await ack.check(); const ta = dlg.locator("textarea"); if (await ta.count()) await ta.fill("e2e check"); await dlg.getByRole("button", { name: /Confirm|Submit|Send|OK|Save/i }).last().click(); await settle(); }
+      await page.waitForFunction((el) => !el.isConnected, clicked, { timeout: 15000 });
       log(`acted: ${label}`);
       continue;
     }
