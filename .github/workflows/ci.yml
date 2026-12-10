@@ -17,7 +17,8 @@ env:
 jobs:
   check:
     name: Lint, types, tests
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is now 26.04, which has no postgresql-client-16 package.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
