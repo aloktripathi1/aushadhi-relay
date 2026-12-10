@@ -10,6 +10,7 @@ import math
 from collections import defaultdict
 from dataclasses import replace
 from datetime import timedelta
+from fractions import Fraction
 
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -63,7 +64,9 @@ def check_plan_independently(world: World, plan: CasePlan) -> None:
                 and (c.until is None or c.until > world.now)
             )
             use = avg_daily_use(world, src, med.id, POLICY.consumption_window_days)
-            protected = math.ceil(use * POLICY.protect_days[types[src]])
+            # Round up the exact ratio, never the float: 3600 / 56 * 14 is 900.0000000000001.
+            exact = Fraction(use).limit_denominator(POLICY.consumption_window_days)
+            protected = math.ceil(exact * POLICY.protect_days[types[src]])
             # THE safety property: a transfer never pushes a source below what it must keep.
             assert usable - qty >= committed + protected, (src, usable, qty, committed, protected)
 
