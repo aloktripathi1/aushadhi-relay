@@ -111,6 +111,13 @@ locals {
   ) : ""
 }
 
+locals {
+  github_trusted_subjects = compact([
+    "repo:${var.github_repo}:environment:${var.github_environment}",
+    var.github_oidc_subject_prefix == "" ? "" : "${var.github_oidc_subject_prefix}:environment:${var.github_environment}",
+  ])
+}
+
 data "aws_iam_policy_document" "github_trust" {
   count = var.enable_github_deploy ? 1 : 0
   statement {
@@ -127,7 +134,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:environment:${var.github_environment}"]
+      values   = local.github_trusted_subjects
     }
   }
 }

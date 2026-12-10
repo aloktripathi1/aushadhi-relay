@@ -131,6 +131,16 @@ variable "github_repo" {
   default = "aloktripathi1/aushadhi-relay"
 }
 
+variable "github_oidc_subject_prefix" {
+  description = "GitHub now issues an immutable OIDC subject for new repositories, e.g. repo:owner@123/name@456. Set it to that prefix (see: gh api repos/OWNER/REPO/actions/oidc/customization/sub) and the deploy role trusts it as well as the name-based form. Empty keeps the name-based form only."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.github_oidc_subject_prefix == "" || can(regex("^repo:[0-9A-Za-z._-]+@[0-9]+/[0-9A-Za-z._-]+@[0-9]+$", var.github_oidc_subject_prefix))
+    error_message = "Expected the form repo:owner@<owner id>/name@<repo id>."
+  }
+}
+
 variable "github_environment" {
   description = "GitHub Environment whose required reviewers must approve a deploy."
   type        = string

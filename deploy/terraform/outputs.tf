@@ -50,3 +50,8 @@ output "next_steps" {
          https://${local.site_address}/auth/google/callback
   EOT
 }
+
+output "github_trusted_subjects" {
+  description = "The GitHub OIDC subjects the deploy role accepts (each pinned to one environment)."
+  value       = var.enable_github_deploy ? local.github_trusted_subjects : []
+}

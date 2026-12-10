@@ -136,6 +136,27 @@ run "github_deploy_is_scoped_to_one_environment_when_enabled" {
   }
 }
 
+run "github_deploy_trusts_the_immutable_subject_for_the_one_environment_when_given" {
+  command = plan
+  variables {
+    enable_github_deploy       = true
+    github_oidc_subject_prefix = "repo:aloktripathi1@142301030/aushadhi-relay@1485341661"
+  }
+
+  assert {
+    condition     = toset(output.github_trusted_subjects) == toset(["repo:aloktripathi1/aushadhi-relay:environment:production", "repo:aloktripathi1@142301030/aushadhi-relay@1485341661:environment:production"])
+    error_message = "both subject forms should be trusted, each pinned to the production environment"
+  }
+}
+
+run "a_malformed_immutable_subject_is_rejected" {
+  command = plan
+  variables {
+    github_oidc_subject_prefix = "repo:*"
+  }
+  expect_failures = [var.github_oidc_subject_prefix]
+}
+
 run "security_services_can_be_switched_off_for_an_account_that_has_them" {
   command = plan
   variables {
