@@ -447,3 +447,19 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 **Say what you did not measure.** The oracle shares the author and the spec, and the live agent scores are not run yet. Write that next to the result.
 
 **Check yourself.** Why is a fixed "hidden" list not hidden for long, and what two things make this suite different?
+
+
+## Lesson 29. Cases that cannot stall silently: deadlines, a watchdog and a simulated field
+**"Waiting" is a state with an owner and a clock, or it is a bug.** A workflow that waits for a person and has no deadline fails in the quietest possible way: nothing happens, nothing errors, and a clinic stays out of medicine. So every waiting state here has a named role and a due time, computed by one pure function of the case, its events and the policy (`cases/deadlines.py`). If a state has no owner, the system must be the one moving it.
+
+**A watchdog nags; it never decides.** The sweep reminds the person who owes the next step, then alerts the district officer, and records each level once. It does not approve, dispatch or reassign. Making the timer powerful enough to "fix" a stall would put an automatic decision where the rules say a human decides.
+
+**Re-check what you approved.** Approval is a moment; stock keeps moving. The approved plan is verified again at dispatch and at every sweep, by the independent verifier. If the source's stock went bad in between, the system sends the case back to replanning, and a human approves the new plan.
+
+**Test failure by playing the field.** Hand-written failure tests cover the failures you thought of. A seeded simulator plays facilities that are slow, refuse, lose the truck or deliver the wrong batch, against the real service and database with an injected clock, and checks a list of invariants after every step (replay equals stored state, humans did every human-only action, no wait without a deadline, no overdue wait without a reminder). Every run replays from its seed.
+
+**Mutation checks keep the invariants honest.** Two tests switch off the watchdog and the pre-dispatch re-check and require the simulator to fail. One earlier patch to add an invariant silently did not apply; only the mutation check showed it.
+
+**Authorise first, validate second.** Two of our own tests showed a stranger getting a validation error, or triggering a re-check, before being refused. Order matters: who you are comes before what you sent.
+
+**Check yourself.** Why does the watchdog only record reminders, and what would break if it replanned a late delivery by itself?

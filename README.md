@@ -55,8 +55,9 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 | **Hidden suite:** a fresh-seed generator of boundary and edge cases, scored by an independent exact-arithmetic oracle (26,000 cases across 40 seeds: 0 disagreements after fixing the 103 it first found), plus attack cases built to break the agents (live agent scores not yet run) | `make hidden`, [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) |
 | Eleven hand-written worked examples (`s01`-`s11`): fixtures, demo and recorded replays; **not** used as the measure of quality | `make eval-agents` (replay) |
 | Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
+| Field simulator: seeded fault scripts (silent approver, rejection, stale source, no vehicle, lost load, short, over and wrong-batch receipts, ...) against the real service and database, with invariants checked after every step and mutation checks proving they can fail (free) | `tests/test_field_simulation.py`, D-048 |
 | Chaos tests: 40 seeded fault scripts against the safety invariants, under both loop engines (free) | `tests/test_agent_chaos.py`, `tests/test_agent_graph.py` |
-| Test suite: 979 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
+| Test suite: 1,112 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
 | Deployment rehearsal: the real deploy scripts run against a local registry and compose stack (deploy by digest, bad release rolls back, backup then restore) plus Terraform validation, mocked plan tests and a security scan, on every push | `deploy/scripts/smoke.sh`, CI `infra` and `docker` jobs |
 
 ## Quick start
@@ -79,6 +80,7 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 | `make eval` | score the rules-only baseline against the answer keys (no LLM) |
 | `make eval-agents` | score the agents from recorded cassettes (free, deterministic) |
 | `uv run python -m aushadhi_relay.evals stress --suite generated\|attacks --max-spend 0.9` | the stress suites (live; costs cents; `--max-spend` caps total ledger spend) |
+| `make e2e` | drive the web console through the whole demo case in a headless browser (needs node + Playwright; skipped without them) |
 | `make seed [SCENARIO=...]`, `make run` | load a scenario, start the API and console |
 | `deploy/scripts/smoke.sh` | rehearse a production deploy locally with Docker (build, deploy by digest, rollback, backup, restore) |
 
@@ -100,7 +102,7 @@ More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decis
 
 ## Status
 
-**Phase: Build. M1-M4 complete; M5 (execution and exceptions) in progress; deployment engineering (M8) is written and rehearsed locally but not yet applied to an AWS account.** What exists: a hardened container image, a production Docker Compose stack with TLS, Terraform for AWS (one instance in Mumbai, encrypted storage, backups, alarms, audit), and CI/CD that builds, scans and signs the image and deploys it by digest after a human approval. What is left: **you** run `terraform apply` and the first deploy ([docs/08-deployment.md](docs/08-deployment.md)); the demo video; and real-world validation, which needs real data and a pilot partner that this repository does not have.
+**Phase: Build. M1-M6 complete (execution and exceptions; product console and reporting); M7 (evaluation and pilot readiness) is next; deployment engineering (M8) is written and rehearsed locally but not yet applied to an AWS account.** What exists: a hardened container image, a production Docker Compose stack with TLS, Terraform for AWS (one instance in Mumbai, encrypted storage, backups, alarms, audit), and CI/CD that builds, scans and signs the image and deploys it by digest after a human approval. What is left: **you** run `terraform apply` and the first deploy ([docs/08-deployment.md](docs/08-deployment.md)); the demo video; and real-world validation, which needs real data and a pilot partner that this repository does not have.
 
 ## Limits you should know about
 

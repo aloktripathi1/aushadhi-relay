@@ -227,3 +227,14 @@ dialog.palette { width: 560px; padding: 0; overflow: hidden; margin-top: 12vh; }
 
 .stickycol { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; padding: 2px; } .stickycol > .card + .card { margin-top: 14px; }
 .decision { position: static !important; } @media (max-width: 1040px) { .stickycol { position: static; max-height: none; overflow: visible; } }
+
+/* ---- M5/M6: waiting banner, board columns, availability, report, print */
+.chip.overdue { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.card.waiting { border-left: 4px solid var(--info); } .card.waiting.late { border-left-color: var(--bad); }
+.card.guide { border-left: 4px solid var(--human); background: var(--human-soft); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.board { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.col.warn .col-head strong { color: var(--warn); }
+table.avail td, table.avail th { white-space: nowrap; } tr.needs td { background: var(--warn-soft); }
+tr.needs td:first-child { box-shadow: inset 4px 0 0 var(--high); }
+@media print { #side, #topbar, footer, #toasts, .btn, select { display: none !important; } body { background: #fff; } .card { box-shadow: none; break-inside: avoid; } }

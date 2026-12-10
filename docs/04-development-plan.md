@@ -56,15 +56,17 @@ Size key: **S** ≈ a few focused sessions, **M** ≈ one to two weeks of part-t
 - **Exit:** evidence-linked investigations; agent plans pass verifier; measured delta vs. baseline recorded in `evals/`.
 - **Progress:** M4a DONE (LLM layer, ledger, cassettes, qualification, D-037). M4b DONE (field notes and scenarios s09-s11, agent runtime, investigator/planner/communicator, `ANNOTATE` action, `AutomationHooks`, console panel, D-038; tested with a scripted model). M4c DONE (live recording within the $2 cap, 42 checked-in cassettes, `evals agents`, replay test in CI, results in `docs/06-agent-evaluation.md`, D-039).
 
-### M5. Execution, exceptions, replanning (CURRENT)  ·  M
+### M5. Execution, exceptions, replanning (DONE)  ·  M
 - Dispatch/transit/receipt simulation, reconciliation, delay detection.
 - Failure paths: rejection, stale source stock, transport unavailable, quantity mismatch, escalation, authorised closure.
 - **Exit:** failure-injection scenarios recover; cases cannot silently stall.
+- **Progress:** DONE (D-048). Service levels and a pure `deadline_for`; watchdog sweep (reminders, officer alert, pre-dispatch and periodic re-check of approved plans); dispatch details with vehicle and ETA; per-batch reconciliation with partial credit on a short receipt; transport-unavailable; escalated cases reopen when a verified option appears; a seeded field simulator (14 fault types, invariants after every step, mutation-checked).
 - **Pre-deployment hardening (done):** stress suites and chaos tests (`07-stress-testing.md`), an agentic console (pipeline, agent activity, option comparison, AI usage, overview), one-handler-per-state refactor of the case engine, coverage gate (97%, floor 90%), README and CONTRIBUTING rewrite.
 
-### M6. Product UI and reporting  ·  M
+### M6. Product UI and reporting (DONE)  ·  M
 - Polish the console into the React product UI: case board, case timeline with evidence, approval inbox, facility availability view, basic recurring-shortage report.
 - **Exit:** a coordinator can run the demo case without the API docs.
+- **Progress:** DONE (D-049: the console stays framework-free instead of React). Case board, waiting-on banner, evidence timeline, reconciliation card, availability view, recurring-shortage report, guided demo; headless-browser test runs the whole case through the screen.
 
 ### M7. Evaluation, safety hardening, pilot readiness  ·  M
 - Full scenario suite with metrics from `02-requirements.md §4`.

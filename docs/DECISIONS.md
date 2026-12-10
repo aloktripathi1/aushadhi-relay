@@ -21,7 +21,7 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 | D-011 | PostgreSQL (+ SQLAlchemy/Alembic) | Accepted |
 | D-012 | Own thin orchestration, not an agent framework (for now) | Accepted |
 | D-013 | All LLM access via an `LLMClient` interface, backed by OpenRouter; model per role configurable | Accepted |
-| D-014 | Thin console from M3, polished React UI at M6 | Accepted |
+| D-014 | Thin console from M3, polished React UI at M6 | Accepted (stack revised by D-049) |
 | D-015 | Product ambition: competition-grade and deployment-bound | Accepted |
 | D-016 | Synthetic, clearly-labelled policy rules; validate on real data later | Accepted |
 | D-017 | Record/replay LLM cassettes and a model-qualification test | Accepted |
@@ -405,3 +405,27 @@ Every meaningful decision is recorded here: **what we chose, why, what else we c
 - **Consequence:** live agent scores on the new suite are not yet measured (no key in the build environment; D-019 budget applies). A weekly workflow runs the free rules suite on a fresh seed.
 - **Honesty note:** the oracle encodes the same written spec as the planner, so it finds arithmetic and edge-handling defects, not wrong policy.
 
+### D-048: M5 execution and exceptions: deadlines, a watchdog, reconciliation, no silent stalls
+- **Status:** Accepted (owner: "continue from M5 and go till M6").
+- **Context:** the state machine already had dispatch, transit, receipt and replanning, but nothing noticed when a human did not act, `new_option` could never be triggered (so an escalated case could only be closed), a plan approved on Monday was dispatched on Friday without re-checking the source, and a short receipt replanned for the full original need.
+- **Decision:**
+  1. **Service levels are policy data** (`policy.service_levels`, synthetic and labelled like every threshold, D-016): hours allowed for approval and for dispatch by urgency, verification, departure, receipt grace after the ETA, escalation review, and the reminder interval.
+  2. **Deadlines are a pure function** of the case, its events and the policy (`cases/deadlines.py`). A non-terminal case always has a named responsible role and a deadline, or is moved by the system: that is the definition of "cannot silently stall", and it is a tested invariant.
+  3. **A watchdog `sweep(now)`** records, once per level and idempotently, a reminder to the responsible role when a deadline passes and an alert to the district officer one interval later. It **never decides** for a person: it does not approve, declare a delivery lost, or close anything. A late vehicle is a loud exception, not an automatic replan, because replanning while the first delivery may still arrive risks double supply.
+  4. **An approved plan is re-verified before dispatch** and by every sweep, against fresh stock, with the same independent verifier. If it no longer verifies, the system (not an agent) records `source_stock_invalid` and replans, and the new plan goes back to a human approver.
+  5. **Dispatch records vehicle, ETA and actual quantities** (`dispatched_qty`, `eta` on the case). ETA defaults from distance and policy when the source gives none.
+  6. **Reconciliation compares plan, dispatch and receipt per batch** and records the discrepancies in the event. A short receipt replans only for the remaining need (the received units are credited), an over-receipt is flagged, not hidden.
+  7. **Transport unavailable** is a human-reported action from `approved` or `dispatched` that returns the case to replanning and counts the option as tried.
+  8. **Escalated cases can be reopened:** the officer (or the sweep, when evidence changes and a new verified option exists) moves `escalated` to `planning`; the plan still goes to a human. The missing machine edge `planning` to `escalated` (no options left) is added so no state can raise instead of settle.
+  9. **A field simulator with seeded fault scripts** plays the facilities (silent approver, rejection, stale source, no vehicle, late vehicle, lost load, short, over and wrong-batch receipts, nothing feasible) against the real service and checks the invariants after every step.
+- **Not done, on purpose:** the system does not write stock ledgers. The stock of record stays outside; a facility's next stock report is what shows the effect of a delivery. Reconciliation compares the human-reported documents, it does not know physical truth.
+- **Known limits:** a split plan (several sources) is dispatched, and later received, with one confirmation each, not one per source; reconciliation compares what people report and cannot see the shelf; the reminder text goes to Field Chat only (no SMS or email channel); service levels are synthetic starting values, not a field-validated standard.
+- **Consequence:** the sweep runs as a background task in the API (`SWEEP_INTERVAL_SECONDS`, off by default) and on demand from the district officer's console.
+
+
+### D-049: The M6 product console stays a framework-free web app (revises D-014's "React + Vite + TypeScript")
+- **Status:** Accepted (owner: "continue from M5 and go till M6"; "accept all" for proposed decisions). **This deviates from D-014 and is flagged in the M6 report.**
+- **Context:** D-014 planned a React + Vite + TypeScript rewrite at M6. By M6 the console already exists as plain ES modules served by the API (about 1,000 lines, English and Hindi, keyboard and screen-reader support, case pipeline, route map, agent activity, option comparison). Moving it to React would change no behaviour a coordinator sees.
+- **Decision:** Keep the console as it is and add the M6 views to it: the case board (columns by who must act), a case page that says **who the case is waiting on and since when**, the evidence timeline, the reconciliation card, the approval inbox, the facility availability view (`GET /availability`), the recurring-shortage report (`GET /reports/recurring`), and a guided-demo card that tells a coordinator whose turn it is and signs in as that person in one click. A headless-browser test (`scripts/e2e_demo.mjs`, run by `tests/test_e2e_console.py`) runs the whole case through the screen with no API docs, and fails on any "null", "undefined" or "NaN" on screen.
+- **Alternatives:** React + Vite (the D-014 plan): adds an npm dependency tree to a public repository (supply-chain surface), a Node stage in the Docker build, a second CI toolchain and a dev server, for no change in user-visible behaviour; HTMX/Streamlit (rejected in D-014).
+- **Consequences:** No build step and no npm packages ship; the image stays Python only. The cost is hand-written DOM code without a component library; if the UI grows past what one person can hold in their head, revisit.

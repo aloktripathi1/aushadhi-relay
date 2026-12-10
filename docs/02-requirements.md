@@ -57,7 +57,7 @@
 | FR-APR-03 | Record approve / reject / modify / request-more-info outcomes with actor and time | M | ✔ |
 | FR-APR-04 | **The system can never approve, and cannot execute any transfer without a recorded human approval** | M | ✔ |
 | FR-APR-05 | Keep a per-case communication log | M | ✔ |
-| FR-APR-06 | Send reminders for pending approvals | S | |
+| FR-APR-06 | Send reminders for pending approvals | S | ✔ |
 | FR-APR-07 | **Field Chat**: mobile-first chat channel for facility staff with structured quick-reply confirmations (confirm stock, confirm receipt, report problem) | S | ✔ (basic) |
 | FR-APR-08 | Outward messages in Hindi and English, rendered from templates with facts inserted from structured data | S | ✔ (basic) |
 
@@ -67,7 +67,7 @@
 |---|---|---|---|
 | FR-EXE-01 | Track an approved transfer through dispatched → in transit → received | M | ✔ |
 | FR-EXE-02 | Record dispatch details (quantities, batches, vehicle, ETA) | M | ✔ |
-| FR-EXE-03 | Detect delays against ETA and raise an exception | M | |
+| FR-EXE-03 | Detect delays against ETA and raise an exception | M | ✔ |
 | FR-EXE-04 | Reconcile dispatched vs. received quantity and batches; record discrepancies | M | ✔ |
 | FR-EXE-05 | Receiving facility confirms receipt | M | ✔ |
 
@@ -77,19 +77,19 @@
 |---|---|---|---|
 | FR-EXC-01 | On rejection, replan with remaining options | M | ✔ |
 | FR-EXC-02 | On stale/incorrect stock found at source, invalidate affected plan and replan | M | ✔ |
-| FR-EXC-03 | Handle unavailable transport | S | |
-| FR-EXC-04 | Escalate cases that cannot be resolved by redistribution | M | |
+| FR-EXC-03 | Handle unavailable transport | S | ✔ |
+| FR-EXC-04 | Escalate cases that cannot be resolved by redistribution | M | ✔ |
 | FR-EXC-05 | Cases stay open until verified resolution or an authorised closure decision is recorded | M | ✔ |
 
 ### 1.8 Monitoring and reporting (§6.8)
 
 | ID | Requirement | Pri | MVP |
 |---|---|---|---|
-| FR-RPT-01 | Case board: active / pending / resolved | M | ✔ (basic) |
+| FR-RPT-01 | Case board: active / pending / resolved | M | ✔ |
 | FR-RPT-02 | Case timeline: every decision and action | M | ✔ |
-| FR-RPT-03 | Medicine availability view across facilities | S | |
-| FR-RPT-04 | Recurring-shortage and bottleneck analysis | S | |
-| FR-RPT-05 | Resolution-time and outcome metrics | S | |
+| FR-RPT-03 | Medicine availability view across facilities | S | ✔ |
+| FR-RPT-04 | Recurring-shortage and bottleneck analysis | S | ✔ |
+| FR-RPT-05 | Resolution-time and outcome metrics | S | ✔ |
 
 ## 2. Non-functional requirements (cross-cutting)
 

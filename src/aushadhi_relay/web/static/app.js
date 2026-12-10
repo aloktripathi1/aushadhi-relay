@@ -59,17 +59,20 @@ const I18N = {
     "I have read the plan and I decide": "मैंने योजना पढ़ ली है और निर्णय मेरा है", "Nothing needs your action right now.": "अभी आपकी कोई कार्रवाई लंबित नहीं है।",
     "Detected": "पहचान", "Investigate": "जाँच", "Sources": "स्रोत", "Plan": "योजना", "Approval": "स्वीकृति", "Dispatch": "रवानगी",
     "In transit": "रास्ते में", "Received": "प्राप्त", "Resolved": "समाधान", "synthetic data": "कृत्रिम डेटा",
+    "Availability": "उपलब्धता", "Reports": "रिपोर्ट", "Waiting on": "प्रतीक्षा में", "overdue": "देरी", "Guided demo": "निर्देशित डेमो",
+    "Verify": "जाँच", "Approve": "स्वीकृति", "Move stock": "स्टॉक भेजना", "Escalated": "बढ़ाया गया", "Planning": "योजना बन रही है",
   },
 };
 const ACTION_HI = {
   approve: "स्वीकृत करें", reject: "अस्वीकार करें", modify: "बदलें", request_info: "और जानकारी माँगें", confirm_dispatch: "रवानगी की पुष्टि",
   mark_in_transit: "रास्ते में चिह्नित करें", confirm_receipt: "प्राप्ति की पुष्टि", facility_confirms: "सुविधा पुष्टि करती है",
-  facility_refutes: "सुविधा असहमत है", source_stock_invalid: "स्रोत स्टॉक अमान्य", transit_failed: "ढुलाई विफल", authorise_closure: "बंद करने की अनुमति",
+  facility_refutes: "सुविधा असहमत है", source_stock_invalid: "स्रोत स्टॉक अमान्य", transit_failed: "ढुलाई विफल", authorise_closure: "बंद करने की अनुमति", transport_unavailable: "गाड़ी उपलब्ध नहीं", new_option: "नए विकल्प खोजें",
 };
+const ACTION_EN = { new_option: "Look for new options", transit_failed: "Report as lost", transport_unavailable: "Transport unavailable", confirm_dispatch: "Confirm dispatch" };
 const t = (k) => (state.lang === "hi" && I18N.hi[k]) || k;
 const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
   .replace(/\bChc\b/g, "CHC").replace(/\bPhc\b/g, "PHC").replace(/\bIncharge\b/g, "in-charge");
-const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || human(a);
+const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || ACTION_EN[a] || human(a);
 const fname = (id) => (state.facilities[id] ? state.facilities[id].name.replace(/ \(synthetic\)/, "") : id);
 const mname = (id) => (state.medicines[id] ? state.medicines[id].name : id);
 const when = (iso) => String(iso).replace("T", " ").slice(0, 16) + " UTC";
@@ -99,6 +102,7 @@ const skeleton = (n = 3) => h("div", { "aria-busy": "true" }, Array.from({ lengt
 const ICON = {
   home: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", inbox: "M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1 3h6l1-3h5",
   list: "M4 6h16M4 12h16M4 18h16", chat: "M4 5h16v11H9l-5 4z", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
+  map: "M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14", chart: "M4 20V10M10 20V4M16 20v-8M22 20H2",
   check: "M5 12l5 5 9-10", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
 };
 const icon = (name) => s("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: ICON[name] }));
@@ -154,7 +158,7 @@ function renderWho() {
   const lang = h("div", { class: "lang", role: "group", "aria-label": "Language" },
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
       h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
-  w.append(state.user ? h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K")) : null,
+  w.append(...(state.user ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
     lang, ...(state.user ? [h("span", { class: "small hide-sm" }, state.user.name), h("button", { class: "btn ghost", onclick: signOut }, t("Sign out"))] : []));
 }
 
@@ -173,7 +177,7 @@ function renderAgentStatus() {
     h("div", { class: "tiny", style: "margin-top:6px" }, a.enabled
       ? "Agents explain and choose among verified options. They cannot approve."
       : "Running on deterministic rules alone."),
-    a.models && a.models.length ? h("div", { class: "tiny mono", style: "margin-top:4px" }, a.models[0]) : null);
+    ...(a.models && a.models[0] ? [h("div", { class: "tiny mono", style: "margin-top:4px" }, a.models[0])] : []));
 }
 
 function signOut() {
@@ -188,7 +192,7 @@ function renderTabs(counts = {}) {
   nav.hidden = !state.user;
   nav.replaceChildren();
   if (!state.user) return;
-  const tabs = [["overview", "Overview", "home"], ["inbox", "Inbox", "inbox"], ["cases", "All cases", "list"], ["chat", "Field Chat", "chat"], ["report", "Report a shortage", "plus"]];
+  const tabs = [["overview", "Overview", "home"], ["inbox", "Inbox", "inbox"], ["cases", "All cases", "list"], ["availability", "Availability", "map"], ...(state.user.role === "facility_incharge" ? [] : [["reports", "Reports", "chart"]]), ["chat", "Field Chat", "chat"], ["report", "Report a shortage", "plus"]];
   for (const [id, label, ic] of tabs) {
     nav.append(h("button", { "aria-current": state.tab === id ? "page" : null, onclick: () => go(id) }, h("span", { class: "row", style: "gap:10px" }, icon(ic), t(label)),
       counts[id] ? h("span", { class: "count" }, counts[id]) : null));
@@ -220,6 +224,8 @@ async function render() {
     else if (state.tab === "overview") await renderOverview(app, inbox);
     else if (state.tab === "inbox") { renderCrumb([t("Inbox")]); renderCaseList(app, t("Waiting for you"), inbox, t("Nothing needs your action right now."), true); }
     else if (state.tab === "cases") { renderCrumb([t("All cases")]); await renderAllCases(app); }
+    else if (state.tab === "availability") { renderCrumb([t("Availability")]); await renderAvailability(app); }
+    else if (state.tab === "reports") { renderCrumb([t("Reports")]); await renderReports(app); }
     else if (state.tab === "chat") { renderCrumb([t("Field Chat")]); renderChat(app, chat); }
     else { renderCrumb([t("Report a shortage")]); renderReport(app); }
     state.timer = setInterval(() => { if (!document.hidden && !document.querySelector("dialog[open], .running") && !document.activeElement?.matches("input, textarea, select")) render(); }, 20000);
@@ -273,7 +279,7 @@ async function renderOverview(app, inbox) {
     h("h1", {}, t("District overview")),
     h("p", { class: "muted" }, "What needs a person, and what the AI has been doing."),
     h("div", { class: "grid kpis" },
-      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok"), kpi(st.live, t("live cases")), kpi(st.cases, t("cases in total")),
+      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok"), kpi(st.live, t("live cases")), kpi(all.filter((v) => v.waiting_on && v.waiting_on.overdue).length, t("overdue"), all.some((v) => v.waiting_on && v.waiting_on.overdue) ? "bad" : "ok"),
       kpi(st.ai.calls, t("AI calls") + (st.ai.replayed ? ` (${st.ai.replayed} replayed)` : "")), kpi(usd(st.ai.cost_usd), "AI spend, synthetic demo")),
     h("div", { class: "layout", style: "margin-top:16px" },
       h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "District map"), h("span", { class: "tiny muted" }, "pulsing = live shortage; click to open")),
@@ -282,6 +288,7 @@ async function renderOverview(app, inbox) {
       h("div", {}, h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "AI agents"), h("span", { class: "badge ai" }, agents && agents.enabled ? "on" : "off")),
         h("p", { class: "small" }, "Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing."),
         h("div", { class: "safety" }, safetyChecks())),
+        watchdogCard(),
         h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Cases by stage")),
           Object.keys(st.by_state).length ? h("div", { class: "row" }, Object.entries(st.by_state).map(([k, v]) => h("span", { class: "chip state-" + k }, `${human(k)} · ${v}`))) : h("p", { class: "muted small" }, "No cases yet.")))));
 }
@@ -293,13 +300,17 @@ function safetyChecks() {
 
 // ---------------------------------------------------------------- case list and board
 const TERMINAL = ["resolved", "closed_unresolved", "closed_not_a_shortage"];
+// The board follows who has to act next. Each column is a state a person can be waiting in.
+const BOARD = [["Verify", ["needs_verification"], "human"], ["Approve", ["awaiting_approval"], "human"],
+  ["Move stock", ["approved", "dispatched", "in_transit", "received", "reconciled"], "ai"], ["Escalated", ["escalated"], "warn"]];
+const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { class: "chip overdue", title: "past its deadline; reminders have gone out" }, t("overdue")) : null);
 const age = (c) => ago(c.opened_at);
 function caseRow(v, waiting) {
   const c = v.case;
   return h("button", { class: "case-item " + (c.urgency || ""), onclick: () => go(state.tab, c.case_id) },
     h("div", { class: "row spread" },
       h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
-      h("div", { class: "row" }, c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state))),
+      h("div", { class: "row" }, overdueChip(v), c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state))),
     h("div", { class: "small muted", style: "margin-top:4px" }, `Needs ${c.need_qty} units · opened ${age(c)}`),
     v.my_actions.length ? h("div", { class: "small", style: "margin-top:6px" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null);
 }
@@ -317,15 +328,15 @@ async function renderAllCases(app) {
   const head = h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("All cases")), h("p", { class: "muted" }, `${items.length} case${items.length === 1 ? "" : "s"}`)), toggle);
   if (!items.length) { app.replaceChildren(head, h("div", { class: "card empty" }, h("div", { class: "big" }, "∅"), h("p", {}, "No cases yet. Report a shortage to start one."))); return; }
   if (state.view === "list") { app.replaceChildren(head, ...items.map((v) => caseRow(v, false))); return; }
-  const cols = [[t("Needs a person"), (c) => ["awaiting_approval", "needs_verification", "escalated"].includes(c.state), "human"],
-    [t("In progress"), (c) => !TERMINAL.includes(c.state) && !["awaiting_approval", "needs_verification", "escalated"].includes(c.state), "ai"],
-    [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
+  const inCols = new Set([...BOARD.flatMap(([, states]) => states), ...TERMINAL]);
+  const cols = [...BOARD.map(([label, states, tone]) => [t(label), (c) => states.includes(c.state), tone]),
+    [t("Planning"), (c) => !inCols.has(c.state), "ai"], [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
   app.replaceChildren(head, h("div", { class: "board" }, cols.map(([label, pick, tone]) => {
     const rows = items.filter((v) => pick(v.case));
     return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "badge" }, String(rows.length))),
       ...(rows.length ? rows.map((v) => h("button", { class: "tile " + (v.case.urgency || ""), onclick: () => go("cases", v.case.case_id) },
         h("div", { class: "small", style: "font-weight:600" }, mname(v.case.medicine_id)), h("div", { class: "tiny muted" }, fname(v.case.recipient_id)),
-        h("div", { class: "row", style: "margin-top:6px;gap:6px" }, v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
+        h("div", { class: "row", style: "margin-top:6px;gap:6px" }, overdueChip(v), v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
         h("div", { class: "tiny muted", style: "margin-top:4px" }, human(v.case.state)))) : [h("div", { class: "tiny muted empty-col" }, "—")]));
   })));
 }
@@ -337,7 +348,7 @@ async function openPalette() {
   paletteOpen = true;
   if (!state.casesCache.length) state.casesCache = await api("/cases").catch(() => []);
   const items = [
-    ...[["overview", "Overview"], ["inbox", "Inbox"], ["cases", "All cases"], ["chat", "Field Chat"], ["report", "Report a shortage"]].map(([id, l]) => ({ label: t(l), hint: "Go to", run: () => go(id) })),
+    ...[["overview", "Overview"], ["inbox", "Inbox"], ["cases", "All cases"], ["availability", "Availability"], ["reports", "Reports"], ["chat", "Field Chat"], ["report", "Report a shortage"]].map(([id, l]) => ({ label: t(l), hint: "Go to", run: () => go(id) })),
     { label: state.lang === "hi" ? "Switch to English" : "हिन्दी में बदलें", hint: "Language", run: () => { state.lang = state.lang === "hi" ? "en" : "hi"; localStorage.setItem("lang", state.lang); render(); } },
     { label: state.view === "board" ? "Show cases as a list" : "Show cases as a board", hint: "View", run: () => { state.view = state.view === "board" ? "list" : "board"; localStorage.setItem("view", state.view); go("cases"); } },
     ...state.casesCache.map((v) => ({ label: `${mname(v.case.medicine_id)} · ${fname(v.case.recipient_id)}`, hint: human(v.case.state), run: () => go("cases", v.case.case_id) })),
@@ -384,9 +395,11 @@ function confirmDecision({ title, lines, confirmLabel, danger = false, requireAc
 }
 
 // ---------------------------------------------------------------- case detail
-const NEEDS_REASON = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "authorise_closure"]);
+// Actions that report a problem rather than move the case forward; the guide never suggests them.
+const PROBLEM_ACTIONS = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure"]);
+const NEEDS_REASON = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure"]);
 const BTN = { approve: "primary", confirm_dispatch: "primary", facility_confirms: "primary", confirm_receipt: "primary", mark_in_transit: "primary",
-  reject: "danger", facility_refutes: "danger", authorise_closure: "danger" };
+  new_option: "primary", reject: "danger", facility_refutes: "danger", authorise_closure: "danger", transport_unavailable: "danger", transit_failed: "danger" };
 const STAGES = [["Detected", ["detected", "needs_verification", "triaged"]], ["Investigate", ["investigating"]], ["Sources", ["sourcing"]], ["Plan", ["planning", "replanning"]],
   ["Approval", ["awaiting_approval"], true], ["Dispatch", ["approved", "dispatched"]], ["In transit", ["in_transit"]], ["Received", ["received", "reconciled"]], ["Resolved", ["resolved"]]];
 
@@ -404,15 +417,23 @@ async function renderCase(app, id) {
   renderCrumb([h("a", { href: "#", style: "color:inherit", onclick: (e) => { e.preventDefault(); go(state.tab); } }, "← " + t("Back")), mname(c.medicine_id) + " · " + fname(c.recipient_id)]);
   const left = h("div", {}), right = h("div", { class: "stickycol" });
   left.append(headerCard(c, v, ins));
+  const wait = waitingCard(c, v);
+  if (wait) left.append(wait);
+  const recon = reconCard(v.events);
+  if (recon) left.append(recon);
   if (v.plan) left.append(routeCard(c, v.plan, ins));
   if (v.plan) left.append(planCard(v.plan, ins));
   const ag = agentCard(ins, v);
   if (ag) left.append(ag);
   left.append(h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)),
-    h("details", {}, h("summary", {}, "Show every recorded step"), timeline(v.events))));
+    h("details", { open: true }, h("summary", {}, "Every recorded step"), timeline(v.events))));
+  const guide = await guideCard(c, v);
+  if (guide) right.append(guide);
   if (v.my_actions.length) right.append(actionsCard(c, v));
   else right.append(h("div", { class: "card human" }, h("h2", {}, "No action for you"), h("p", { class: "small muted" }, c.state === "resolved" ? "This case is resolved." : "This case is waiting on someone else, or on an automatic step.")));
-  right.append(safetyCard(c, v), usageCard(v.usage));
+  right.append(safetyCard(c, v));
+  const usage = usageCard(v.usage);
+  if (usage) right.append(usage);
   app.replaceChildren(h("div", { class: "layout" }, left, right));
 }
 
@@ -583,6 +604,7 @@ function actionsCard(c, v) {
       render();
     } catch (e) { msg.replaceChildren(err(e)); if (btn) btn.disabled = false; }
   };
+  const vehicle = h("input", { placeholder: "Vehicle or driver (optional)", maxlength: "80", "aria-label": "Vehicle" });
   const plan = v.plan;
   const summary = plan ? [`${plan.total_qty} units of ${mname(c.medicine_id)}`, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id), `Approver rule ${plan.approver_rule_id}: ${plan.approver_rule}`] : [];
   const receipt = v.my_actions.includes("confirm_receipt") ? receiptForm(plan, post) : null;
@@ -590,13 +612,13 @@ function actionsCard(c, v) {
     const b = h("button", { class: "btn " + (BTN[a] || "") }, actionLabel(a));
     b.addEventListener("click", async () => {
       if (a === "approve" || a === "confirm_dispatch") { if (!(await confirmDecision({ title: actionLabel(a) + "?", lines: summary, confirmLabel: t("Confirm") }))) return; }
-      post(a, {}, b);
+      post(a, a === "confirm_dispatch" && vehicle.value.trim() ? { vehicle: vehicle.value.trim() } : {}, b);
     });
     return b;
   });
   return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "badge human" }, human(state.user.role))),
     h("p", { class: "small muted" }, "Decisions are recorded under your name."),
-    normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, h("div", { class: "btns" }, buttons), receipt, msg);
+    normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, normal.includes("confirm_dispatch") ? h("div", { style: "margin:8px 0" }, vehicle, h("div", { class: "tiny muted" }, "The arrival time is estimated from distance; the case is flagged if the load is late.")) : null, h("div", { class: "btns" }, buttons), receipt, msg);
 }
 
 function receiptForm(plan, post) {
@@ -616,13 +638,17 @@ function describe(e) {
   }
   if (e.action === "sources_found") for (const x of p.sources || []) bits.push(`${fname(x.facility_id)}: ${human(x.eligibility)}, ${x.transferable_qty} transferable. ${x.calc}`);
   if (e.action === "submit_plan") bits.push(`Option ${p.option_id}: ${p.total_qty} units from ${(p.source_ids || []).map(fname).join(", ")}. Approver: ${human(p.required_approver)} (${p.approver_rule_id}). Independent check: ${p.verifier_violations.length ? "FAILED" : "passed"}.`);
-  if (e.action === "annotate") {
+  if (e.action === "annotate" && p.kind !== "overdue") {
     if (p.kind === "investigation") bits.push(`AI analysis: ${human(p.root_cause)} (${pct(p.confidence)}). ${p.summary}`);
     else if (p.kind === "plan_choice") bits.push(`AI planner chose ${p.option_id}: ${p.rationale}`);
     else if (p.kind === "briefing") bits.push(p.headline_en);
     else if (p.kind === "agent_fallback") bits.push(`${p.agent} unavailable: ${p.reason}`);
   }
   if (e.action === "confirm_receipt") bits.push(`Received ${p.received_qty} units.`);
+  if (e.action === "confirm_dispatch" && p.dispatched_qty) bits.push(`Handed over ${p.dispatched_qty} units` + (p.vehicle ? ` · vehicle ${p.vehicle}` : "") + (p.eta ? ` · expected ${when(p.eta)}` : ""));
+  if (e.action === "reconcile") bits.push(`Plan ${p.planned_qty} · sent ${p.dispatched_qty} · received ${p.received_qty}: ${human(p.status)}` + (p.discrepancies && p.discrepancies.length ? `, ${p.discrepancies.length} batch difference(s)` : ""));
+  if (e.action === "resolve" && p.remaining_need) bits.push(`${p.remaining_need} units of the original need are still open.`);
+  if (e.action === "annotate" && p.kind === "overdue") bits.push(`Reminder ${p.level} of 3: waiting for ${p.what} (${p.hours_late} h late).`);
   return bits.filter(Boolean);
 }
 function timeline(events) {
@@ -698,6 +724,139 @@ function renderReport(app) {
   app.replaceChildren(h("div", { class: "card", style: "max-width:600px" }, h("h1", {}, t("Report a shortage")),
     h("p", { class: "muted" }, "The system checks the stock records and usage first. If there is no real shortage it says so and opens nothing."),
     h("label", {}, t("Facility")), f, h("label", {}, t("Medicine")), m, h("div", { style: "margin-top:14px" }, go_), out));
+}
+
+// ---------------------------------------------------------------- who a case is waiting on (M5)
+function whoIsWaitedOn(c, w) {
+  if (w.scope === "recipient") return fname(c.recipient_id) + " staff";
+  if (w.scope === "source") return (c.source_ids || []).map(fname).join(" / ") + " staff";
+  if (w.scope === "approver") return human(w.role || "district_officer");
+  return t("District officer");
+}
+
+function waitingCard(c, v) {
+  const w = v.waiting_on;
+  if (!w || TERMINAL.includes(c.state)) return null;
+  return h("div", { class: "card waiting" + (w.overdue ? " late" : "") },
+    h("div", { class: "card-head" }, h("h2", {}, t("Waiting on") + " " + whoIsWaitedOn(c, w)),
+      w.overdue ? h("span", { class: "badge warn" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "badge" }, "on time")),
+    h("p", { class: "small" }, `Needed: ${w.what}.`),
+    h("div", { class: "tiny muted" }, `Since ${when(w.since)} · due ${when(w.due_at)}`),
+    w.overdue ? h("div", { class: "notice warn small" }, "Reminders have gone out in Field Chat" + (w.level >= 2 ? " and the district officer has been alerted." : ".")
+      + " The system never decides in someone's place.") : null);
+}
+
+// What was planned, what the source says it sent, what the recipient says arrived.
+function reconCard(events) {
+  const e = [...(events || [])].reverse().find((x) => x.action === "reconcile");
+  if (!e) return null;
+  const p = e.payload, tone = p.status === "matched" ? "ok" : "warn";
+  const rows = (p.discrepancies || []).map((d) => h("tr", {}, h("td", { class: "mono" }, d.batch_no), h("td", {}, human(d.kind)),
+    h("td", { class: "num" }, String(d.planned)), h("td", { class: "num" }, String(d.dispatched)), h("td", { class: "num" }, String(d.received))));
+  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "badge " + tone }, human(p.status))),
+    h("div", { class: "numbers" }, [["planned", p.planned_qty], ["sent", p.dispatched_qty], ["received", p.received_qty]].map(([l, x]) => h("div", {}, h("div", { class: "v" }, String(x)), h("div", { class: "l" }, l)))),
+    rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Batch", "Difference", "Planned", "Sent", "Received"].map((x, i) => h("th", { class: i > 1 ? "num" : "" }, x)))), h("tbody", {}, rows)) : null,
+    h("p", { class: "tiny muted" }, "Compares what people reported. It cannot see the shelf."));
+}
+
+// ---------------------------------------------------------------- guided demo: who should act next, one click to become them
+async function switchTo(userId) {
+  try {
+    const r = await api("/auth/login", { method: "POST", body: { user_id: userId } });
+    state.token = r.token; sessionStorage.setItem("token", r.token); state.user = r.user; render();
+  } catch (e) { toast(e.message); }
+}
+function personaFor(c, w) {
+  const people = state.personas || [];
+  if (w.scope === "recipient") return people.find((p) => p.role === "facility_incharge" && p.facility_id === c.recipient_id);
+  if (w.scope === "source") return people.find((p) => (c.source_ids || []).includes(p.facility_id) && p.role !== "facility_incharge");
+  if (w.scope === "approver") return people.find((p) => p.role === w.role && (p.role === "district_officer" || (c.source_ids || []).includes(p.facility_id))) || people.find((p) => p.role === w.role);
+  return people.find((p) => p.role === "district_officer");
+}
+async function guideCard(c, v) {
+  if (!state.health || !state.health.demo_mode) return null;
+  if (state.personas === undefined) state.personas = await api("/auth/personas").catch(() => null);
+  if (!state.personas) return null;
+  let text, who = null;
+  if (TERMINAL.includes(c.state)) text = "This case is closed. Open Reports to see how the district is doing, or report another shortage.";
+  else if (v.my_actions.some((a) => !PROBLEM_ACTIONS.has(a))) text = `It is your turn: ${v.my_actions.filter((a) => !PROBLEM_ACTIONS.has(a)).map(actionLabel).join(", ")}. Read the plan, then decide.`;
+  else if (v.waiting_on) { text = `Next: ${whoIsWaitedOn(c, v.waiting_on)} must give ${v.waiting_on.what}.`; who = personaFor(c, v.waiting_on); }
+  else text = "The system is working on this case. It will move on by itself in a moment.";
+  return h("div", { class: "card guide" }, h("div", { class: "card-head" }, h("h2", {}, t("Guided demo")), h("span", { class: "badge" }, "demo roles")),
+    h("p", { class: "small" }, text),
+    who && who.id !== state.user.id ? h("button", { class: "btn primary", onclick: () => switchTo(who.id) }, `Sign in as ${who.name.split(",")[0]}`) : null);
+}
+
+// ---------------------------------------------------------------- the watchdog (officer's button)
+function watchdogCard() {
+  const out = h("div", { "aria-live": "polite" });
+  const run = async (btn) => {
+    btn.disabled = true;
+    try {
+      const r = await api("/sweep", { method: "POST" });
+      out.replaceChildren(h("div", { class: "notice small" }, `Checked ${r.checked} live case(s): ${r.reminded.length} reminder(s), ${r.invalidated.length} plan(s) re-checked and sent back, ${r.reopened.length} reopened, ${r.errors.length} error(s).`));
+    } catch (e) { out.replaceChildren(err(e)); }
+    btn.disabled = false;
+  };
+  const btn = state.user.role === "district_officer" ? h("button", { class: "btn", onclick: (e) => run(e.currentTarget) }, t("Run watchdog now")) : null;
+  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Watchdog"), h("span", { class: "badge" }, "never decides")),
+    h("p", { class: "small" }, "Every waiting case has a named person and a deadline. When one passes, that person is reminded in Field Chat, then the district officer is alerted. It also re-checks approved plans against fresh stock. It never approves, dispatches or closes anything."),
+    btn, out);
+}
+
+// ---------------------------------------------------------------- availability across facilities (FR-RPT-03)
+const STATUS_CHIP = { out: "critical", critical: "critical", high: "high", medium: "medium", ok: "state-resolved", no_data: "" };
+async function renderAvailability(app) {
+  const meds = Object.values(state.medicines);
+  const saved = localStorage.getItem("avail_med");
+  const pick = h("select", { "aria-label": "Medicine", onchange: () => { localStorage.setItem("avail_med", pick.value); render(); } },
+    meds.map((m) => h("option", { value: m.id, selected: m.id === (saved && state.medicines[saved] ? saved : meds[0].id) }, `${m.name} ${m.strength}`)));
+  const medId = pick.value;
+  const [data, live] = await Promise.all([api("/availability?medicine_id=" + encodeURIComponent(medId)), api("/cases?live=true")]);
+  const needing = new Map(live.filter((v) => v.case.medicine_id === medId).map((v) => [v.case.recipient_id, v.case.case_id]));
+  const rows = data.rows.map((r) => {
+    const stale = r.reading_age_days != null && r.reading_age_days > 7;
+    return h("tr", { class: needing.has(r.facility_id) ? "needs" : "" },
+      h("td", {}, h("strong", {}, fname(r.facility_id)), needing.has(r.facility_id) ? h("div", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("cases", needing.get(r.facility_id)); } }, "open case →")) : null),
+      h("td", {}, human(r.facility_type)), h("td", { class: "num" }, String(r.usable_qty)), h("td", { class: "num" }, String(r.committed_qty)), h("td", { class: "num" }, String(r.protected_qty)),
+      h("td", { class: "num" }, h("strong", {}, String(r.transferable_qty))),
+      h("td", { class: "num" }, r.cover_days == null ? "—" : r.cover_days.toFixed(1) + " d"),
+      h("td", {}, r.reading_age_days == null ? "—" : h("span", { class: "chip " + (stale ? "high" : "") }, r.reading_age_days.toFixed(0) + " d" + (stale ? " · stale" : ""))),
+      h("td", {}, h("span", { class: "chip " + (STATUS_CHIP[r.status] || "") }, human(r.status))));
+  });
+  app.replaceChildren(h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("Availability")),
+    h("p", { class: "muted" }, "Where one medicine is across the district, on the same rules the planner uses. “Can give” is what a facility could send today and still keep its own safety level.")), pick),
+    h("div", { class: "card", style: "overflow-x:auto" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
+      .map((x, i) => h("th", { class: i >= 2 && i <= 6 && i !== 7 ? "num" : "" }, x)))), h("tbody", {}, rows))),
+    h("p", { class: "tiny muted" }, `As of ${when(data.as_of)}. Usable excludes quarantined and near-expiry batches. Synthetic data.`));
+}
+
+// ---------------------------------------------------------------- the recurring-shortage report
+async function renderReports(app) {
+  const days = parseInt(localStorage.getItem("report_days") || "90", 10);
+  const r = await api("/reports/recurring?days=" + days);
+  const sel = h("select", { "aria-label": "Window", onchange: () => { localStorage.setItem("report_days", sel.value); render(); } },
+    [30, 90, 365].map((d) => h("option", { value: d, selected: d === days }, `Last ${d} days`)));
+  const kpi = (v, l, cls = "") => h("div", { class: "card kpi" }, h("div", { class: "v " + cls }, v == null ? "—" : String(v)), h("div", { class: "l" }, l));
+  const hrs = (x) => (x == null ? null : x < 48 ? x.toFixed(1) + " h" : (x / 24).toFixed(1) + " d");
+  const bars = (obj, label) => { const entries = Object.entries(obj).slice(0, 6), max = Math.max(1, ...entries.map(([, n]) => n));
+    return entries.length ? h("div", { class: "bars" }, entries.map(([k, n]) => h("div", { class: "bar" }, h("span", {}, label(k)), h("div", { class: "track" }, h("div", { class: "fill", style: `width:${(n / max) * 100}%` })), h("span", { class: "num" }, String(n))))) : h("p", { class: "muted small" }, "Nothing recorded yet."); };
+  const rec = r.recurring.map((x) => h("tr", {}, h("td", {}, h("strong", {}, fname(x.recipient_id))), h("td", {}, mname(x.medicine_id)), h("td", { class: "num" }, String(x.cases)), h("td", { class: "num" }, String(x.live)),
+    h("td", {}, Object.entries(x.causes).map(([k, n]) => h("span", { class: "chip", style: "margin-right:4px" }, `${human(k)} ×${n}`))),
+    h("td", { class: "num" }, String(x.rejections)), h("td", { class: "num" }, String(x.short_receipts)), h("td", { class: "num" }, String(x.units_received))));
+  app.replaceChildren(h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("Reports")), h("p", { class: "muted" }, "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.")),
+    h("div", { class: "row" }, sel, h("button", { class: "btn", onclick: () => window.print() }, "Print"))),
+    h("div", { class: "grid kpis" }, kpi(r.total, "cases opened"), kpi(r.resolved, "resolved", "ok"), kpi(r.live, "still open"), kpi(r.overdue_now, "overdue now", r.overdue_now ? "bad" : "ok"),
+      kpi(hrs(r.median_hours_to_approval), "median time to approval"), kpi(hrs(r.median_hours_to_resolution), "median time to resolution"),
+      kpi(r.rejections, "plans rejected"), kpi(r.short_receipts, "short deliveries"), kpi(r.transport_problems, "transport or stock problems"), kpi(r.reminders, "reminders sent")),
+    h("div", { class: "card", style: "margin-top:16px;overflow-x:auto" }, h("div", { class: "card-head" }, h("h2", {}, "Shortages that keep coming back"), h("span", { class: "tiny muted" }, "same facility and medicine, two or more cases")),
+      rec.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Facility", "Medicine", "Cases", "Open", "Causes found", "Rejected", "Short", "Units received"].map((x, i) => h("th", { class: i === 2 || i === 3 || i >= 5 ? "num" : "" }, x)))), h("tbody", {}, rec))
+        : h("p", { class: "muted small" }, "No repeat shortages in this window.")),
+    h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:16px" },
+      h("div", { class: "card" }, h("h2", {}, "Causes found"), bars(r.causes, human)),
+      h("div", { class: "card" }, h("h2", {}, "By medicine"), bars(r.by_medicine, mname)),
+      h("div", { class: "card" }, h("h2", {}, "By facility"), bars(r.by_facility, fname))),
+    h("p", { class: "tiny muted" }, `${when(r.since)} to ${when(r.until)}. Synthetic data.`));
 }
 
 render();

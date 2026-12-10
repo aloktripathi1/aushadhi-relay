@@ -1,4 +1,4 @@
-.PHONY: hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
 install:
 	uv sync
 lint:
@@ -40,3 +40,6 @@ hidden:
 # Start the API and web console on http://127.0.0.1:8000 (seed a scenario first: make seed SCENARIO=...)
 run:
 	SIMULATED_NOW=2026-12-01T08:00:00+00:00 uv run python -m aushadhi_relay.api
+# Drive the web console in a headless browser (needs node + playwright; see tests/test_e2e_console.py)
+e2e:
+	uv run pytest tests/test_e2e_console.py -q --no-cov
