@@ -43,7 +43,8 @@ jobs:
 
   console:
     name: Web console, end to end (headless browser)
-    runs-on: ubuntu-latest
+    # Pinned: Playwright cannot install browser dependencies on ubuntu-latest (now 26.04).
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
