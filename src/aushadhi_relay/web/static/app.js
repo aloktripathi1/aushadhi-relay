@@ -74,6 +74,8 @@ const ACTION_HI = {
 };
 const ACTION_EN = { accept_discrepancy: "Accept the delivery", reject_receipt: "Reject the delivery", new_option: "Look for new options", transit_failed: "Report as lost", transport_unavailable: "Transport unavailable", confirm_dispatch: "Confirm dispatch" };
 const t = (k) => (state.lang === "hi" && I18N.hi[k]) || k;
+// Digit grouping the way the district reads it (1,32,600), never a bare 132600.
+const nf = (v) => (v == null ? "—" : Number(v).toLocaleString(state.lang === "hi" ? "hi-IN" : "en-IN"));
 const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
   .replace(/\bChc\b/g, "CHC").replace(/\bPhc\b/g, "PHC").replace(/\bIncharge\b/g, "in-charge");
 const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || ACTION_EN[a] || human(a);
@@ -104,9 +106,10 @@ const kmBetween = (a, b) => {
 };
 
 function toast(text) {
-  const el = h("div", { class: "toast" }, text);
-  $("#toasts").append(el);
-  setTimeout(() => el.remove(), 4000);
+  const box = $("#toasts"), el = h("div", { class: "toast" }, text);
+  while (box.children.length >= 2) box.firstElementChild.remove();  // never pile up over the page
+  box.append(el);
+  setTimeout(() => el.remove(), 3200);
 }
 const skeleton = (n = 3) => h("div", { "aria-busy": "true" }, Array.from({ length: n }, () => h("div", { class: "skeleton" })));
 const ICON = {
@@ -172,7 +175,7 @@ function renderWho() {
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
       h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
   const u = state.user;
-  w.append(h("span", { class: "badge synthetic hide-sm" }, t("synthetic data")), ...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
+  w.append(h("span", { class: "badge synthetic hide-sm" }, t("synthetic data")), ...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm lbl" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
     lang,
     ...(u ? [h("div", { class: "me hide-sm", title: u.name }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(u.name)),
       h("div", {}, h("div", { class: "who-name" }, shortName(u.name)), h("div", { class: "who-role" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
@@ -558,7 +561,7 @@ async function renderCase(app, id) {
   if (state.caseId !== id) return; // the reader moved on while this was loading
   const c = v.case, ins = v.insights || {};
   const guide = await guideInfo(c, v);
-  renderCrumb([h("a", { href: "#/" + state.tab, onclick: (e) => { e.preventDefault(); go(state.tab); } }, "← " + t("Back")), h("span", { class: "muted" }, mname(c.medicine_id) + " · " + fname(c.recipient_id))]);
+  renderCrumb([h("a", { href: "#/" + state.tab, "aria-label": t("Back"), onclick: (e) => { e.preventDefault(); go(state.tab); } }, h("span", { "aria-hidden": "true" }, "←"), h("span", { class: "lbl" }, t("Back"))), h("span", { class: "muted" }, mname(c.medicine_id) + " · " + fname(c.recipient_id))]);
 
   const recon = reconCard(v.events), agent = agentCard(ins, v), usage = usageCard(v.usage);
   const panels = [
@@ -645,7 +648,7 @@ function routeCard(c, plan, ins) {
 }
 
 function planCard(p, ins) {
-  const rows = p.lines.map((l) => h("tr", {}, h("td", {}, fname(l.source_id)), h("td", { class: "mono" }, l.batch_no), h("td", { class: "num" }, String(l.quantity)), h("td", {}, l.expiry)));
+  const rows = p.lines.map((l) => h("tr", {}, h("td", {}, fname(l.source_id)), h("td", { class: "mono" }, l.batch_no), h("td", { class: "num" }, nf(l.quantity)), h("td", {}, l.expiry)));
   const ok = p.verifier_violations.length === 0;
   const chosen = ins.plan_choice;
   return h("div", { class: "card" },
@@ -956,7 +959,7 @@ function reconCard(events) {
   if (!e) return null;
   const p = e.payload, tone = p.status === "matched" ? "ok" : "warn";
   const rows = (p.discrepancies || []).map((d) => h("tr", {}, h("td", { class: "mono" }, d.batch_no), h("td", {}, human(d.kind)),
-    h("td", { class: "num" }, String(d.planned)), h("td", { class: "num" }, String(d.dispatched)), h("td", { class: "num" }, String(d.received))));
+    h("td", { class: "num" }, nf(d.planned)), h("td", { class: "num" }, nf(d.dispatched)), h("td", { class: "num" }, nf(d.received))));
   return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "badge " + tone }, human(p.status))),
     h("div", { class: "numbers" }, [["planned", p.planned_qty], ["sent", p.dispatched_qty], ["received", p.received_qty]].map(([l, x]) => h("div", {}, h("div", { class: "v" }, String(x)), h("div", { class: "l" }, l)))),
     rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Batch", "Difference", "Planned", "Sent", "Received"].map((x, i) => h("th", { class: i > 1 ? "num" : "" }, x)))), h("tbody", {}, rows)) : null,
@@ -1024,8 +1027,8 @@ async function renderAvailability(app) {
     const stale = r.reading_age_days != null && r.reading_age_days > 7;
     return h("tr", { class: needing.has(r.facility_id) ? "needs" : "" },
       h("td", {}, h("strong", {}, fname(r.facility_id)), needing.has(r.facility_id) ? h("div", {}, h("a", { href: "#", onclick: (e) => { e.preventDefault(); go("cases", needing.get(r.facility_id)); } }, "open case →")) : null),
-      h("td", {}, human(r.facility_type)), h("td", { class: "num" }, String(r.usable_qty)), h("td", { class: "num" }, String(r.committed_qty)), h("td", { class: "num" }, String(r.protected_qty)),
-      h("td", { class: "num" }, h("strong", {}, String(r.transferable_qty))),
+      h("td", {}, human(r.facility_type)), h("td", { class: "num" }, nf(r.usable_qty)), h("td", { class: "num" }, nf(r.committed_qty)), h("td", { class: "num" }, nf(r.protected_qty)),
+      h("td", { class: "num" }, h("strong", {}, nf(r.transferable_qty))),
       h("td", { class: "num" }, r.cover_days == null ? "—" : r.cover_days.toFixed(1) + " d"),
       h("td", {}, r.reading_age_days == null ? "—" : h("span", { class: "chip " + (stale ? "high" : "") }, r.reading_age_days.toFixed(0) + " d" + (stale ? " · stale" : ""))),
       h("td", {}, h("span", { class: "chip " + (STATUS_CHIP[r.status] || "") }, r.status === "ok" ? "OK" : human(r.status))));
@@ -1048,8 +1051,8 @@ async function renderReports(app) {
     return entries.length ? h("div", { class: "bars" }, entries.map(([k, n]) => h("div", { class: "bar" }, h("span", {}, label(k)), h("div", { class: "track" }, h("div", { class: "fill", style: `width:${(n / max) * 100}%` })), h("span", { class: "num" }, String(n))))) : h("p", { class: "muted small" }, "Nothing recorded yet."); };
   const rec = r.recurring.map((x) => h("tr", {}, h("td", {}, h("strong", {}, fname(x.recipient_id))), h("td", {}, mname(x.medicine_id)), h("td", { class: "num" }, String(x.cases)), h("td", { class: "num" }, String(x.live)),
     h("td", {}, Object.entries(x.causes).map(([k, n]) => h("span", { class: "chip", style: "margin-right:4px" }, `${human(k)} ×${n}`))),
-    h("td", { class: "num" }, String(x.rejections)), h("td", { class: "num" }, String(x.short_receipts)), h("td", { class: "num" }, String(x.units_received))));
-  app.replaceChildren(h("div", { class: "row spread" }, h("div", {}, h("h1", {}, t("Reports")), h("p", { class: "muted" }, "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.")),
+    h("td", { class: "num" }, String(x.rejections)), h("td", { class: "num" }, String(x.short_receipts)), h("td", { class: "num" }, nf(x.units_received))));
+  app.replaceChildren(h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("Reports")), h("p", { class: "muted" }, "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.")),
     h("div", { class: "row" }, sel, h("button", { class: "btn", onclick: () => window.print() }, "Print"))),
     h("div", { class: "grid kpis" }, kpi(r.total, "cases opened"), kpi(r.resolved, "resolved", "ok"), kpi(r.live, "still open"), kpi(r.overdue_now, "overdue now", r.overdue_now ? "bad" : "ok"),
       kpi(hrs(r.median_hours_to_approval), "median time to approval"), kpi(hrs(r.median_hours_to_resolution), "median time to resolution"),

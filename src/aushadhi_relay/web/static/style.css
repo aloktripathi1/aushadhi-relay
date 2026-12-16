@@ -398,3 +398,26 @@ th { letter-spacing: .06em; font-size: 11px; } th, td { padding: 11px 12px; }
 @media (max-width: 760px) { #who .badge.synthetic.hide-sm { display: inline-block !important; margin: 0; } }
 @media print { .hero { display: none; } }
 @media (max-width: 880px) { #shell { grid-template-rows: auto 1fr; } #shell.anon { grid-template-rows: 1fr; } }
+
+/* polish pass (D-058): top bar never wraps, the back link is a real control, toasts do not cover content */
+#topbar { flex-wrap: nowrap; }
+.crumb { flex: 1 1 0; min-width: 0; }
+.crumb > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.crumb a { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 13px; padding: 5px 12px 5px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--card); white-space: nowrap; transition: color .12s, border-color .12s, background .12s; }
+.crumb a:hover { color: var(--ink); border-color: var(--line-2); background: var(--card-2); }
+#who { flex: none; flex-wrap: nowrap; }
+#who .btn { white-space: nowrap; }
+.toast { border: 1px solid color-mix(in srgb, var(--bg) 20%, transparent); }
+.stat .v.word { font-size: 15px; line-height: 1.35; padding: 3px 0 2px; }
+td, .stat .v, .kpi .v { font-variant-numeric: tabular-nums; }
+.page-head + .grid, .page-head + .card { margin-top: 4px; }
+.grid.kpis { margin-top: 2px; }
+@media (max-width: 1180px) { button.kbd { padding-left: 10px; padding-right: 10px; } button.kbd kbd { display: none; } }
+@media (max-width: 1400px) { button.kbd .lbl { display: none; } }
+.me .who-role { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 640px) {
+  .crumb:not(:has(a)) { display: none; }          /* the page already has its own heading */
+  .crumb a ~ span { display: none; }
+  .crumb a .lbl { display: none; } .crumb a { padding: 6px 11px; }
+  #who { margin-left: auto; }
+}
