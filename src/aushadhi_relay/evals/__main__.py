@@ -145,6 +145,19 @@ def _run_hidden(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _run_year(args: argparse.Namespace) -> int:
+    from aushadhi_relay.evals.year import render, run_year_eval
+    from aushadhi_relay.synth.year import YearConfig, simulate_year
+
+    run = simulate_year(YearConfig(seed=args.seed))
+    report = run_year_eval(run)
+    print(render(report))
+    if args.json:
+        args.json.parent.mkdir(parents=True, exist_ok=True)
+        args.json.write_text(json.dumps(asdict(report), indent=1, default=str))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="aushadhi_relay.evals", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -178,6 +191,12 @@ def main(argv: list[str] | None = None) -> int:
     h.add_argument("--mode", choices=["replay", "record", "live"], default="live")
     h.add_argument("--max-spend", type=float, default=0.5, help="agents: ledger cap in USD")
     h.add_argument("--json", type=Path, default=None)
+    y = sub.add_parser(
+        "year",
+        help="score the deterministic core on a simulated district-year (physical truth)",
+    )
+    y.add_argument("--seed", type=int, default=7)
+    y.add_argument("--json", type=Path, default=None)
     r = sub.add_parser("plan", help="print the rules-only plan for one scenario")
     r.add_argument("scenario", choices=SCENARIO_IDS)
     args = p.parse_args(argv)
@@ -188,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         print(render_plan(plan_case(inp, load_policy()), inp))
         return 0
 
+    if args.cmd == "year":
+        return _run_year(args)
     if args.cmd == "hidden":
         return _run_hidden(args)
     if args.cmd == "stress":

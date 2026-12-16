@@ -421,3 +421,6 @@ td, .stat .v, .kpi .v { font-variant-numeric: tabular-nums; }
   .crumb a .lbl { display: none; } .crumb a { padding: 6px 11px; }
   #who { margin-left: auto; }
 }
+/* availability table: long headers wrap and cells are tighter so every column fits beside the sidebar */
+table.avail th { white-space: normal; line-height: 1.25; vertical-align: bottom; }
+table.avail th, table.avail td { padding-left: 8px; padding-right: 8px; }

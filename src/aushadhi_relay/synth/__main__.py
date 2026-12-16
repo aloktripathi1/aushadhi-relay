@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import timedelta
 
 from aushadhi_relay.config import get_settings
 from aushadhi_relay.db.repository import InventoryRepository
@@ -42,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
                 help="do nothing if the database already has facilities (safe to repeat)",
             )
             p.add_argument("--database-url", default=None)
+            p.add_argument(
+                "--year-week",
+                type=int,
+                default=None,
+                help="load week N (1-52) of the simulated district-year (D-059)",
+            )
     args = parser.parse_args(argv)
 
     if args.cmd == "list":
@@ -58,11 +65,40 @@ def main(argv: list[str] | None = None) -> int:
         print(build_scenario(args.scenario, config).truth.model_dump_json(indent=2))
         return 0
 
-    world = (
-        build_scenario(args.scenario, config).world
-        if args.scenario
-        else build_baseline_world(config)
-    )
+    hint = ""
+    if args.cmd == "seed" and args.year_week is not None:
+        from aushadhi_relay.synth.year import YearConfig, simulate_year
+
+        weeks = YearConfig().days // 7
+        if not 1 <= args.year_week <= weeks:
+            print(f"--year-week must be 1..{weeks}", file=sys.stderr)
+            return 2
+        run = simulate_year(YearConfig(seed=args.seed))
+        days = sorted(run.snapshots)
+        day = days[args.year_week - 1]
+        world = run.snapshots[day]
+        soon = [
+            e
+            for e in run.episodes
+            if e.stockout and day - timedelta(days=7) <= e.start <= day + timedelta(days=14)
+        ]
+        hint = (
+            f"\nthis is {day} (week {args.year_week}). Start the API with "
+            f"SIMULATED_NOW={world.now.isoformat()}\n"
+            f"stock-outs starting within a week either side of it ({len(soon)}), worst first:\n"
+            + "\n".join(
+                f"  {e.facility_id} / {e.medicine_id}  starts {e.start}  "
+                f"{e.unmet_units} units unmet  "
+                f"true cause: {e.cause.value}"
+                for e in sorted(soon, key=lambda e: -e.unmet_units)[:8]
+            )
+        )
+    else:
+        world = (
+            build_scenario(args.scenario, config).world
+            if args.scenario
+            else build_baseline_world(config)
+        )
     with session_scope(make_engine(args.database_url)) as session:
         if args.if_empty and InventoryRepository(session).list_facilities():
             print("database already has data; nothing to do")
@@ -70,11 +106,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.reset:
             reset_tables(session)
         seed_world(session, world)
-    label = args.scenario or "baseline"
+    label = args.scenario or ("district-year" if hint else "baseline")
     print(
         f"seeded {label}: {len(world.facilities)} facilities, {len(world.medicines)} medicines, "
         f"{len(world.stock)} stock readings, {len(world.consumption)} consumption records, "
-        f"{len(world.procurement)} orders (all SYNTHETIC)"
+        f"{len(world.procurement)} orders (all SYNTHETIC)" + hint
     )
     return 0
 

@@ -1,4 +1,4 @@
-.PHONY: test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: eval-year seed-year test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
 install:
 	uv sync
 lint:
@@ -44,6 +44,12 @@ eval-agents-record:
 # Hidden boundary/edge-case suite for the rules, fresh seed each run (free). Pin with SEED=123.
 hidden:
 	uv run python -m aushadhi_relay.evals hidden --suite rules $(if $(SEED),--seed $(SEED),)
+# A district-year of simulated stock, scored against the physical truth (D-059). About 90 s.
+eval-year:
+	uv run python -m aushadhi_relay.evals year --seed $(or $(SEED),7)
+# Load one week (1-52) of the simulated district-year. Usage: make seed-year WEEK=31
+seed-year:
+	uv run python -m aushadhi_relay.synth seed --reset --seed $(or $(SEED),7) --year-week $(or $(WEEK),31)
 # Start the API and web console on http://127.0.0.1:8000 (seed a scenario first: make seed SCENARIO=...)
 run:
 	SIMULATED_NOW=2026-12-01T08:00:00+00:00 uv run python -m aushadhi_relay.api
