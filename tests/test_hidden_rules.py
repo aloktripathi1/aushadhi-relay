@@ -7,8 +7,6 @@ non-empty result is a finding. The pinned seeds keep this test deterministic; th
 
 from __future__ import annotations
 
-import os
-import random
 from fractions import Fraction
 
 import pytest
@@ -21,6 +19,7 @@ from aushadhi_relay.evals.hidden import compare, run_rules
 from aushadhi_relay.policy import load_policy
 from aushadhi_relay.synth.adapters import case_inputs
 from aushadhi_relay.synth.hidden import STRUCTURAL_FAMILIES, hidden_case, hidden_suite
+from conftest import fresh_seed
 
 POLICY = load_policy()
 PINNED = (1, 2, 3, 4, 5)
@@ -41,7 +40,7 @@ def test_planner_agrees_with_the_oracle_on_pinned_seeds(seed: int) -> None:
 
 
 def test_planner_agrees_with_the_oracle_on_a_fresh_seed() -> None:
-    seed = int(os.environ.get("HIDDEN_SEED") or random.SystemRandom().randrange(1, 10**9))
+    seed = fresh_seed()
     report = run_rules(seed, per_family=30)
     assert not report.findings, f"HIDDEN_SEED={seed}\n{_show(report)}"
 

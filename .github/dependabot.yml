@@ -15,9 +15,16 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      # A PostgreSQL major version cannot open the previous version's data directory (D-056).
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: terraform
     directories: [/deploy/terraform, /deploy/terraform/bootstrap]
     schedule: {interval: weekly}

@@ -33,6 +33,7 @@ class WaitKind(StrEnum):
     DEPARTURE = "departure"
     RECEIPT = "receipt"
     ESCALATION = "escalation_review"
+    DISCREPANCY = "discrepancy_review"  # an unmatched receipt waits for the officer (D-055)
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,14 @@ def deadline_for(case: Case, events: Sequence[CaseEvent], policy: Policy) -> Dea
                 sl.escalation_review_hours,
                 Scope.DISTRICT,
                 "the district officer to decide the next step",
+                Role.DISTRICT_OFFICER,
+            )
+        case CaseState.RECONCILED if case.held_for_discrepancy:
+            return due(
+                WaitKind.DISCREPANCY,
+                sl.escalation_review_hours,
+                Scope.DISTRICT,
+                "the district officer to accept or reject a receipt that did not match the plan",
                 Role.DISTRICT_OFFICER,
             )
     return None

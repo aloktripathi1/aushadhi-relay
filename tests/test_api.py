@@ -131,12 +131,16 @@ def test_full_case_lifecycle_over_http(client: TestClient) -> None:
         assert r.status_code == 200, r.text
     assert [v["case"]["case_id"] for v in client.get("/inbox", headers=phc).json()] == [cid]
 
+    # what the recipient reports is what the plan named; anything else waits for an officer
+    on_plan = [
+        {"batch_no": ln["batch_no"], "quantity": ln["quantity"]} for ln in detail["plan"]["lines"]
+    ]
     r = client.post(
         f"/cases/{cid}/actions",
         headers=phc,
         json={
             "action": "confirm_receipt",
-            "payload": {"lines": [{"batch_no": "B1", "quantity": 560}]},
+            "payload": {"lines": on_plan},
         },
     )
     assert r.status_code == 200, r.text

@@ -31,7 +31,7 @@ from aushadhi_relay.cases import (
     replay,
 )
 from aushadhi_relay.cases.deadlines import deadline_for, entered_at, reminders_sent
-from aushadhi_relay.cases.service import WAITING_ON_PEOPLE, CaseService
+from aushadhi_relay.cases.service import CaseService, waiting_on_a_person
 from aushadhi_relay.chat.dispatcher import chat_observer
 from aushadhi_relay.chat.model import MessageStatus
 from aushadhi_relay.db.chat_store import ChatStore
@@ -58,6 +58,7 @@ _NEEDS_A_PERSON = {
     CaseState.DISPATCHED,
     CaseState.IN_TRANSIT,
     CaseState.ESCALATED,
+    CaseState.RECONCILED,  # only when held for an unmatched receipt (D-055)
 }
 
 
@@ -201,6 +202,8 @@ class Field:
             return self.travel(case)
         if s is CaseState.ESCALATED:
             return self.officer_on_escalation(case)
+        if case.held_for_discrepancy:
+            return self.officer_on_discrepancy(case)
         raise InvariantBroken(f"{s.value}: the system should have moved this case")
 
     def source_actor(self, case: Case) -> Actor:
@@ -315,6 +318,19 @@ class Field:
             cid, Action.AUTHORISE_CLOSURE, officer, reason="will re-indent"
         )
 
+    def officer_on_discrepancy(self, case: Case) -> Move:
+        cid, officer = case.case_id, human(Role.DISTRICT_OFFICER, None)
+        wait = self.slow(self.policy.service_levels.escalation_review_hours)
+        if self.chance(0.5):
+            self.fault("discrepancy_rejected")
+            return wait, lambda: self.do(
+                cid, Action.REJECT_RECEIPT, officer, reason="not the batch we planned"
+            )
+        self.fault("discrepancy_accepted")
+        return wait, lambda: self.do(
+            cid, Action.ACCEPT_DISCREPANCY, officer, reason="checked with the store"
+        )
+
     def restock_and_wait(self, case: Case) -> None:
         self.change_stock("wh-01", case.medicine_id, quantity=20000, status=StockStatus.AVAILABLE)
         self.svc.sweep(self.t + SWEEP_EVERY)  # the next sweep notices; time moves with it
@@ -366,9 +382,13 @@ class Field:
             raise broken("a case says it was approved but no approval exists")
         if case.state is CaseState.RESOLVED and (case.received_qty or 0) < case.plan_qty:
             raise broken("resolved without receiving the approved quantity")
+        if case.state is CaseState.RESOLVED and case.reconcile_status != "matched":
+            accepted = [e for e in events if e.action is Action.ACCEPT_DISCREPANCY]
+            if not accepted or accepted[-1].actor.kind is not ActorKind.HUMAN:
+                raise broken("resolved over an unmatched receipt that no person accepted")
         if case.state in TERMINAL_STATES:
             return
-        if case.state not in WAITING_ON_PEOPLE:
+        if not waiting_on_a_person(case):
             raise broken("an automatic state was left unattended")
         # Every wait has a named owner and a deadline, and an overdue one has been said out loud.
         deadline = deadline_for(case, events, self.policy)
@@ -380,7 +400,9 @@ class Field:
             if sent < need:
                 raise broken(f"overdue at level {need} but only {sent} reminder(s) recorded")
         # ...and the person who owes the next step has an open question in Field Chat.
-        if case.state in _NEEDS_A_PERSON:
+        if case.state in _NEEDS_A_PERSON and (
+            case.state is not CaseState.RECONCILED or case.held_for_discrepancy
+        ):
             asked = [
                 m
                 for m in ChatStore(self.session).for_user(Role.DISTRICT_OFFICER, None)

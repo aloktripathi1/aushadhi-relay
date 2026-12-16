@@ -294,6 +294,42 @@ def build_messages(
             )
         )
 
+    elif state is CaseState.RECONCILED and case.held_for_discrepancy:
+        status = str(event.payload.get("status", case.reconcile_status))
+        facts = dict(
+            medicine=medicine,
+            recipient=recipient.name,
+            status=status.replace("_", " "),
+            planned=case.plan_qty,
+            received=case.received_qty or 0,
+        )
+        out.append(
+            _msg(
+                case,
+                event,
+                Role.DISTRICT_OFFICER,
+                None,
+                "receipt-discrepancy",
+                (
+                    Choice(
+                        id="accept",
+                        label_en="Accept the delivery and close the case",
+                        label_hi="डिलीवरी स्वीकार करें और मामला बंद करें",
+                        action=Action.ACCEPT_DISCREPANCY,
+                        reason_en="Accepted by the district officer via Field Chat",
+                    ),
+                    Choice(
+                        id="reject",
+                        label_en="Reject it and find another source",
+                        label_hi="अस्वीकार करें और दूसरा स्रोत खोजें",
+                        action=Action.REJECT_RECEIPT,
+                        reason_en="Rejected by the district officer via Field Chat",
+                    ),
+                ),
+                **facts,
+            )
+        )
+
     elif state is CaseState.ESCALATED:
         facts = dict(medicine=medicine, recipient=recipient.name, need=case.need_qty)
         msg = _msg(

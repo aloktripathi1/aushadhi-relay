@@ -45,6 +45,8 @@ CHC_MO = Actor(
 STORE = Actor(kind=ActorKind.HUMAN, id="u-store", role=Role.STORE_MANAGER, facility_id="wh-01")
 OFFICER = Actor(kind=ActorKind.HUMAN, id="u-do", role=Role.DISTRICT_OFFICER)
 
+MATCHED: dict[str, Any] = {"status": "matched"}
+
 PLAN: dict[str, Any] = {
     "option_id": "opt-chc-01:560",
     "total_qty": 560,
@@ -105,7 +107,7 @@ def test_happy_path_reaches_resolved_and_replays_from_events_alone() -> None:
     r = to_in_transit()
     receipt = {"lines": [{"batch_no": "B1", "quantity": 560}], "received_qty": 560}
     r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=receipt)
-    r.do(Action.RECONCILE).do(Action.RESOLVE)
+    r.do(Action.RECONCILE, payload=MATCHED).do(Action.RESOLVE)
     assert r.case.state is CaseState.RESOLVED and r.case.is_terminal
     assert r.case.approved_by == "u-chc" and r.case.received_qty == 560
     assert replay(r.events) == r.case  # NFR-AUD-01: history alone reconstructs the case
@@ -235,11 +237,65 @@ def test_rejecting_or_cancelling_needs_a_reason_and_sends_the_case_back_to_plann
 def test_not_resolved_until_what_was_received_covers_the_plan() -> None:
     r = to_in_transit()
     short = {"lines": [{"batch_no": "B1", "quantity": 400}], "received_qty": 400}
-    r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=short).do(Action.RECONCILE)
+    r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=short).do(
+        Action.RECONCILE, payload={"status": "short"}
+    )
     with pytest.raises(GuardFailed):
         decide(r.case, Action.RESOLVE, SYSTEM_ACTOR, NOW)
     r.do(Action.RECEIPT_SHORT)
     assert r.case.state is CaseState.REPLANNING
+
+
+def received_with(status: str, qty: int = 560, batch: str = "B1") -> Run:
+    r = to_in_transit()
+    receipt = {"lines": [{"batch_no": batch, "quantity": qty}], "received_qty": qty}
+    r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=receipt)
+    return r.do(Action.RECONCILE, payload={"status": status})
+
+
+@pytest.mark.parametrize("status", ["batch_mismatch", "over"])
+def test_the_system_never_resolves_an_unmatched_receipt(status: str) -> None:
+    r = received_with(status, qty=560 if status == "batch_mismatch" else 600)
+    assert r.case.held_for_discrepancy
+    with pytest.raises(GuardFailed, match="did not match"):
+        decide(r.case, Action.RESOLVE, SYSTEM_ACTOR, NOW + timedelta(days=1))
+    with pytest.raises(NotAuthorised):  # and an agent may not resolve at all
+        decide(r.case, Action.RESOLVE, AGENT, NOW + timedelta(days=1))
+
+
+def test_the_officer_can_accept_an_unmatched_receipt_and_it_replays() -> None:
+    r = received_with("batch_mismatch").do(
+        Action.ACCEPT_DISCREPANCY, OFFICER, reason="batch checked with the store"
+    )
+    assert r.case.state is CaseState.RESOLVED and r.case.is_terminal
+    assert replay(r.events) == r.case
+    assert r.events[-1].actor == OFFICER and r.events[-1].reason
+
+
+def test_the_officer_can_reject_an_unmatched_receipt_and_nothing_is_credited() -> None:
+    r = received_with("over", qty=600).do(
+        Action.REJECT_RECEIPT, OFFICER, reason="not the batch we approved"
+    )
+    assert r.case.state is CaseState.REPLANNING
+    assert r.case.received_qty is None and r.case.reconcile_status is None
+    assert r.case.credited_qty == 0
+    assert replay(r.events) == r.case
+
+
+@pytest.mark.parametrize("action", [Action.ACCEPT_DISCREPANCY, Action.REJECT_RECEIPT])
+def test_only_the_district_officer_decides_an_unmatched_receipt(action: Action) -> None:
+    r = received_with("batch_mismatch")
+    for actor in (PHC_STAFF, CHC_MO, STORE, SYSTEM_ACTOR, AGENT):
+        with pytest.raises(NotAuthorised):
+            decide(r.case, action, actor, NOW + timedelta(days=1), reason="ok")
+    with pytest.raises(TransitionError):  # a reason is required, as for every human override
+        decide(r.case, action, OFFICER, NOW + timedelta(days=1))
+
+
+def test_accepting_needs_an_unmatched_receipt_to_accept() -> None:
+    r = received_with("matched")
+    with pytest.raises(GuardFailed, match="no unmatched receipt"):
+        decide(r.case, Action.ACCEPT_DISCREPANCY, OFFICER, NOW, reason="x")
 
 
 def test_approved_or_dispatched_is_not_resolved() -> None:
@@ -308,7 +364,9 @@ def test_terminal_states_have_no_exits_and_every_other_state_can_progress() -> N
 def test_no_action_is_legal_after_the_case_is_closed() -> None:
     r = to_in_transit()
     receipt = {"lines": [{"batch_no": "B1", "quantity": 560}], "received_qty": 560}
-    r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=receipt).do(Action.RECONCILE).do(Action.RESOLVE)
+    r.do(Action.CONFIRM_RECEIPT, PHC_STAFF, payload=receipt).do(
+        Action.RECONCILE, payload=MATCHED
+    ).do(Action.RESOLVE)
     for action in Action:
         for actor in (SYSTEM_ACTOR, AGENT, OFFICER):
             with pytest.raises(TransitionError):

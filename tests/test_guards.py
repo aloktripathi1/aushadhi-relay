@@ -55,6 +55,16 @@ def test_a_correct_production_demo_has_no_problems() -> None:
     assert prod().production_problems() == []
 
 
+def test_the_langgraph_engine_is_refused_in_production_when_the_extra_is_not_installed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import aushadhi_relay.config as config
+
+    monkeypatch.setattr(config, "find_spec", lambda name: None)
+    assert any("langgraph" in p for p in prod(agent_engine="langgraph").production_problems())
+    assert prod().production_problems() == []  # the default engine needs nothing extra (D-056)
+
+
 @pytest.mark.parametrize(
     ("over", "needle"),
     [

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
-from aushadhi_relay.agents.graph import run_agent_graph
 from aushadhi_relay.agents.runtime import AgentRun, Evidence, run_agent
 from aushadhi_relay.agents.tools import investigator_tools
 from aushadhi_relay.core.assess import ShortageAssessment
@@ -46,6 +47,17 @@ def _check(out: Investigation, seen: frozenset[str]) -> list[str]:
     return problems
 
 
+def _graph_runner() -> Any:
+    """The LangGraph loop, imported only when asked for: the package is an optional extra."""
+    try:
+        from aushadhi_relay.agents.graph import run_agent_graph
+    except ImportError as exc:  # pragma: no cover - exercised by the config check instead
+        raise RuntimeError(
+            "AGENT_ENGINE=langgraph needs the optional extra: `uv sync --extra langgraph`"
+        ) from exc
+    return run_agent_graph
+
+
 def investigate(
     client: LLMClient,
     model: str,
@@ -61,7 +73,7 @@ def investigate(
         f"{inputs.recipient.id} ({plain(inputs.recipient.name)}); parent facility: "
         f"{inputs.recipient.parent_id}. Today is {inputs.now:%Y-%m-%d}. Investigate the cause."
     )
-    runner = run_agent_graph if engine == "langgraph" else run_agent  # same guarantees (D-042)
+    runner = _graph_runner() if engine == "langgraph" else run_agent  # same guarantees (D-042)
     return runner(
         client,
         agent="investigator",

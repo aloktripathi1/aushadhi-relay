@@ -45,8 +45,15 @@ def setup(session: Session, sid: str) -> tuple[CaseService, str, str, datetime]:
     return CaseService(session, POLICY), sc.truth.recipient_id, sc.truth.medicine_id, sc.world.now
 
 
-def receipt(case: Case, qty: int | None = None) -> list[dict[str, object]]:
-    return [{"batch_no": "B-RECV", "quantity": case.plan_qty if qty is None else qty}]
+def receipt(svc: CaseService, case: Case, qty: int | None = None) -> list[dict[str, object]]:
+    """What the recipient reports: the planned batches, in full unless `qty` says less."""
+    planned = next(
+        e for e in reversed(svc.store.events(case.case_id)) if e.action is Action.SUBMIT_PLAN
+    )
+    lines = [dict(ln) for ln in planned.payload["lines"]]
+    if qty is not None:
+        return [{"batch_no": lines[0]["batch_no"], "quantity": qty}]
+    return [{"batch_no": ln["batch_no"], "quantity": ln["quantity"]} for ln in lines]
 
 
 # ------------------------------------------------ database adapter == in-memory adapter
@@ -89,7 +96,7 @@ def test_scripted_run_from_detection_to_resolution(session: Session) -> None:
         svc.act(cid, Action.CONFIRM_DISPATCH, PHC, t)
     svc.act(cid, Action.CONFIRM_DISPATCH, CHC, t + timedelta(hours=1))
     svc.act(cid, Action.MARK_IN_TRANSIT, CHC, t + timedelta(hours=2))
-    final = svc.confirm_receipt(cid, PHC, receipt(svc.store.get(cid)), t + timedelta(hours=8))
+    final = svc.confirm_receipt(cid, PHC, receipt(svc, svc.store.get(cid)), t + timedelta(hours=8))
 
     assert final.state is CaseState.RESOLVED
     events = svc.store.events(cid)
@@ -137,7 +144,7 @@ def test_short_receipt_is_not_a_resolution(session: Session) -> None:
     svc.act(cid, Action.APPROVE, CHC, now)
     svc.act(cid, Action.CONFIRM_DISPATCH, CHC, now)
     svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now)
-    case = svc.confirm_receipt(cid, PHC, receipt(svc.store.get(cid), 400), now)
+    case = svc.confirm_receipt(cid, PHC, receipt(svc, svc.store.get(cid), 400), now)
     assert case.state is not CaseState.RESOLVED
     assert case.state is CaseState.AWAITING_APPROVAL  # replanned onto the untried option
     assert any(e.action is Action.RECEIPT_SHORT for e in svc.store.events(cid))

@@ -10,7 +10,6 @@ dependencies = [
     "alembic>=1.13",
     "fastapi>=0.165.2",
     "httpx>=0.29.0",
-    "langgraph>=1.2.25",
     "psycopg[binary]>=3.2",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
@@ -18,8 +17,14 @@ dependencies = [
     "uvicorn[standard]>=0.55.0",
 ]
 
+[project.optional-dependencies]
+# The optional LangGraph engine for the investigator loop (D-042). Not in the production image:
+# it brings `orjson`, which has an unfixed advisory and which our own code never calls (D-056).
+langgraph = ["langgraph>=1.2.25"]
+
 [dependency-groups]
 dev = [
+    "langgraph>=1.2.25",
     "pytest>=8",
     "hypothesis>=6.100",
     "ruff>=0.5",
@@ -27,6 +32,7 @@ dev = [
     "httpx>=0.29.0",
     "pytest-cov>=7.1.0",
     "shellcheck-py>=0.11.0.1",
+    "pytest-xdist>=3.9.0",
 ]
 
 [build-system]

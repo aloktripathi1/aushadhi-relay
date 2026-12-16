@@ -1,4 +1,4 @@
-.PHONY: eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
 install:
 	uv sync
 lint:
@@ -13,6 +13,9 @@ test:
 	uv run pytest
 cov:
 	uv run pytest --cov=aushadhi_relay --cov-report=term-missing:skip-covered
+# Same tests across all CPUs, one database per worker (D-056). Needs a Postgres user that may CREATE DATABASE.
+test-fast:
+	uv run pytest -n auto --dist loadgroup
 check: lint type test
 # Local PostgreSQL without Docker (sandbox/dev). With Docker, `docker compose up -d db` is equivalent.
 db-up:

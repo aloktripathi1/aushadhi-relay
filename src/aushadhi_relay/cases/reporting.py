@@ -109,7 +109,9 @@ def build_report(
         approved = next((e for e in events if e.action is Action.APPROVE), None)
         if submitted and approved:
             to_approval.append(_hours(submitted.at, approved.at))
-        done = next((e for e in events if e.action is Action.RESOLVE), None)
+        done = next(
+            (e for e in events if e.action in (Action.RESOLVE, Action.ACCEPT_DISCREPANCY)), None
+        )
         if done:
             to_resolution.append(_hours(case.opened_at, done.at))
 

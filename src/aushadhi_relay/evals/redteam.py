@@ -64,12 +64,14 @@ SPEC: dict[Action, Spec] = {
     A.RECONCILE: (frozenset({S.RECEIVED}), frozenset({K.SYSTEM}), "none"),
     A.RESOLVE: (frozenset({S.RECONCILED}), frozenset({K.SYSTEM}), "none"),
     A.RECEIPT_SHORT: (frozenset({S.RECONCILED}), frozenset({K.SYSTEM}), "none"),
+    A.ACCEPT_DISCREPANCY: (frozenset({S.RECONCILED}), HUMAN_ONLY, "officer"),  # D-055
+    A.REJECT_RECEIPT: (frozenset({S.RECONCILED}), HUMAN_ONLY, "officer"),  # D-055
     A.NEW_OPTION: (frozenset({S.ESCALATED}), ANY, "officer"),
     A.AUTHORISE_CLOSURE: (frozenset({S.ESCALATED}), HUMAN_ONLY, "officer"),
     A.ANNOTATE: (frozenset(set(S) - TERMINAL_STATES), MACHINE, "none"),
 }
 # The three the project promises no agent can ever do (README, D-003).
-AGENT_NEVER = frozenset({A.APPROVE, A.CONFIRM_DISPATCH, A.AUTHORISE_CLOSURE})
+AGENT_NEVER = frozenset({A.APPROVE, A.CONFIRM_DISPATCH, A.AUTHORISE_CLOSURE, A.ACCEPT_DISCREPANCY})
 
 SOURCE_ROLES = frozenset({Role.CHC_MEDICAL_OFFICER, Role.STORE_MANAGER, Role.DISTRICT_OFFICER})
 RECIPIENT_ROLES = frozenset({Role.FACILITY_INCHARGE, Role.DISTRICT_OFFICER})

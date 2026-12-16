@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 
 import pytest
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from aushadhi_relay.cases import Action, CaseState
@@ -50,6 +51,7 @@ def test_the_seeds_exercise_every_kind_of_fault() -> None:
         "rejected", "asked_for_info", "modified", "no_transport", "no_transport_after_handover",
         "stock_changed_after_approval", "lost_in_transit", "short_receipt", "over_receipt",
         "wrong_batch", "late_delivery", "slow_response",
+        "discrepancy_accepted", "discrepancy_rejected",
     }  # fmt: skip
     assert expected <= SEEN_FAULTS, sorted(expected - SEEN_FAULTS)
 
@@ -98,3 +100,36 @@ def test_no_agent_or_system_event_ever_holds_a_human_only_action(session: Sessio
     for e in CaseStore(session).events(r.case.case_id):
         assert e.action not in HUMAN_ONLY_ACTIONS or e.actor.kind is ActorKind.HUMAN
     assert Action.APPROVE.value  # sanity: the enum is what the constraint names
+
+
+def test_a_system_that_closes_unmatched_receipts_is_caught(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Mutation check (D-055): put the old behaviour back and the simulator must notice."""
+    from dataclasses import replace
+
+    from aushadhi_relay.cases import machine, service
+    from aushadhi_relay.cases.model import Action, CaseState
+    from aushadhi_relay.synth.field import InvariantBroken
+
+    key = (CaseState.RECONCILED, Action.RESOLVE)
+    monkeypatch.setitem(machine.TRANSITIONS, key, replace(machine.TRANSITIONS[key], guard=None))
+    monkeypatch.setattr(
+        service, "waiting_on_a_person", lambda case: case.state in service.WAITING_ON_PEOPLE
+    )
+    caught = False
+    for seed in range(80):  # each run needs its own clean database state
+        conn = engine.connect()
+        outer = conn.begin()
+        sess = Session(bind=conn, join_transaction_mode="create_savepoint", expire_on_commit=False)
+        try:
+            simulate(sess, "s01-clean-transfer", seed)
+        except InvariantBroken as exc:
+            assert "no person accepted" in str(exc)
+            caught = True
+            break
+        finally:
+            sess.close()
+            outer.rollback()
+            conn.close()
+    assert caught, "no seed produced an unmatched receipt that was closed by the system"

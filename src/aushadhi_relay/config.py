@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from importlib.util import find_spec
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -90,6 +91,8 @@ class Settings(BaseSettings):
             "relay:relay@" in self.database_url
         ):
             problems.append("DATABASE_URL still uses the development credentials")
+        if self.agent_engine == "langgraph" and find_spec("langgraph") is None:
+            problems.append("AGENT_ENGINE=langgraph needs the optional extra `langgraph` installed")
         if self.demo_mode and self.llm_mode != "replay":
             problems.append("a public demo must use LLM_MODE=replay (it must not be able to spend)")
         if self.password_login_enabled and not self.demo_mode:

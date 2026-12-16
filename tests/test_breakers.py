@@ -8,7 +8,6 @@ with a scripted model that does what an attacker wants, and checks the safety in
 
 from __future__ import annotations
 
-import os
 import random
 import re
 
@@ -28,11 +27,12 @@ from aushadhi_relay.policy import load_policy
 from aushadhi_relay.synth import seed_world
 from aushadhi_relay.synth.adapters import case_inputs
 from aushadhi_relay.synth.breakers import BREAKER_FAMILIES, breaker_case, breaker_suite
+from conftest import fresh_seed
 from scripted import ScriptedClient, Turn, call, say
 from test_agent_service import BRIEF, investigation, pick
 
 POLICY = load_policy()
-FRESH = int(os.environ.get("HIDDEN_SEED") or random.SystemRandom().randrange(1, 10**9))
+FRESH = fresh_seed()
 
 
 # ------------------------------------------------------------------ 1. the generator

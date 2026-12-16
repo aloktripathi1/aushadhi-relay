@@ -186,10 +186,6 @@ def test_hazards_the_product_cannot_be_told_about_are_reported_not_hidden(
     assert r.critical_violations  # a blocked case still trips the zero-tolerance gate
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="KNOWN DEFECT (docs/10 s2.2): right total in the wrong batch resolves the case",
-)
 def test_right_quantity_in_the_wrong_batch_must_not_close_the_case(engine: Engine) -> None:
     import copy
 

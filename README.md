@@ -57,7 +57,7 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 | Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
 | Field simulator: seeded fault scripts (silent approver, rejection, stale source, no vehicle, lost load, short, over and wrong-batch receipts, ...) against the real service and database, with invariants checked after every step and mutation checks proving they can fail (free) | `tests/test_field_simulation.py`, D-048 |
 | Chaos tests: 40 seeded fault scripts against the safety invariants, under both loop engines (free) | `tests/test_agent_chaos.py`, `tests/test_agent_graph.py` |
-| Test suite: 1,152 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
+| Test suite: 1,233 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
 | Deployment rehearsal: the real deploy scripts run against a local registry and compose stack (deploy by digest, bad release rolls back, backup then restore) plus Terraform validation, mocked plan tests and a security scan, on every push | `deploy/scripts/smoke.sh`, CI `infra` and `docker` jobs |
 
 ## Quick start

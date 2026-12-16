@@ -136,6 +136,14 @@ def _guard_reconcile(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
 def _guard_resolve(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
     if case.received_qty is None or case.received_qty < case.plan_qty:
         raise GuardFailed("a case is resolved only when what was received covers the approved plan")
+    if case.reconcile_status != "matched":
+        # The system never decides that a discrepancy is acceptable (D-055).
+        raise GuardFailed("the receipt did not match the plan: a person must accept or reject it")
+
+
+def _guard_held(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
+    if not case.held_for_discrepancy:
+        raise GuardFailed("there is no unmatched receipt waiting for a decision")
 
 
 def _guard_short(case: Case, p: Mapping[str, Any], actor: Actor) -> None:
@@ -205,6 +213,13 @@ TRANSITIONS: dict[tuple[CaseState, Action], Rule] = {
     (S.RECEIVED, A.RECONCILE): Rule(S.RECONCILED, SYS, guard=_guard_reconcile),
     (S.RECONCILED, A.RESOLVE): Rule(S.RESOLVED, SYS, guard=_guard_resolve),
     (S.RECONCILED, A.RECEIPT_SHORT): Rule(S.REPLANNING, SYS, guard=_guard_short),
+    # An unmatched receipt (wrong batch or more than planned) waits for the officer (D-055).
+    (S.RECONCILED, A.ACCEPT_DISCREPANCY): Rule(
+        S.RESOLVED, HUMAN, _fixed(frozenset({OFFICER})), needs_reason=True, guard=_guard_held
+    ),
+    (S.RECONCILED, A.REJECT_RECEIPT): Rule(
+        S.REPLANNING, HUMAN, _fixed(frozenset({OFFICER})), needs_reason=True, guard=_guard_held
+    ),
     # --- exceptions
     # The officer or the watchdog may look again when evidence changes (D-048). The service
     # refuses it unless a verified, untried option exists; the plan still goes to a human.
@@ -339,6 +354,7 @@ def _cleared() -> dict[str, Any]:
         "plan_qty": 0,
         "approved_by": None,
         "received_qty": None,
+        "reconcile_status": None,
         "dispatched_qty": None,
         "vehicle": None,
         "eta": None,
@@ -398,7 +414,10 @@ def apply(case: Case | None, event: CaseEvent) -> Case:
         changes.update(**_cleared(), credited_qty=case.credited_qty + (case.received_qty or 0))
     elif event.action is Action.CONFIRM_RECEIPT:
         changes["received_qty"] = p["received_qty"]
-    elif event.action is Action.REPLAN or event.action is Action.NEW_OPTION:
+        changes["reconcile_status"] = None
+    elif event.action is Action.RECONCILE:
+        changes["reconcile_status"] = p.get("status")
+    elif event.action in (Action.REPLAN, Action.NEW_OPTION, Action.REJECT_RECEIPT):
         changes.update(**_cleared())
     return case.model_copy(update=changes)
 

@@ -70,8 +70,9 @@ const ACTION_HI = {
   approve: "स्वीकृत करें", reject: "अस्वीकार करें", modify: "बदलें", request_info: "और जानकारी माँगें", confirm_dispatch: "रवानगी की पुष्टि",
   mark_in_transit: "रास्ते में चिह्नित करें", confirm_receipt: "प्राप्ति की पुष्टि", facility_confirms: "सुविधा पुष्टि करती है",
   facility_refutes: "सुविधा असहमत है", source_stock_invalid: "स्रोत स्टॉक अमान्य", transit_failed: "ढुलाई विफल", authorise_closure: "बंद करने की अनुमति", transport_unavailable: "गाड़ी उपलब्ध नहीं", new_option: "नए विकल्प खोजें",
+  accept_discrepancy: "डिलीवरी स्वीकार करें", reject_receipt: "डिलीवरी अस्वीकार करें",
 };
-const ACTION_EN = { new_option: "Look for new options", transit_failed: "Report as lost", transport_unavailable: "Transport unavailable", confirm_dispatch: "Confirm dispatch" };
+const ACTION_EN = { accept_discrepancy: "Accept the delivery", reject_receipt: "Reject the delivery", new_option: "Look for new options", transit_failed: "Report as lost", transport_unavailable: "Transport unavailable", confirm_dispatch: "Confirm dispatch" };
 const t = (k) => (state.lang === "hi" && I18N.hi[k]) || k;
 const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
   .replace(/\bChc\b/g, "CHC").replace(/\bPhc\b/g, "PHC").replace(/\bIncharge\b/g, "in-charge");
@@ -537,10 +538,10 @@ function confirmDecision({ title, lines, confirmLabel, danger = false, requireAc
 
 // ---------------------------------------------------------------- case detail
 // Actions that report a problem rather than move the case forward; the guide never suggests them.
-const PROBLEM_ACTIONS = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure"]);
-const NEEDS_REASON = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure"]);
+const PROBLEM_ACTIONS = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure", "reject_receipt"]);
+const NEEDS_REASON = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure", "accept_discrepancy", "reject_receipt"]);
 const BTN = { approve: "primary", confirm_dispatch: "primary", facility_confirms: "primary", confirm_receipt: "primary", mark_in_transit: "primary",
-  new_option: "primary", reject: "danger", facility_refutes: "danger", authorise_closure: "danger", transport_unavailable: "danger", transit_failed: "danger" };
+  new_option: "primary", reject: "danger", facility_refutes: "danger", authorise_closure: "danger", reject_receipt: "danger", accept_discrepancy: "primary", transport_unavailable: "danger", transit_failed: "danger" };
 const STAGES = [["Detected", ["detected", "needs_verification", "triaged"]], ["Investigate", ["investigating"]], ["Sources", ["sourcing"]], ["Plan", ["planning", "replanning"]],
   ["Approval", ["awaiting_approval"], true], ["Dispatch", ["approved", "dispatched"]], ["In transit", ["in_transit"]], ["Received", ["received", "reconciled"]], ["Resolved", ["resolved"]]];
 

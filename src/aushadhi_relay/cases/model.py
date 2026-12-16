@@ -31,6 +31,7 @@ class CaseState(StrEnum):
     CLOSED_NOT_A_SHORTAGE = "closed_not_a_shortage"
 
 
+HELD_STATUSES = frozenset({"over", "batch_mismatch"})  # a person must look at these (D-055)
 TERMINAL_STATES = frozenset(
     {CaseState.RESOLVED, CaseState.CLOSED_UNRESOLVED, CaseState.CLOSED_NOT_A_SHORTAGE}
 )
@@ -67,6 +68,10 @@ class Action(StrEnum):
     CONFIRM_RECEIPT = "confirm_receipt"
     RECONCILE = "reconcile"
     RESOLVE = "resolve"
+    ACCEPT_DISCREPANCY = (
+        "accept_discrepancy"  # a person accepts a receipt that did not match (D-055)
+    )
+    REJECT_RECEIPT = "reject_receipt"  # a person refuses the receipt; replan (D-055)
     RECEIPT_SHORT = "receipt_short"
     NEW_OPTION = "new_option"
     AUTHORISE_CLOSURE = "authorise_closure"
@@ -124,9 +129,15 @@ class Case(DomainModel):
     vehicle: str | None = None
     eta: UtcDateTime | None = None  # when the load is due at the recipient
     received_qty: int | None = None
+    reconcile_status: str | None = None  # matched | short | over | batch_mismatch (D-055)
     credited_qty: int = 0  # received in earlier, short attempts; counts toward the need
     opened_at: UtcDateTime
     updated_at: UtcDateTime
+
+    @property
+    def held_for_discrepancy(self) -> bool:
+        """Reconciled, but not matched: a person must accept or reject it (D-055)."""
+        return self.state is CaseState.RECONCILED and self.reconcile_status in HELD_STATUSES
 
     @property
     def is_terminal(self) -> bool:

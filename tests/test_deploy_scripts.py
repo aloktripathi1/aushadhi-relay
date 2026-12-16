@@ -19,10 +19,13 @@ from typing import ClassVar
 import pytest
 from sqlalchemy import Engine, create_engine, text
 
-from conftest import TEST_DB_URL
+from conftest import TEST_DB_URL, WORKER
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "deploy" / "scripts"
+
+LIVE_DB = "relay_live_test" + (f"_{WORKER}" if WORKER else "")  # one per xdist worker
+
 
 needs_pg_tools = pytest.mark.skipif(
     not (shutil.which("pg_dump") and shutil.which("pg_restore") and shutil.which("psql")),
@@ -273,7 +276,7 @@ def pg(engine: Engine, box: dict[str, str], tmp_path: Path) -> Iterator[dict[str
     yield env
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         conn.execute(text("DROP DATABASE IF EXISTS relay_restore_check"))
-        conn.execute(text("DROP DATABASE IF EXISTS relay_live_test WITH (FORCE)"))
+        conn.execute(text(f"DROP DATABASE IF EXISTS {LIVE_DB} WITH (FORCE)"))
 
 
 def uploaded(env: dict[str, str]) -> list[Path]:
@@ -367,18 +370,16 @@ def test_replacing_the_live_database_restores_its_contents_after_a_safety_backup
 ) -> None:
     url = create_engine(TEST_DB_URL).url
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        conn.execute(text("DROP DATABASE IF EXISTS relay_live_test WITH (FORCE)"))
-        conn.execute(text("CREATE DATABASE relay_live_test"))
-    live = create_engine(url.set(database="relay_live_test"))
-    pg["DUMP_CMD"] = "pg_dump -d relay_live_test --format=custom --no-owner"
+        conn.execute(text(f"DROP DATABASE IF EXISTS {LIVE_DB} WITH (FORCE)"))
+        conn.execute(text(f"CREATE DATABASE {LIVE_DB}"))
+    live = create_engine(url.set(database=LIVE_DB))
+    pg["DUMP_CMD"] = f"pg_dump -d {LIVE_DB} --format=custom --no-owner"
     try:
         from alembic import command
 
         from conftest import alembic_config
 
-        command.upgrade(
-            alembic_config(url.set(database="relay_live_test").render_as_string(False)), "head"
-        )
+        command.upgrade(alembic_config(url.set(database=LIVE_DB).render_as_string(False)), "head")
         with live.begin() as c:
             c.execute(
                 text(
@@ -391,10 +392,10 @@ def test_replacing_the_live_database_restores_its_contents_after_a_safety_backup
         [good] = uploaded(pg)
         with live.begin() as c:
             c.execute(text("DELETE FROM medicine"))  # the disaster
-        env = {**pg, "LIVE_DB": "relay_live_test"}
+        env = {**pg, "LIVE_DB": LIVE_DB}
         r = run("restore.sh", str(good), "--replace-live-data", env=env)
         assert r.returncode == 0, r.stderr
-        with create_engine(url.set(database="relay_live_test")).connect() as c:
+        with create_engine(url.set(database=LIVE_DB)).connect() as c:
             assert (
                 c.execute(text("SELECT count(*) FROM medicine WHERE id='m-restore'")).scalar() == 1
             )
@@ -409,7 +410,7 @@ def test_a_failed_safety_backup_aborts_a_live_restore_before_anything_is_dropped
 ) -> None:
     assert run("backup.sh", env=pg).returncode == 0
     [dump] = uploaded(pg)
-    env = {**pg, "UPLOAD_CMD": "false", "LIVE_DB": "relay_live_test"}
+    env = {**pg, "UPLOAD_CMD": "false", "LIVE_DB": LIVE_DB}
     r = run("restore.sh", str(dump), "--replace-live-data", env=env)
     assert r.returncode != 0 and "could not take a safety backup" in r.stderr
 

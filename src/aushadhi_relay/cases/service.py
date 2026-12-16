@@ -99,6 +99,13 @@ WAITING_ON_PEOPLE = frozenset(
         CaseState.ESCALATED,
     }
 )
+
+
+def waiting_on_a_person(case: Case) -> bool:
+    """True when the machine has nothing more to do: a person (or time) must act."""
+    return case.state in WAITING_ON_PEOPLE or case.held_for_discrepancy
+
+
 _RETURNS_TO_PLANNER = (Action.REJECT, Action.MODIFY, Action.REQUEST_INFO)
 
 
@@ -315,7 +322,7 @@ class CaseService:
         """Run every automatic step until a person has to act or the case ends."""
         case = self._store.get(case_id)
         for _ in range(64):  # a bound: no case may spin forever
-            if case.is_terminal or case.state in WAITING_ON_PEOPLE:
+            if case.is_terminal or waiting_on_a_person(case):
                 return case
             case = self._step(case, now, actor)
         raise RuntimeError(f"case {case_id} did not settle in 64 steps")  # pragma: no cover
@@ -624,7 +631,7 @@ class CaseService:
         return report
 
     def _sweep_case(self, case: Case, now: datetime, report: SweepReport) -> None:
-        if case.state not in WAITING_ON_PEOPLE:  # an automatic step was interrupted
+        if not waiting_on_a_person(case):  # an automatic step was interrupted
             before = case.state
             case = self.advance(case.case_id, now)
             report.advanced.append((case.case_id, f"{before.value} -> {case.state.value}"))

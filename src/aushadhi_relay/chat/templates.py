@@ -54,6 +54,12 @@ TEMPLATES: dict[str, Template] = {
         hi="{recipient} में {medicine} के लिए कोई सुरक्षित स्रोत नहीं मिला: {need} इकाइयाँ चाहिए "
         "({urgency})। कृपया अगला क़दम तय करें।",
     ),
+    "receipt-discrepancy": Template(
+        en="The {medicine} delivery to {recipient} did not match the plan ({status}): "
+        "{planned} planned, {received} received. Please accept it or reject it.",
+        hi="{recipient} को {medicine} की डिलीवरी योजना से मेल नहीं खाई ({status}): "
+        "योजना {planned}, मिला {received}। कृपया इसे स्वीकार करें या अस्वीकार करें।",
+    ),
     "reminder": Template(
         en="Reminder: the {medicine} case for {recipient} is waiting for {waiting_for}. "
         "It is {hours} h past its deadline.",
@@ -79,6 +85,10 @@ OVERDUE_WHAT = {
         "जो मिला उसकी पुष्टि (गाड़ी अपेक्षित समय से देर पर है)",
     ),
     "escalation_review": ("a decision on the next step", "अगले क़दम का फ़ैसला"),
+    "discrepancy_review": (
+        "a decision on a delivery that did not match the plan",
+        "योजना से न मिलने वाली डिलीवरी पर फ़ैसला",
+    ),
 }
 
 URGENCY = {

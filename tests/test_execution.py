@@ -148,10 +148,50 @@ def test_reconciliation_is_recorded_on_the_case(session: Session) -> None:
     svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
     lines = [{"batch_no": "WRONG-BATCH", "quantity": 560}]
     case = svc.confirm_receipt(cid, PHC, lines, now + 8 * H)
-    assert case.state is CaseState.RESOLVED  # the quantity is right, so the case resolves
+    # The quantity is right but the batch is not on the plan: a person decides (D-055).
+    assert case.state is CaseState.RECONCILED and case.held_for_discrepancy
     rec = next(e for e in svc.store.events(cid) if e.action is Action.RECONCILE)
     assert rec.payload["status"] == "batch_mismatch" and rec.payload["discrepancies"]
     assert "batch_mismatch" in rec.reason  # visible in the timeline, not buried
+    waiting = deadline_for(case, svc.store.events(cid), POLICY)
+    assert waiting is not None and waiting.kind is WaitKind.DISCREPANCY
+
+
+def test_the_officer_accepts_a_wrong_batch_and_the_case_resolves_with_a_name_on_it(
+    session: Session,
+) -> None:
+    svc, cid, now = start(session)
+    to_dispatched(svc, cid, now)
+    svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
+    lines = [{"batch_no": "WRONG-BATCH", "quantity": 560}]
+    svc.confirm_receipt(cid, PHC, lines, now + 8 * H)
+    with pytest.raises(NotAuthorised):  # the recipient who reported it cannot accept it
+        svc.act(cid, Action.ACCEPT_DISCREPANCY, PHC, now + 9 * H, reason="fine")
+    case = svc.act(cid, Action.ACCEPT_DISCREPANCY, OFFICER, now + 9 * H, reason="checked the label")
+    assert case.state is CaseState.RESOLVED
+    last = svc.store.events(cid)[-1]
+    assert last.actor.id == OFFICER.id and last.reason == "checked the label"
+
+
+def test_the_officer_rejects_a_wrong_batch_and_the_case_is_replanned(session: Session) -> None:
+    svc, cid, now = start(session)
+    to_dispatched(svc, cid, now)
+    svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
+    svc.confirm_receipt(cid, PHC, [{"batch_no": "WRONG-BATCH", "quantity": 560}], now + 8 * H)
+    svc.act(cid, Action.REJECT_RECEIPT, OFFICER, now + 9 * H, reason="not the batch we approved")
+    case = svc.advance(cid, now + 9 * H)
+    assert case.state is not CaseState.RESOLVED and case.credited_qty == 0
+
+
+def test_a_sweep_reminds_the_officer_about_an_unmatched_receipt(session: Session) -> None:
+    svc, cid, now = start(session)
+    to_dispatched(svc, cid, now)
+    svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
+    svc.confirm_receipt(cid, PHC, [{"batch_no": "WRONG-BATCH", "quantity": 560}], now + 8 * H)
+    late = now + 8 * H + timedelta(hours=POLICY.service_levels.escalation_review_hours + 2)
+    report = svc.sweep(late)
+    assert (cid, 1) in report.reminded and not report.errors
+    assert svc.store.get(cid).state is CaseState.RECONCILED  # the watchdog never decides
 
 
 def test_over_receipt_is_flagged_not_hidden(session: Session) -> None:
@@ -160,7 +200,8 @@ def test_over_receipt_is_flagged_not_hidden(session: Session) -> None:
     svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
     case = svc.confirm_receipt(cid, PHC, [{"batch_no": "B", "quantity": 600}], now + 8 * H)
     rec = next(e for e in svc.store.events(cid) if e.action is Action.RECONCILE)
-    assert rec.payload["status"] == "over" and case.state is CaseState.RESOLVED
+    assert rec.payload["status"] == "over" and case.state is CaseState.RECONCILED
+    assert case.held_for_discrepancy  # more than planned is held for a person too (D-055)
 
 
 def test_short_receipt_credits_what_arrived_and_replans_for_the_rest(session: Session) -> None:
@@ -177,7 +218,11 @@ def test_resolution_records_how_much_of_the_need_is_still_open(session: Session)
     svc, cid, now = start(session)
     to_dispatched(svc, cid, now)
     svc.act(cid, Action.MARK_IN_TRANSIT, CHC, now + 2 * H)
-    svc.confirm_receipt(cid, PHC, [{"batch_no": "B", "quantity": 560}], now + 8 * H)
+    planned = next(e for e in svc.store.events(cid) if e.action is Action.SUBMIT_PLAN)
+    on_plan = [
+        {"batch_no": ln["batch_no"], "quantity": ln["quantity"]} for ln in planned.payload["lines"]
+    ]
+    svc.confirm_receipt(cid, PHC, on_plan, now + 8 * H)
     resolved = next(e for e in svc.store.events(cid) if e.action is Action.RESOLVE)
     assert resolved.payload == {"remaining_need": 0}
 
