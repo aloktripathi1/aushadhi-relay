@@ -23,6 +23,7 @@ from aushadhi_relay.cases.service import CaseService
 from aushadhi_relay.config import Settings
 from aushadhi_relay.core import plan_case
 from aushadhi_relay.db.models import LlmCallRow
+from aushadhi_relay.observability import build_tracer, tracing_context
 from aushadhi_relay.policy import load_policy
 from aushadhi_relay.synth import ALL_SCENARIO_IDS, build_scenario, reset_tables, seed_world
 from aushadhi_relay.synth.adapters import case_inputs
@@ -170,7 +171,14 @@ def run_scenarios(
                 inputs = case_inputs(sc.world, sc.truth.recipient_id, sc.truth.medicine_id)
                 rules = plan_case(inputs, POLICY)
                 rules_first = rules.options[0].source_ids if rules.options else None
-                svc = CaseService(session, POLICY, hooks=hooks)
+                svc = CaseService(
+                    session,
+                    POLICY,
+                    hooks=hooks,
+                    tracing=tracing_context(
+                        settings, tags=(f"scenario:{sc.truth.scenario_id}", "source:eval")
+                    ),
+                )
                 case = svc.detect(sc.truth.recipient_id, sc.truth.medicine_id, sc.world.now)
                 if case is None:
                     continue
@@ -201,6 +209,8 @@ def run_scenarios(
                 ledger_session.commit()
     finally:
         ledger_session.close()
+        if settings.langfuse_enabled:
+            build_tracer(settings).flush()  # bounded; a short-lived run must not drop its traces
     metrics = {
         "root_cause_accuracy": _rate([s.root_cause_ok for s in scores]),
         "baseline_root_cause_accuracy": _rate([s.baseline_root_cause_ok for s in scores]),

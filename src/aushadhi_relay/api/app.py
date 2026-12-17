@@ -55,6 +55,7 @@ from aushadhi_relay.db.inputs import UnknownReference, load_case_inputs
 from aushadhi_relay.db.models import LlmCallRow
 from aushadhi_relay.db.repository import InventoryRepository
 from aushadhi_relay.domain import Facility, Medicine, Role
+from aushadhi_relay.observability import build_tracer, tracing_context
 from aushadhi_relay.policy import Policy, load_policy
 
 Clock = Callable[[], datetime]
@@ -169,6 +170,8 @@ def create_app(
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+            if settings.langfuse_enabled:  # bounded: an unreachable Langfuse cannot hold us up
+                await asyncio.to_thread(build_tracer(settings).flush, 5.0)
 
     app = FastAPI(
         lifespan=lifespan,
@@ -220,6 +223,7 @@ def create_app(
             policy,
             observers=[chat_observer(session)],
             hooks=build_hooks(settings, session, now),
+            tracing=tracing_context(settings, tags=("source:api",)),
         )
 
     def view(svc: CaseService, case: Case, user: User, *, full: bool = False) -> CaseView:

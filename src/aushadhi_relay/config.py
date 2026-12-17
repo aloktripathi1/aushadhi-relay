@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from importlib.util import find_spec
+from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -32,6 +33,13 @@ class Settings(BaseSettings):
     agents_enabled: bool = False
     # Which loop runs the investigator: our own, or the same loop as a LangGraph graph (D-042).
     agent_engine: str = Field(default="native", pattern="^(native|langgraph)$")
+
+    # Optional Langfuse tracing (D-060): a second view of agent runs. On only with BOTH keys.
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr | None = None
+    langfuse_base_url: str = "https://cloud.langfuse.com"
+    # "" = default by environment: full in development, shallow in production (no free text sent).
+    langfuse_trace_depth: str = Field(default="", pattern="^(|full|shallow)$")
 
     # --- API and sign-in (M3b). Demo mode allows one-click personas; otherwise a password.
     secret_key: SecretStr | None = None  # signs session tokens; required outside demo mode
@@ -64,6 +72,17 @@ class Settings(BaseSettings):
 
     # Seconds between watchdog sweeps of waiting cases; 0 turns the background sweep off (D-048).
     sweep_interval_seconds: int = Field(default=0, ge=0, le=86_400)
+
+    @property
+    def langfuse_enabled(self) -> bool:
+        secret = self.langfuse_secret_key.get_secret_value() if self.langfuse_secret_key else ""
+        return bool(self.langfuse_public_key.strip() and secret.strip())
+
+    @property
+    def langfuse_depth(self) -> Literal["full", "shallow"]:
+        if self.langfuse_trace_depth:
+            return "shallow" if self.langfuse_trace_depth == "shallow" else "full"
+        return "shallow" if self.environment == "production" else "full"
 
     @property
     def google_enabled(self) -> bool:

@@ -21,10 +21,13 @@ dependencies = [
 # The optional LangGraph engine for the investigator loop (D-042). Not in the production image:
 # it brings `orjson`, which has an unfixed advisory and which our own code never calls (D-056).
 langgraph = ["langgraph>=1.2.25"]
+# Optional Langfuse tracing (D-060). Off unless both LANGFUSE keys are set; not in the production image.
+langfuse = ["langfuse>=5"]
 
 [dependency-groups]
 dev = [
     "langgraph>=1.2.25",
+    "langfuse>=5",
     "pytest>=8",
     "hypothesis>=6.100",
     "ruff>=0.5",

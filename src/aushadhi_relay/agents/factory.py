@@ -20,10 +20,18 @@ from aushadhi_relay.llm import (
     RecordingClient,
     ReplayClient,
 )
+from aushadhi_relay.observability import TracedClient, build_tracer
+
+
+def _traced(settings: Settings, client: LLMClient) -> LLMClient:
+    """Outermost wrapper, only when Langfuse tracing is on (D-060): off, nothing is added."""
+    return TracedClient(client) if build_tracer(settings).enabled else client
 
 
 def build_client(settings: Settings, session: Session, clock: Callable[[], datetime]) -> LLMClient:
     """Wrap order (outside in): Logged -> Recording/Replay -> Budgeted -> OpenRouter.
+
+    When Langfuse tracing is on, a `TracedClient` goes outermost (D-060); off, nothing is added.
 
     Replays cost nothing and never touch the budget; live calls are refused before they are made
     if they could cross the cap.
@@ -31,14 +39,14 @@ def build_client(settings: Settings, session: Session, clock: Callable[[], datet
     log = DbCallLog(session)
     cassettes = CassetteDir(Path(settings.cassette_dir))
     if settings.llm_mode == "replay":
-        return LoggedClient(ReplayClient(cassettes), log, clock)
+        return _traced(settings, LoggedClient(ReplayClient(cassettes), log, clock))
     key = settings.openrouter_api_key.get_secret_value() if settings.openrouter_api_key else None
     live: LLMClient = BudgetedClient(
         OpenRouterClient(key, base_url=settings.openrouter_base_url), log, settings.llm_budget_usd
     )
     if settings.llm_mode == "record":
         live = RecordingClient(live, cassettes)
-    return LoggedClient(live, log, clock)
+    return _traced(settings, LoggedClient(live, log, clock))
 
 
 def build_hooks(

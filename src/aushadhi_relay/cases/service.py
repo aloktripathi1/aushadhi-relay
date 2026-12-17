@@ -43,6 +43,7 @@ from aushadhi_relay.db.case_store import CaseStore
 from aushadhi_relay.db.inputs import load_case_inputs
 from aushadhi_relay.domain import Classification
 from aushadhi_relay.domain.text import plain
+from aushadhi_relay.observability import TracingContext, traced_advance
 from aushadhi_relay.policy import Policy
 
 
@@ -127,8 +128,10 @@ class CaseService:
         loader: InputsLoader | None = None,
         observers: Sequence[Observer] = (),
         hooks: AutomationHooks | None = None,
+        tracing: TracingContext | None = None,
     ) -> None:
         self._hooks = hooks
+        self._tracing = tracing  # optional second view of automatic runs (D-060); never decides
         self._session = session
         self._store = CaseStore(session)
         self._policy = policy
@@ -320,6 +323,19 @@ class CaseService:
     # ------------------------------------------------------------------ automation
     def advance(self, case_id: str, now: datetime, actor: Actor = SYSTEM_ACTOR) -> Case:
         """Run every automatic step until a person has to act or the case ends."""
+        tracing = self._tracing
+        if tracing is None or self._hooks is None:  # today's path, untouched
+            return self._advance(case_id, now, actor)
+        return traced_advance(
+            tracing.tracer,
+            lambda: self._advance(case_id, now, actor),
+            case=self._store.get(case_id),
+            read_events=self._store.events,
+            tags=tracing.tags,
+            metadata=tracing.metadata,
+        )
+
+    def _advance(self, case_id: str, now: datetime, actor: Actor) -> Case:
         case = self._store.get(case_id)
         for _ in range(64):  # a bound: no case may spin forever
             if case.is_terminal or waiting_on_a_person(case):

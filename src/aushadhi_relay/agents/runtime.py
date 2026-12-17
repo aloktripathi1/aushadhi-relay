@@ -30,6 +30,7 @@ from aushadhi_relay.llm import (
     Role,
     ToolSpec,
 )
+from aushadhi_relay.observability import note_guardrail, span
 
 
 class Evidence(BaseModel):
@@ -107,15 +108,25 @@ def execute_tool_calls(
     calls = resp.tool_calls[:MAX_TOOL_CALLS_PER_STEP]
     for call in calls:
         tool = by_name.get(call.name)
-        if tool is None:
-            text = f"error: no such tool '{call.name}'"
-        else:
-            try:
-                result = tool.fn(call.arguments)
-                refs.update(result.refs)
-                text = result.text
-            except (KeyError, ValueError, TypeError) as exc:
-                text = f"error: {exc}"
+        with span("tool", call.name, input=dict(call.arguments)) as sp:
+            if tool is None:
+                text = f"error: no such tool '{call.name}'"
+                note_guardrail("unknown_tool")
+            else:
+                try:
+                    result = tool.fn(call.arguments)
+                    refs.update(result.refs)
+                    text = result.text
+                except (KeyError, ValueError, TypeError) as exc:
+                    text = f"error: {exc}"
+                    note_guardrail("tool_arguments_rejected")
+            failed = text.startswith("error:")
+            sp.update(
+                output=text,
+                metadata={"failed": failed, "known_tool": tool is not None},
+                level="WARNING" if failed else None,
+                status_message=text if failed else None,
+            )
         messages.append(Message(role=Role.TOOL, content=text, tool_call_id=call.id))
     return len(calls)
 
@@ -141,6 +152,7 @@ def judge_answer[T: BaseModel](
 
 
 def reject_and_ask_again(messages: list[Message], content: str, problems: list[str]) -> None:
+    note_guardrail("agent_answer_rejected")
     messages.append(Message(role=Role.ASSISTANT, content=content))
     messages.append(
         Message(
