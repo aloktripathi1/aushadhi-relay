@@ -488,3 +488,15 @@ We test that directly: `tests/test_db_schema.py` inserts bad rows with **raw SQL
 
 **Check yourself.** A person leaves the district office. Their Google account still works. What stops them reaching the console, and how soon?
 
+## Observing an agent without becoming part of it (D-060)
+
+**A second view is not a second brain.** Tracing answers "what did the agent do and why?" without being allowed to change the answer. So the rule is structural: the audit log and the cost ledger stay the only records, nothing reads from the trace backend, and the traced code does not even know a tracer exists unless one is switched on (a context variable makes `span(...)` a no-op outside a traced run).
+
+**Tracing code must be the most boring code you own.** Every call into the SDK is wrapped so it cannot raise into the run, exceptions from the code being watched pass through untouched, and after a few failures the tracer turns itself off. A telemetry outage must be invisible to the people using the product.
+
+**Depth is a privacy dial, not a debugging luxury.** `shallow` sends structure and scores only; `full` adds prompts and tool results. The decision is made in one place (the tracer), so no agent code has to remember what is safe to send.
+
+**Test the promise, not the plumbing.** The important tests run the same scripted case with tracing off and on and compare every event, ledger row and cost; then repeat with a tracer that always fails.
+
+**Check yourself.** A replayed run reports a recorded cost of 3 cents. What should Langfuse show as its cost, and why would sending nothing be wrong?
+

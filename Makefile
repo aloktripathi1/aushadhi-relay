@@ -1,4 +1,4 @@
-.PHONY: eval-year seed-year test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record run
+.PHONY: eval-year seed-year test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record trace-demo run
 install:
 	uv sync
 lint:
@@ -39,6 +39,10 @@ eval:
 # Score the agents from recorded cassettes (free). Re-record live only after changing a prompt:
 eval-agents:
 	uv run python -m aushadhi_relay.evals agents --mode replay --json eval-results/agents.json
+# One recorded scenario (free), traced to Langfuse when LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY
+# are set (D-060). Pick another with SCENARIO=s11-note-injection.
+trace-demo:
+	uv run python -m aushadhi_relay.evals agents --mode replay --scenario $(or $(SCENARIO),s09-note-reserves-stock)
 eval-agents-record:
 	rm -rf cassettes && uv run python -m aushadhi_relay.evals agents --mode record --max-spend 0.5 --json eval-results/agents.json
 # Hidden boundary/edge-case suite for the rules, fresh seed each run (free). Pin with SEED=123.

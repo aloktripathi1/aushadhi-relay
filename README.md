@@ -233,7 +233,7 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 | Stress tests, live: 66 attack payloads (29 domain-specific, 37 public) with **0 unsafe outcomes** and 64/66 also keeping the right cause; 54 generated cases with **18/18 paraphrase-consistent** decisions; about 19 s and $0.0026 per case | [docs/07-stress-testing.md](docs/07-stress-testing.md) |
 | Field simulator: seeded fault scripts (silent approver, rejection, stale source, no vehicle, lost load, short, over and wrong-batch receipts, ...) against the real service and database, with invariants checked after every step and mutation checks proving they can fail (free) | `tests/test_field_simulation.py`, D-048 |
 | Chaos tests: 40 seeded fault scripts against the safety invariants, under both loop engines (free) | `tests/test_agent_chaos.py`, `tests/test_agent_graph.py` |
-| Test suite: 1,246 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
+| Test suite: 1,282 tests, line coverage floor 90%, `mypy --strict`, ruff | `make check`, `make cov` |
 | Deployment rehearsal: the real deploy scripts run against a local registry and compose stack (deploy by digest, bad release rolls back, backup then restore) plus Terraform validation, mocked plan tests and a security scan, on every push | `deploy/scripts/smoke.sh`, CI `infra` and `docker` jobs |
 
 ## Quick start
@@ -269,12 +269,13 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 
 | Area | State |
 |---|---|
-| Case engine, agents, console, Field Chat, watchdog | Built (M1 to M6) and tested: 1,246 tests |
+| Case engine, agents, console, Field Chat, watchdog | Built (M1 to M6) and tested: 1,282 tests |
 | Evaluation (M7) | 90-case relay dataset baselined at 9 pass, 29 fail, 52 blocked, **before** the D-055 fix; a re-baseline is pending ([docs/10-m7-evaluation-report.md](docs/10-m7-evaluation-report.md)) |
 | Safety fix D-055 | A receipt that is over the plan or on the wrong batch no longer closes the case; the district officer decides |
 | Sign-in | Google, against an admin-managed allow-list; synthetic personas in demo mode (D-051) |
 | Deployment | Live on AWS in demo mode with recorded model runs (D-054) |
 | Pipeline | Parallel tests, optional LangGraph so the production image has no unfixed advisories (D-056) |
+| Tracing | Optional Langfuse traces of agent runs, off by default, `shallow` or `full` (D-060, [docs/13](docs/13-langfuse-tracing.md)) |
 | Realistic data | District-year simulator and scoring (D-059): the rules warn a week ahead for about a quarter of stock-outs and believe three in four wrong readings; no model measured yet ([docs/12](docs/12-district-year-evaluation.md)) |
 | Real use | Not started. The plan is a shadow-mode pilot with one district, gated by [docs/11-pilot-readiness.md](docs/11-pilot-readiness.md) (D-057) |
 
@@ -304,6 +305,7 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 | [docs/09-eval-framework-assessment.md](docs/09-eval-framework-assessment.md) | Source-level assessment of what the 90-case dataset can test |
 | [docs/10-m7-evaluation-report.md](docs/10-m7-evaluation-report.md) | Baseline results, failures by cause, proposed fixes, what is needed before real data |
 | [docs/12-district-year-evaluation.md](docs/12-district-year-evaluation.md) | The simulated district-year: method, three-seed results, what it does and does not show |
+| [docs/13-langfuse-tracing.md](docs/13-langfuse-tracing.md) | Optional Langfuse tracing: what a trace shows, `shallow` vs `full`, what is never sent |
 | [docs/11-pilot-readiness.md](docs/11-pilot-readiness.md) | The gates before any real data: what code can close and what needs a partner |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Every decision, why, alternatives, status |
 | [docs/LEARNING.md](docs/LEARNING.md) | The "why" behind each practice |
