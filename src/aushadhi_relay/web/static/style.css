@@ -816,3 +816,28 @@ ol.run > li.step { padding-left: 40px; }
   .rl-need > :first-child { grid-column: 1 / -1; }
   .rl-stat .v { font-size: 40px; line-height: 44px; }
 }
+
+/* ---- Step 8: Reports, Chat, forms, Access ---- */
+.rl-tiles.auto { grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); }
+.rl-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.rl-bars.wide .rl-bar { grid-template-columns: minmax(0, 1fr) 120px 28px; }
+.rl-bar-fill.brand { background: var(--brand); }
+.rl-panel.rl-empty { align-items: center; text-align: center; padding: 48px var(--space-5); color: var(--ink-muted); }
+.narrow { max-width: 720px; display: flex; flex-direction: column; gap: var(--space-4); }
+.rl-panel.form label { display: block; font-weight: 600; font-size: 13px; margin: 0 0 var(--space-3); }
+.rl-panel.form select, .rl-panel.form input, .rl-panel.form textarea { display: block; width: 100%; margin-top: 6px; font-weight: 400; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-md); padding: 9px 12px; font: inherit; }
+.rl-panel.chat { display: grid; grid-template-columns: 300px minmax(0, 1fr); padding: 0; overflow: hidden; gap: 0; height: max(440px, calc(100vh - 240px)); }
+.rl-panel.table-scroll { padding: 0; overflow-x: auto; gap: 0; }
+.rl-panel.table-scroll table { margin: 0; }
+.rl-panel.table-scroll th:first-child, .rl-panel.table-scroll td:first-child { padding-left: var(--space-5); }
+.rl-panel.table-scroll th:last-child, .rl-panel.table-scroll td:last-child { padding-right: var(--space-5); }
+.chat-list button[aria-current="true"] { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--line); }
+.chat-body { background: var(--surface-sunken); }
+.msg { border-radius: var(--radius-md); }
+.msg.ask { border-color: var(--human); box-shadow: none; background: var(--human-tint); }
+.msg.mine { background: var(--surface); border-color: var(--line-strong); border-radius: var(--radius-md); font-weight: 500; }
+@media (max-width: 1000px) { .rl-three { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .rl-panel.chat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; } }
+.rl-empty .big { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-sunken); color: var(--ink-muted); }
+.rl-empty p { margin: 0; }
+.rl-bars.wide .rl-bar { grid-template-columns: minmax(0, 1.3fr) minmax(48px, 1fr) 24px; }

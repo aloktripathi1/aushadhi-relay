@@ -177,6 +177,9 @@ const I18N = {
     "I have read the plan and I decide": "मैंने योजना पढ़ ली है और निर्णय मेरा है", "Nothing needs your action right now.": "अभी आपकी कोई कार्रवाई लंबित नहीं है।",
     "Detected": "पहचान", "Investigate": "जाँच", "Sources": "स्रोत", "Plan": "योजना", "Approval": "स्वीकृति", "Dispatch": "रवानगी",
     "In transit": "रास्ते में", "Received": "प्राप्त", "Resolved": "समाधान", "synthetic data": "कृत्रिम डेटा",
+    "By facility": "सुविधा के अनुसार", "By medicine": "दवा के अनुसार", "Causes found": "पाए गए कारण", "No data in this window.": "इस अवधि में कोई डेटा नहीं।", "Print": "प्रिंट",
+    "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.": "कहाँ बार-बार कमी आती है और ज़िले ने उसे कैसे संभाला। दर्ज घटनाओं की गिनती और माध्यिका; कुछ भी अनुमानित नहीं।",
+    "to": "से",
     "Availability": "उपलब्धता", "Reports": "रिपोर्ट", "Waiting on": "प्रतीक्षा में", "overdue": "देरी", "Guided demo": "निर्देशित डेमो",
     "Welcome back": "स्वागत है", "To": "प्राप्तकर्ता:", "no longer applies": "अब लागू नहीं", "Conversations": "बातचीत", "Earlier updates": "पुराने संदेश", "Reply needed": "जवाब चाहिए", "Summary": "सारांश", "Plan and route": "योजना और मार्ग", "History": "इतिहास", "Next step": "अगला कदम",
     "See the full plan": "पूरी योजना देखें", "View case": "मामला देखें", "Sections of this case": "इस मामले के भाग",
@@ -536,9 +539,9 @@ async function renderAccess(app) {
   app.replaceChildren(
     h("h1", {}, "Access"),
     h("p", { class: "muted" }, "Who may sign in with Google, and what each person may do. Approval authority comes from the role you give here, so add people carefully."),
-    h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Add or change a person")), form,
+    h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, "Add or change a person")), form,
       h("p", { class: "tiny muted" }, "Saving an email that is already listed changes that person's role. Anyone not listed cannot get in, whatever Google says.")),
-    h("div", { class: "card", style: "overflow-x:auto" }, h("div", { class: "card-head" }, h("h2", {}, "People with access"), h("span", { class: "tiny muted" }, grants.length + " listed")),
+    h("div", { class: "rl-panel", style: "overflow-x:auto" }, h("div", { class: "rl-panel-head" }, h("h2", {}, "People with access"), h("span", { class: "tiny muted" }, grants.length + " listed")),
       h("table", {}, h("thead", {}, h("tr", {}, ["Person", "Role", "Facility", "Last sign-in", "Status", ""].map((x) => h("th", {}, x)))), h("tbody", {}, rows))));
 }
 
@@ -623,7 +626,7 @@ const BOARD = [["Verify", ["needs_verification"], "human"], ["Approve", ["awaiti
   ["Move stock", ["approved", "dispatched", "in_transit", "received", "reconciled"], "ai"], ["Escalated", ["escalated"], "warn"]];
 const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { title: "past its deadline; reminders have gone out" }, badge("overdue", t("overdue"))) : null);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const emptyState = (mark, text, ...actions) => h("div", { class: "card empty" }, h("div", { class: "big", "aria-hidden": "true" }, mark), h("p", {}, text), actions.length ? h("div", { class: "row center" }, actions) : null);
+const emptyState = (mark, text, ...actions) => h("div", { class: "rl-panel rl-empty" }, h("div", { class: "big", "aria-hidden": "true" }, icon(mark, 22)), h("p", {}, text), actions.length ? h("div", { class: "row center" }, actions) : null);
 const reportButton = () => h("button", { class: "rl-btn primary", onclick: () => go("report") }, t("Report a shortage"));
 // ---------------------------------------------------------------- triage table (Inbox and All cases)
 const URG_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -734,7 +737,7 @@ function renderTriagePage(app, { title, sub, items, empty, extra = [] }) {
   const draw = () => {
     const shown = items.filter(FILTERS[state.filter] || FILTERS.all);
     body.replaceChildren(...(shown.length ? [triageTable(shown, title), agentsPanel()].filter(Boolean)
-      : [items.length ? h("div", { class: "rl-panel rl-muted" }, t("No cases match this filter.")) : emptyState("✓", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
+      : [items.length ? h("div", { class: "rl-panel rl-muted" }, t("No cases match this filter.")) : emptyState("check", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
   };
   draw();
   app.replaceChildren(pageHead(title, sub, h("div", { class: "rl-row rl-wrap" }, ...extra, items.length ? filterSeg(counts, draw) : null)), body);
@@ -749,7 +752,7 @@ async function renderAllCases(app) {
   const items = await api("/cases");
   state.casesCache = items;
   const n = items.length;
-  if (!n) { app.replaceChildren(pageHead(t("All cases"), `0 ${t("cases")}.`), emptyState("∅", "No cases yet. Report a shortage to start one.", reportButton())); return; }
+  if (!n) { app.replaceChildren(pageHead(t("All cases"), `0 ${t("cases")}.`), emptyState("inbox", "No cases yet. Report a shortage to start one.", reportButton())); return; }
   const toggle = h("div", { class: "rl-seg", role: "group", "aria-label": t("View") });
   const sub = `${n} ${t(n === 1 ? "case" : "cases")}. ${t("Sorted by urgency, then deadline.")}`;
   const board = () => {
@@ -1151,7 +1154,7 @@ function timeline(events) {
 function renderChat(app, messages, cases) {
   const hi = state.lang === "hi";
   const head = pageHead(t("Field Chat"), "Messages to people in the field, simulated like WhatsApp. A reply is the same decision as a console button, recorded under your name.");
-  if (!messages.length) { app.replaceChildren(head, emptyState("✉", hi ? "अभी कोई संदेश नहीं है।" : "No messages yet.", reportButton())); return; }
+  if (!messages.length) { app.replaceChildren(head, emptyState("chat", hi ? "अभी कोई संदेश नहीं है।" : "No messages yet.", reportButton())); return; }
 
   const threads = new Map();
   for (const m of [...messages].sort((x, y) => x.id - y.id)) (threads.get(m.case_id) || threads.set(m.case_id, []).get(m.case_id)).push(m);
@@ -1200,7 +1203,7 @@ function renderChat(app, messages, cases) {
       h("span", { class: "chat-title" }, title(id), needsReply(all) ? h("span", { class: "rl-badge human" }, t("Reply needed")) : null),
       h("span", { class: "chat-snippet" }, text(last)));
   }));
-  app.replaceChildren(head, h("div", { class: "card chat" }, list, thread));
+  app.replaceChildren(head, h("div", { class: "rl-panel chat" }, list, thread));
   open(state.chatCase);
 }
 function quickReplies(m) {
@@ -1240,7 +1243,7 @@ function renderReport(app) {
   });
   go_.classList.add("block");
   app.replaceChildren(h("div", { class: "narrow" }, pageHead(t("Report a shortage"), "The system checks the stock records and usage first. If there is no real shortage it says so and opens nothing."),
-    h("div", { class: "card form" }, h("label", {}, t("Facility"), f), h("label", {}, t("Medicine"), m), go_, out)));
+    h("div", { class: "rl-panel form" }, h("label", {}, t("Facility"), f), h("label", {}, t("Medicine"), m), go_, out)));
 }
 
 // ---------------------------------------------------------------- who a case is waiting on (M5)
@@ -1317,7 +1320,7 @@ async function renderAvailability(app) {
       h("td", {}, h("span", { class: "chip " + (STATUS_CHIP[r.status] || "") }, r.status === "ok" ? "OK" : human(r.status))));
   });
   app.replaceChildren(pageHead(t("Availability"), "Where one medicine is across the district, on the same rules the planner uses. “Can give” is what a facility could send today and still keep its own safety level.", pick),
-    h("div", { class: "card table-scroll" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
+    h("div", { class: "rl-panel table-scroll" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
       .map((x, i) => h("th", { class: i >= 2 && i <= 6 && i !== 7 ? "num" : "" }, x)))), h("tbody", {}, rows))),
     h("p", { class: "tiny muted" }, `As of ${when(data.as_of)}. Usable excludes quarantined and near-expiry batches.`));
 }
@@ -1328,26 +1331,26 @@ async function renderReports(app) {
   const r = await api("/reports/recurring?days=" + days);
   const sel = h("select", { "aria-label": "Window", onchange: () => { localStorage.setItem("report_days", sel.value); render(); } },
     [30, 90, 365].map((d) => h("option", { value: d, selected: d === days }, `Last ${d} days`)));
-  const kpi = (v, l, cls = "") => h("div", { class: "card kpi" }, h("div", { class: "v " + cls }, v == null ? "—" : String(v)), h("div", { class: "l" }, l));
+  const kpi = (v, l, cls = "") => h("div", { class: "rl-stat " + (cls === "bad" ? "alert" : cls === "ok" ? "good" : "") }, h("div", { class: "v" }, v == null ? "—" : String(v)), h("div", { class: "l" }, t(l)));
   const hrs = (x) => (x == null ? null : x < 48 ? x.toFixed(1) + " h" : (x / 24).toFixed(1) + " d");
   const bars = (obj, label) => { const entries = Object.entries(obj).slice(0, 6), max = Math.max(1, ...entries.map(([, n]) => n));
-    return entries.length ? h("div", { class: "bars" }, entries.map(([k, n]) => h("div", { class: "bar" }, h("span", {}, label(k)), h("div", { class: "track" }, h("div", { class: "fill", style: `width:${(n / max) * 100}%` })), h("span", { class: "num" }, String(n))))) : h("p", { class: "muted small" }, "Nothing recorded yet."); };
+    return entries.length ? h("div", { class: "rl-bars wide" }, entries.map(([k, n]) => h("div", { class: "rl-bar" }, h("span", {}, label(k)), h("div", { class: "rl-bar-track", role: "img", "aria-label": `${label(k)}: ${n}` }, h("div", { class: "rl-bar-fill brand", style: `width:${(n / max) * 100}%` })), h("b", { class: "num" }, String(n))))) : h("p", { class: "rl-muted rl-sm" }, t("No data in this window.")); };
   const rec = r.recurring.map((x) => h("tr", {}, h("td", {}, h("strong", {}, fname(x.recipient_id))), h("td", {}, mname(x.medicine_id)), h("td", { class: "num" }, String(x.cases)), h("td", { class: "num" }, String(x.live)),
     h("td", {}, Object.entries(x.causes).map(([k, n]) => h("span", { class: "chip", style: "margin-right:4px" }, `${human(k)} ×${n}`))),
     h("td", { class: "num" }, String(x.rejections)), h("td", { class: "num" }, String(x.short_receipts)), h("td", { class: "num" }, nf(x.units_received))));
-  app.replaceChildren(h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("Reports")), h("p", { class: "muted" }, "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.")),
-    h("div", { class: "row" }, sel, h("button", { class: "rl-btn", onclick: () => window.print() }, "Print"))),
-    h("div", { class: "grid kpis" }, kpi(r.total, "cases opened"), kpi(r.resolved, "resolved", "ok"), kpi(r.live, "still open"), kpi(r.overdue_now, "overdue now", r.overdue_now ? "bad" : "ok"),
+  app.replaceChildren(pageHead(t("Reports"), t("Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated."),
+    h("div", { class: "rl-row" }, sel, h("button", { type: "button", class: "rl-btn", onclick: () => window.print() }, t("Print")))),
+    h("div", { class: "rl-tiles auto" }, kpi(r.total, "cases opened"), kpi(r.resolved, "resolved", "ok"), kpi(r.live, "still open"), kpi(r.overdue_now, "overdue now", r.overdue_now ? "bad" : "ok"),
       kpi(hrs(r.median_hours_to_approval), "median time to approval"), kpi(hrs(r.median_hours_to_resolution), "median time to resolution"),
       kpi(r.rejections, "plans rejected"), kpi(r.short_receipts, "short deliveries"), kpi(r.transport_problems, "transport or stock problems"), kpi(r.reminders, "reminders sent")),
-    h("div", { class: "card", style: "margin-top:16px;overflow-x:auto" }, h("div", { class: "card-head" }, h("h2", {}, "Shortages that keep coming back"), h("span", { class: "tiny muted" }, "same facility and medicine, two or more cases")),
+    h("div", { class: "rl-panel", style: "overflow-x:auto" }, h("div", { class: "rl-panel-head" }, h("h2", {}, "Shortages that keep coming back"), h("span", { class: "tiny muted" }, "same facility and medicine, two or more cases")),
       rec.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Facility", "Medicine", "Cases", "Open", "Causes found", "Rejected", "Short", "Units received"].map((x, i) => h("th", { class: i === 2 || i === 3 || i >= 5 ? "num" : "" }, x)))), h("tbody", {}, rec))
         : h("p", { class: "muted small" }, "No repeat shortages in this window.")),
-    h("div", { class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:16px" },
-      h("div", { class: "card" }, h("h2", {}, "Causes found"), bars(r.causes, human)),
-      h("div", { class: "card" }, h("h2", {}, "By medicine"), bars(r.by_medicine, mname)),
-      h("div", { class: "card" }, h("h2", {}, "By facility"), bars(r.by_facility, fname))),
-    h("p", { class: "tiny muted" }, `${when(r.since)} to ${when(r.until)}.`));
+    h("div", { class: "rl-three" },
+      h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Causes found"))), bars(r.causes, human)),
+      h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("By medicine"))), bars(r.by_medicine, mname)),
+      h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("By facility"))), bars(r.by_facility, fname))),
+    h("p", { class: "rl-sm rl-muted" }, `${when(r.since)} ${t("to")} ${when(r.until)}.`));
 }
 
 render();
