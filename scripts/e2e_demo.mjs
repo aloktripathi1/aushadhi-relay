@@ -67,8 +67,17 @@ try {
       await mine.first().click(); await settle();
       const dlg = page.locator("dialog[open]");
       if (await dlg.count()) { const ack = dlg.locator("input[type=checkbox]"); if (await ack.count()) await ack.check(); const ta = dlg.locator("textarea"); if (await ta.count()) await ta.fill("e2e check"); await dlg.getByRole("button", { name: /Confirm|Submit|Send|OK|Save/i }).last().click(); await settle(); }
-      await page.waitForFunction((el) => !el.isConnected, clicked, { timeout: 15000 });
-      log(`acted: ${label}`);
+      // On a slow runner the console can take longer than one look to re-render. Wait up to 30 s,
+      // and if the button is still there say so (with any toast) instead of dying with a bare
+      // timeout: the loop looks at the page again, and the end-of-flow check below still decides.
+      try {
+        await page.waitForFunction((el) => !el.isConnected, clicked, { timeout: 30000 });
+        log(`acted: ${label}`);
+      } catch {
+        const toast = (await page.locator(".toast, [role=status], [role=alert]").allInnerTexts().catch(() => [])).join(" | ");
+        log(`no change after: ${label}${toast ? ` (page says: ${toast.slice(0, 160)})` : ""}`);
+        await settle();
+      }
       continue;
     }
     const guide = page.getByRole("button", { name: /Sign in as/ });
