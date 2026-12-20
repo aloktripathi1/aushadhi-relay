@@ -482,7 +482,6 @@ body.rl:lang(hi) { font-size: 15px; line-height: 26px; }
 .rl-brand small { display: block; white-space: nowrap; font-size: 12px; line-height: 16px; color: var(--rail-muted); }
 .rl-nav { display: flex; flex-direction: column; gap: 2px; }
 .rl-nav .rl-label { padding: var(--space-5) var(--space-3) var(--space-2); color: var(--rail-muted); opacity: .8; }
-.rl-nav .rl-label:first-child { padding-top: 0; }
 .rl-nav button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-3); min-height: 42px; padding: 0 var(--space-3); border-radius: var(--radius-md); color: var(--rail-muted); font-weight: 500; font-size: 14px; cursor: pointer; }
 .rl-nav button:hover { background: var(--rail-raised); color: var(--rail-ink); }
 .rl-nav [aria-current="page"] { background: var(--rail-active); color: var(--rail-ink); font-weight: 600; }
@@ -510,7 +509,7 @@ main.rl-page > * { margin-top: 0 !important; }
 .rl-me { display: flex; align-items: center; gap: 10px; line-height: 16px; }
 .rl-me .nm { font-weight: 600; font-size: 13px; }
 .rl-me .rol { font-size: 12px; color: var(--ink-muted); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1400px) { #who .lbl { display: none; } }
+@media (max-width: 1100px) { #who .lbl { display: none; } }
 @media (max-width: 1100px) { #who kbd { display: none; } }
 @media (max-width: 860px) {
   .rl-shell { grid-template-columns: minmax(0, 1fr); }
