@@ -485,7 +485,8 @@ main.rl-page > * { margin-top: 0 !important; }
   .rl-rail { position: fixed; bottom: 0; left: 0; right: 0; top: auto; height: auto; flex-direction: row; padding: 4px; z-index: 6; border-top: 1px solid var(--rail-line); overflow-x: auto; gap: 0; }
   .rl-rail .rl-brand, .rl-rail .rl-rail-foot, .rl-nav .rl-label { display: none; }
   .rl-nav { flex-direction: row; flex: 1; justify-content: space-around; }
-  .rl-nav button { flex-direction: column; gap: 2px; min-height: 52px; font-size: 11px; padding: 0 6px; position: relative; flex: 1; justify-content: center; white-space: nowrap; }
+  .rl-nav button { flex-direction: column; gap: 2px; min-height: 52px; font-size: 11px; line-height: 1.15; padding: 0 6px; position: relative; flex: 1 0 68px; justify-content: center; text-align: center; white-space: normal; scrollbar-width: none; }
+  .rl-rail { scroll-snap-type: x proximity; scrollbar-width: none; } .rl-nav { min-width: max-content; } .rl-nav button { scroll-snap-align: center; }
   .rl-nav button > span:not(.rl-count) { flex: none !important; }
   .rl-nav .rl-count { position: absolute; top: 2px; right: 6px; min-width: 18px; line-height: 16px; padding: 0 5px; font-size: 11px; }
   .rl-main-col { padding-bottom: 64px; }

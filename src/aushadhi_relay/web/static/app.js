@@ -180,6 +180,9 @@ const I18N = {
     "By facility": "सुविधा के अनुसार", "By medicine": "दवा के अनुसार", "Causes found": "पाए गए कारण", "No data in this window.": "इस अवधि में कोई डेटा नहीं।", "Print": "प्रिंट",
     "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.": "कहाँ बार-बार कमी आती है और ज़िले ने उसे कैसे संभाला। दर्ज घटनाओं की गिनती और माध्यिका; कुछ भी अनुमानित नहीं।",
     "to": "से",
+    "Critical": "गंभीर", "High": "उच्च", "Medium": "मध्यम", "Low": "कम", "Needs verification": "जाँच आवश्यक", "Triaged": "प्राथमिकता तय", "Investigating": "जाँच जारी", "Sourcing": "स्रोत खोज", "Awaiting approval": "स्वीकृति की प्रतीक्षा", "Approved": "स्वीकृत", "Replanning": "नई योजना", "Dispatched": "रवाना", "Reconciled": "मिलान हुआ", "Closed unresolved": "बिना समाधान बंद", "Closed not a shortage": "कमी नहीं, बंद", "Open Reports to see how the district is doing, or report another shortage.": "ज़िले की स्थिति देखने के लिए रिपोर्ट खोलें, या एक और कमी दर्ज करें।", "Read the plan, then decide.": "योजना पढ़ें, फिर निर्णय लें।", "It is your turn": "अब आपकी बारी है", "Switch to that person to carry the case on.": "मामले को आगे बढ़ाने के लिए उस व्यक्ति के रूप में प्रवेश करें।", "This step belongs to someone without a demo login.": "यह चरण ऐसे व्यक्ति का है जिसका डेमो लॉगिन नहीं है।", "The system is working on this case. It will move on by itself in a moment.": "सिस्टम इस मामले पर काम कर रहा है। कुछ ही देर में यह अपने-आप आगे बढ़ेगा।",
+    "the facility to count its shelf and confirm the shortage": "सुविधा द्वारा शेल्फ़ गिनकर कमी की पुष्टि", "an approver to decide on the plan": "योजना पर निर्णय के लिए स्वीकृतिकर्ता", "the source to hand the stock over for dispatch": "स्रोत द्वारा रवानगी के लिए स्टॉक सौंपना", "the source to confirm the vehicle has left": "स्रोत द्वारा वाहन रवाना होने की पुष्टि", "the recipient to confirm what arrived (the load is past its ETA)": "प्राप्तकर्ता द्वारा पहुँचे माल की पुष्टि (माल अनुमानित समय से लेट है)", "the district officer to decide the next step": "अगला कदम तय करने के लिए ज़िला अधिकारी", "the district officer to accept or reject a receipt that did not match the plan": "योजना से न मिलने वाली प्राप्ति को स्वीकारने या अस्वीकारने के लिए ज़िला अधिकारी",
+    "warehouse": "गोदाम", "proposed route": "प्रस्तावित मार्ग", "Store manager": "स्टोर प्रबंधक", "Facility in-charge": "सुविधा प्रभारी", "Chc medical officer": "सीएचसी चिकित्सा अधिकारी", "CHC medical officer": "सीएचसी चिकित्सा अधिकारी",
     "Availability": "उपलब्धता", "Reports": "रिपोर्ट", "Waiting on": "प्रतीक्षा में", "overdue": "देरी", "Guided demo": "निर्देशित डेमो",
     "Welcome back": "स्वागत है", "To": "प्राप्तकर्ता:", "no longer applies": "अब लागू नहीं", "Conversations": "बातचीत", "Earlier updates": "पुराने संदेश", "Reply needed": "जवाब चाहिए", "Summary": "सारांश", "Plan and route": "योजना और मार्ग", "History": "इतिहास", "Next step": "अगला कदम",
     "See the full plan": "पूरी योजना देखें", "View case": "मामला देखें", "Sections of this case": "इस मामले के भाग",
@@ -232,8 +235,8 @@ function badge(tone, ...kids) {
   return h("span", { class: "rl-badge " + tone }, lead, ...kids);
 }
 const STATE_TONE = { awaiting_approval: "human-soft", resolved: "ok", escalated: "medium", needs_verification: "medium" };
-const chip = (text, cls = "") => (URGENCY.includes(cls) ? badge(cls, human(text))
-  : h("span", { class: "rl-badge " + (STATE_TONE[cls.replace(/^state-/, "")] || "neutral") }, human(text)));
+const chip = (text, cls = "") => (URGENCY.includes(cls) ? badge(cls, t(human(text)))
+  : h("span", { class: "rl-badge " + (STATE_TONE[cls.replace(/^state-/, "")] || "neutral") }, t(human(text))));
 const err = (e) => h("div", { class: "error", role: "alert" }, e.message || String(e));
 const usd = (n) => "$" + (n < 0.01 ? n.toFixed(4) : n.toFixed(3));
 const pct = (x) => Math.round(x * 100) + "%";
@@ -306,8 +309,8 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
     svg.append(g);
   }
   return h("div", { class: "mapwrap" }, svg, h("div", { class: "legend tiny muted" },
-    h("span", {}, h("i", { class: "k wh" }), "warehouse"), h("span", {}, h("i", { class: "k chc" }), "CHC"), h("span", {}, h("i", { class: "k phc" }), "PHC"),
-    routes.some((r) => r.kind === "chosen") ? h("span", {}, h("i", { class: "k line ok" }), "proposed route") : null,
+    h("span", {}, h("i", { class: "k wh" }), t("warehouse")), h("span", {}, h("i", { class: "k chc" }), "CHC"), h("span", {}, h("i", { class: "k phc" }), "PHC"),
+    routes.some((r) => r.kind === "chosen") ? h("span", {}, h("i", { class: "k line ok" }), t("proposed route")) : null,
     routes.some((r) => r.kind === "alt") ? h("span", {}, h("i", { class: "k line alt" }), "other verified option") : null));
 }
 
@@ -391,6 +394,8 @@ function renderTabs(counts = {}) {
         counts[id] ? h("span", { class: "rl-count", "aria-label": `${counts[id]} waiting` }, counts[id]) : null));
     }
   }
+  // On a phone the bar scrolls sideways; keep the current page in view.
+  nav.querySelector('[aria-current="page"]')?.scrollIntoView?.({ inline: "center", block: "nearest" });
 }
 
 // Someone half way through typing must never lose it to a background refresh.
@@ -703,7 +708,7 @@ function triageTable(items, label) {
     const c = v.case, w = v.waiting_on, mine = isMine(v), late = isLate(v), who = waitingOn(v);
     const slot = h("span", { class: "rl-cover" });
     const name = mname(c.medicine_id) + " · " + fname(c.recipient_id);
-    const row = h("button", { type: "button", class: "rl-trow", "aria-label": name + " · " + human(c.state) + (mine ? " · " + t("Your turn") : ""), title: mine ? v.my_actions.map(actionLabel).join(", ") : null,
+    const row = h("button", { type: "button", class: "rl-trow", "aria-label": name + " · " + t(human(c.state)) + (mine ? " · " + t("Your turn") : ""), title: mine ? v.my_actions.map(actionLabel).join(", ") : null,
       onclick: () => go(state.tab, c.case_id) },
       h("span", { class: "rl-row rl-urg" }, c.urgency ? chip(c.urgency, c.urgency) : h("span", { class: "rl-muted" }, "—"), late ? badge("overdue", human(t("overdue"))) : null),
       h("span", { class: "rl-cell-med" }, h("div", { class: "t1" }, mname(c.medicine_id)), h("div", { class: "rl-muted rl-sm" }, fname(c.recipient_id) + " · " + human(c.state))),
@@ -888,8 +893,8 @@ function decisionBar(c, v, guide) {
   const facts = [
     [t("units needed"), c.need_qty != null ? nf(c.need_qty) : "—", ""],
     [t("units proposed"), plan ? nf(plan.total_qty) : "—", plan ? `${plan.lines.length} ${t(plan.lines.length === 1 ? "leg" : "legs")}` : t("No plan yet")],
-    [t("Approver"), c.required_approver ? human(c.required_approver) : "—", c.approved_by ? `${t("approved by")} ${personName(c.approved_by)}` : approverWho ? shortName(approverWho.name) + (approverWho.id === state.user.id ? ` (${t("you")})` : "") : t("must approve")],
-    [t("Due"), ms == null ? "—" : spanText(ms), ms == null ? (TERMINAL.includes(c.state) ? human(c.state) : t("Automatic step")) : w.overdue ? `${t("past deadline")} · ${t("reminder")} ${w.level} ${t("of")} 3` : w.what],
+    [t("Approver"), c.required_approver ? t(human(c.required_approver)) : "—", c.approved_by ? `${t("approved by")} ${personName(c.approved_by)}` : approverWho ? shortName(approverWho.name) + (approverWho.id === state.user.id ? ` (${t("you")})` : "") : t("must approve")],
+    [t("Due"), ms == null ? "—" : spanText(ms), ms == null ? (TERMINAL.includes(c.state) ? t(human(c.state)) : t("Automatic step")) : w.overdue ? `${t("past deadline")} · ${t("reminder")} ${w.level} ${t("of")} 3` : t(w.what)],
   ];
   const [act, extra] = v.my_actions.length ? decisionAct(c, v, guide) : waitingBand(c, v, guide, w);
   return h("section", { class: "rl-decision", "aria-label": t("Decision") },
@@ -904,7 +909,7 @@ function decisionBar(c, v, guide) {
 function waitingBand(c, v, guide, w) {
   const late = !!(w && w.overdue);
   const title = w ? `${t("Waiting on")} ${whoIsWaitedOn(c, w)}` : t("Next step");
-  const sub = w ? `${t("Needed")}: ${w.what}. ${t("You can read everything but cannot act.")}`
+  const sub = w ? `${t("Needed")}: ${t(w.what)}. ${t("You can read everything but cannot act.")}`
     : c.state === "resolved" ? t("This case is resolved. Nothing more is needed.") : TERMINAL.includes(c.state) ? t("This case is closed.") : t("This case is waiting on an automatic step.");
   const act = h("div", { class: "rl-decision-act locked" },
     h("div", { class: "rl-row" }, icon("lock", 16), h("div", {}, h("b", {}, title), h("div", { class: "rl-sm rl-muted" }, sub))),
@@ -1129,7 +1134,7 @@ function describe(e) {
   if (e.action === "confirm_dispatch" && p.dispatched_qty) bits.push(`Handed over ${p.dispatched_qty} units` + (p.vehicle ? ` · vehicle ${p.vehicle}` : "") + (p.eta ? ` · expected ${when(p.eta)}` : ""));
   if (e.action === "reconcile") bits.push(`Plan ${p.planned_qty} · sent ${p.dispatched_qty} · received ${p.received_qty}: ${human(p.status)}` + (p.discrepancies && p.discrepancies.length ? `, ${p.discrepancies.length} batch difference(s)` : ""));
   if (e.action === "resolve" && p.remaining_need) bits.push(`${p.remaining_need} units of the original need are still open.`);
-  if (e.action === "annotate" && p.kind === "overdue") bits.push(`Reminder ${p.level} of 3: waiting for ${p.what} (${p.hours_late} h late).`);
+  if (e.action === "annotate" && p.kind === "overdue") bits.push(`Reminder ${p.level} of 3: waiting for ${t(p.what)} (${p.hours_late} h late).`);
   return bits.filter(Boolean);
 }
 function timeline(events) {
@@ -1165,7 +1170,7 @@ function renderChat(app, messages, cases) {
   const info = (id) => cases.find((v) => v.case.case_id === id);
   const title = (id) => { const v = info(id); return v ? `${mname(v.case.medicine_id)} · ${fname(v.case.recipient_id)}` : id; };
   const text = (m) => pretty(hi ? m.text_hi : m.text_en);
-  const to = (m) => human(m.to_role) + (m.to_facility_id ? " · " + fname(m.to_facility_id) : "");
+  const to = (m) => t(human(m.to_role)) + (m.to_facility_id ? " · " + fname(m.to_facility_id) : "");
 
   const message = (m) => {
     const choice = m.status === "answered" ? m.choices.find((c) => c.id === m.answer_choice) : null;
@@ -1287,10 +1292,10 @@ async function guideInfo(c, v) {
   if (!state.personas) return null;
   let text, who = null;
   const mine = v.my_actions.filter((a) => !PROBLEM_ACTIONS.has(a));
-  if (TERMINAL.includes(c.state)) text = "Open Reports to see how the district is doing, or report another shortage.";
-  else if (mine.length) text = `It is your turn: ${mine.map(actionLabel).join(", ")}. Read the plan, then decide.`;
-  else if (v.waiting_on) { who = personaFor(c, v.waiting_on); text = who ? "Switch to that person to carry the case on." : "This step belongs to someone without a demo login."; }
-  else text = "The system is working on this case. It will move on by itself in a moment.";
+  if (TERMINAL.includes(c.state)) text = t("Open Reports to see how the district is doing, or report another shortage.");
+  else if (mine.length) text = `${t("It is your turn")}: ${mine.map(actionLabel).join(", ")}. ${t("Read the plan, then decide.")}`;
+  else if (v.waiting_on) { who = personaFor(c, v.waiting_on); text = t(who ? "Switch to that person to carry the case on." : "This step belongs to someone without a demo login."); }
+  else text = t("The system is working on this case. It will move on by itself in a moment.");
   return { text, who };
 }
 const personName = (id) => { const p = (state.personas || []).find((x) => x.id === id); return p ? shortName(p.name) : id; };
