@@ -1,0 +1,7 @@
+<!-- @dsCard group="Status" height=170 subtitle="Urgency, state and actor badges. Shape and word, never colour alone" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:16px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'rl-grid',style:{gap:12}},h('div',{className:'rl-row rl-wrap'},['critical','high','medium','low'].map(function(t){return h(R.Badge,{key:t,tone:t})})),h('div',{className:'rl-row rl-wrap'},h(R.Badge,{tone:'overdue'}),h(R.Badge,{tone:'ok'},'Reconciled'),h(R.Badge,{tone:'verified'},'Rules verified'),h(R.Badge,{tone:'ai'}),h(R.Badge,{tone:'human'}),h(R.Badge,{tone:'human-soft'},'Waiting on you'))));
+</script></body></html>

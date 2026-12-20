@@ -1,0 +1,1 @@
+CaseScreen is the reference composition of a case: DecisionBar, Briefing, Stock cover, Transfer plan, and the right column of Who decided what, Safety checks and Audit trail. It includes the working approve flow and the English and Hindi toggle.

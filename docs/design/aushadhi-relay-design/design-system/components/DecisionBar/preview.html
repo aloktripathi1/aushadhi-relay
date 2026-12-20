@@ -1,0 +1,7 @@
+<!-- @dsCard group="Work" height=420 subtitle="Case header and the approval in one place" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:16px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{display:'grid',gap:16}},h(R.DecisionBar,{caseId:'case-0194',urgency:'critical',state:'Awaiting approval',title:'Paracetamol 500 mg for Rampur PHC',subtitle:'Opened 2 h ago by the watchdog',mine:true,actHint:'Approving starts dispatch. Rejecting returns the case to the planner.',facts:[{label:'Units needed',value:'420'},{label:'Units proposed',value:'420',note:'Option A, 2 legs'},{label:'Approver',value:'District officer',note:'Anita Singh (you)'},{label:'Due',value:'3 h',note:'Reminder sent 08:30'}]}),h(R.DecisionBar,{caseId:'case-0195',urgency:'high',state:'Needs verification',title:'ORS sachets for Bhagwanpur PHC',subtitle:'Opened yesterday',mine:false,lockedHint:'Waiting on Sunita Devi to verify the stock count.',facts:[{label:'Units needed',value:'600'},{label:'Units proposed',value:'Not yet'},{label:'Approver',value:'CHC officer'},{label:'Due',value:'Tomorrow'}]})));
+</script></body></html>

@@ -1,0 +1,7 @@
+<!-- @dsCard group="Trust" height=470 subtitle="The last step before stock moves" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:0px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h(R.ConfirmDialog,{title:'Approve this transfer?',lead:'This starts dispatch. Only you are approving it, and the record will carry your name.',lines:[['Medicine','Paracetamol 500 mg'],['Destination','Rampur PHC'],['Quantity','420 units in 2 legs'],['Your authority','District officer']],ack:'I checked the quantities and sources against the verified plan.',confirmLabel:'Approve transfer'}));
+</script></body></html>

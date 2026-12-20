@@ -1,0 +1,24 @@
+<!-- @dsCard group="Screens" height=1180 width=1280 page -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState, D = R.demo;
+
+function Bars(){
+  var rows=[['critical',2],['high',1],['medium',1],['low',1]], max=2;
+  return h('div',{className:'rl-grid',style:{gap:10}},rows.map(function(r){return h('div',{key:r[0],style:{display:'grid',gridTemplateColumns:'96px 1fr 24px',gap:10,alignItems:'center'}},h(R.Badge,{tone:r[0]}),h('div',{style:{height:10,borderRadius:99,background:'var(--surface-sunken)'}},h('div',{style:{height:'100%',width:(r[1]/max*100)+'%',borderRadius:99,background:'var(--'+(r[0]==='critical'?'danger':r[0]==='medium'?'warn':r[0])+')'}})),h('b',{style:{textAlign:'right'}},r[1]))}));
+}
+function Screen(){
+  return h(R.AppShell,{nav:D.nav,active:'overview',crumb:['Overview'],user:{initials:'AS',name:'Anita Singh',role:'District officer'},minHeight:'1120px'},
+    h('div',{className:'rl-page-head'},h('div',null,h('h1',null,'District overview'),h('div',{className:'rl-muted'},'What needs a person, and what the AI has been doing.')),h(R.Button,{icon:'spark'},'Run watchdog now')),
+    h('section',{className:'rl-panel',style:{background:'var(--human-tint)',borderColor:'var(--human)'}},h('div',{className:'rl-panel-head'},h('h2',null,'Needs you now'),h(R.Badge,{tone:'human'},'2 decisions')),
+      D.cases.filter(function(c){return c.mine}).map(function(c){return h('div',{key:c.id,className:'rl-row rl-spread rl-wrap',style:{background:'var(--surface)',border:'1px solid var(--line)',borderRadius:'var(--radius-md)',padding:'12px 16px'}},h('span',{className:'rl-row'},h(R.Badge,{tone:c.urgency}),c.overdue?h(R.Badge,{tone:'overdue'}):null,h('b',null,c.medicine+' · '+c.facility)),h('span',{className:'rl-row'},h('span',{className:'rl-muted rl-sm'},c.sla),h(R.Button,{variant:'approve',size:'sm'},'Open and decide')))})),
+    h('div',{className:'rl-grid',style:{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}},h(R.StatTile,{value:2,label:'Waiting for you',tone:'alert',note:'1 overdue'}),h(R.StatTile,{value:5,label:'Live cases'}),h(R.StatTile,{value:'1.8',label:'Lowest days of cover',tone:'alert',note:'Rampur PHC'}),h(R.StatTile,{value:38,label:'AI calls',note:'12 replayed'})),
+    h('div',{className:'rl-grid',style:{gridTemplateColumns:'minmax(0,1.5fr) minmax(0,1fr)'}},
+      h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'District map'),h('span',{className:'rl-sm rl-muted'},'Select a pulsing facility to open its case')),h(R.DistrictMap,{facilities:D.facilities,live:{'phc-01-01':1,'phc-01-03':1,'phc-01-02':1}})),
+      h('div',{className:'rl-grid',style:{gap:16,alignContent:'start'}},
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Live cases by urgency')),h(Bars)),
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'How a decision is made')),h(R.ProvenanceRail,{steps:[{actor:'ai',state:'done',title:'AI proposes',detail:'Investigates and chooses among verified options.'},{actor:'code',state:'done',title:'Code verifies',detail:'Quantities, expiry, eligibility and approver.'},{actor:'human',state:'now',title:'A person approves',detail:'Agents cannot approve, dispatch or close.'}]})))));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(Screen));
+</script></body></html>

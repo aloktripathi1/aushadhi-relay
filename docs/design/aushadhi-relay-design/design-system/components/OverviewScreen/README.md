@@ -1,0 +1,1 @@
+OverviewScreen leads with the decisions that need the viewer, then four tiles, the live map, urgency distribution and the three-actor rail. It replaces five equal-weight KPI cards with one prioritised band.

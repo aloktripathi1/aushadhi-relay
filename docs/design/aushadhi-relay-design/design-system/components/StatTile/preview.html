@@ -1,0 +1,7 @@
+<!-- @dsCard group="Status" height=170 subtitle="One number, one label, one line of context" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:16px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'rl-grid',style:{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}},h(R.StatTile,{value:2,label:'Waiting for you',tone:'alert',note:'1 is overdue'}),h(R.StatTile,{value:5,label:'Live cases'}),h(R.StatTile,{value:0,label:'Overdue',tone:'good',note:'All on time'}),h(R.StatTile,{value:38,label:'AI calls',note:'12 replayed'})));
+</script></body></html>

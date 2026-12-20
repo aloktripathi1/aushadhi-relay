@@ -1,0 +1,34 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-20T14:23:57Z"
+ },
+ "title": "Aushadhi Relay",
+ "namespace": "Relay",
+ "libraries": [
+  {
+   "name": "react",
+   "version": "18"
+  },
+  {
+   "name": "react-dom",
+   "version": "18"
+  }
+ ],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Alok",
+  "at": "2026-12-20T14:37:43Z",
+  "via": "Claude chat",
+  "note": "Premium pass: warm paper palette, dark rail, brass accent, Newsreader and Instrument Sans, larger radii and spacing"
+ }
+}

@@ -1,0 +1,28 @@
+<!-- @dsCard group="Screens" height=1800 width=1280 page -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState, D = R.demo;
+
+function Screen(){
+  var l=S('en'), lang=l[0], setLang=l[1], o=S(false), open=o[0], setOpen=o[1], a=S(false), done=a[0], setDone=a[1];
+  var steps = D.prov.map(function(s,i){return (done&&i==2)?Object.assign({},s,{state:'done',title:'Anita Singh approved',detail:'District officer. Dispatch can start.'}):s});
+  var shell = h(R.AppShell,{nav:D.nav,active:'inbox',lang:lang,onLang:setLang,crumb:['Inbox','Paracetamol 500 mg · Rampur PHC'],user:{initials:'AS',name:'Anita Singh',role:'District officer'},minHeight:'1800px'},
+    h(R.DecisionBar,{caseId:'case-0194',urgency:'critical',state:done?'Approved':'Awaiting approval',title:'Paracetamol 500 mg for Rampur PHC',subtitle:'Opened 2 h ago by the watchdog',mine:!done,lockedHint:'Approved. Dispatch has started.',actHint:'Approving starts dispatch. Rejecting returns the case to the planner.',onApprove:function(){setOpen(true)},
+      facts:[{label:'Units needed',value:'420'},{label:'Units proposed',value:'420',note:'Option A, 2 legs'},{label:'Approver',value:'District officer',note:'Anita Singh (you)'},{label:'Due',value:'3 h',note:'Reminder sent 08:30'}]}),
+    h('div',{className:'rl-split'},
+      h('div',{className:'rl-grid',style:{gap:20}},
+        h(R.Briefing,{headline:lang==='hi'?D.briefing.hi:D.briefing.headline,parts:D.briefing.parts,sources:D.briefing.sources}),
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Stock cover')),h(R.CoverGauge,{days:1.8,perDay:14})),
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Transfer plan'),h('span',{className:'rl-sm rl-muted'},'Straight-line distances. Roads are longer.')),
+          h(R.DistrictMap,{facilities:D.facilities,recipient:'phc-01-01',sources:['wh-01','chc-01'],routes:[{from:'wh-01',to:'phc-01-01'},{from:'chc-01',to:'phc-01-01'},{from:'phc-01-03',to:'phc-01-01',kind:'alt'}]}),
+          h(R.TransferPlan,{legs:D.legs,options:D.options}))),
+      h('div',{className:'rl-grid',style:{gap:20,position:'sticky',top:72}},
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Who decided what')),h(R.ProvenanceRail,{steps:steps})),
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Safety checks')),
+          h('ul',{className:'rl-checks'},['420 units exist at the sources','Every batch expires after 31 Jan 2027','Rampur PHC is eligible to receive','District officer is the required approver','Every AI claim cites a record it read'].map(function(t,i){return h('li',{key:i},h('span',{className:'g'},h(R.Icon,{name:'check',size:14})),h('span',null,t))}))),
+        h('section',{className:'rl-panel'},h('div',{className:'rl-panel-head'},h('h2',null,'Audit trail'),h('span',{className:'rl-sm rl-muted'},'Append-only')),h(R.Timeline,{events:D.timeline})))));
+  return h('div',{style:{position:'relative'}},shell,open?h('div',{style:{position:'absolute',inset:0,zIndex:20}},h(R.ConfirmDialog,{title:'Approve this transfer?',lead:'This starts dispatch. Only you are approving it, and the record will carry your name.',lines:[['Medicine','Paracetamol 500 mg'],['Destination','Rampur PHC'],['Quantity','420 units in 2 legs'],['Your authority','District officer']],ack:'I checked the quantities and sources against the verified plan.',onCancel:function(){setOpen(false)},onConfirm:function(){setOpen(false);setDone(true)}})):null);
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(Screen));
+</script></body></html>

@@ -1,0 +1,17 @@
+<!-- @dsCard group="Screens" height=860 width=1280 page -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState, D = R.demo;
+
+function Screen(){
+  var f=S('all'), flt=f[0], setF=f[1];
+  var rows=D.cases.filter(function(c){return flt==='all'||(flt==='mine'&&c.mine)||(flt==='overdue'&&c.overdue)});
+  return h(R.AppShell,{nav:D.nav,active:'inbox',crumb:['Inbox'],user:{initials:'AS',name:'Anita Singh',role:'District officer'},minHeight:'860px'},
+    h('div',{className:'rl-page-head'},h('div',null,h('h1',null,'Inbox'),h('div',{className:'rl-muted'},'2 cases need your decision. Sorted by urgency, then deadline.')),
+      h('div',{className:'rl-seg',role:'group','aria-label':'Filter'},[['all','All 5'],['mine','Your turn 2'],['overdue','Overdue 1']].map(function(x){return h('button',{key:x[0],type:'button','aria-pressed':String(flt===x[0]),onClick:function(){setF(x[0])}},x[1])}))),
+    h(R.TriageTable,{rows:rows,selected:null,onSelect:function(){}}),
+    h('div',{className:'rl-panel',style:{flexDirection:'row',alignItems:'center',gap:16}},h(R.Badge,{tone:'ai'},'AI agents on'),h('span',{className:'rl-muted'},'Agents have drafted briefings for every case above. They explain and choose among verified options. They cannot approve.')));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(Screen));
+</script></body></html>

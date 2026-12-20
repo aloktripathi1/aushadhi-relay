@@ -1,0 +1,7 @@
+<!-- @dsCard group="Actions" height=190 subtitle="Primary, approve, secondary, ghost, danger" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:16px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{className:'rl-grid',style:{gap:12}},h('div',{className:'rl-row rl-wrap'},h(R.Button,{variant:'primary',icon:'plus'},'Report a shortage'),h(R.Button,{variant:'approve',icon:'check'},'Review and approve'),h(R.Button,null,'Ask a question'),h(R.Button,{variant:'ghost'},'Go back'),h(R.Button,{variant:'danger'},'Reject')),h('div',{className:'rl-row rl-wrap'},h(R.Button,{size:'sm',variant:'primary'},'Run watchdog now'),h(R.Button,{size:'sm'},'Open case'),h(R.Button,{variant:'approve',disabled:true},'Approve transfer'))));
+</script></body></html>

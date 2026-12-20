@@ -1,0 +1,7 @@
+<!-- @dsCard group="Trust" height=330 subtitle="AI proposes, code verifies, a person approves" -->
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0"><div id="root" class="rl" style="padding:16px"></div>
+<script>
+var R = window.Relay, h = React.createElement, S = React.useState;
+ReactDOM.createRoot(document.getElementById('root')).render(h('div',{style:{display:'grid',gridTemplateColumns:'360px 360px',gap:24}},h('div',{className:'rl-panel'},h('div',{className:'rl-label'},'Waiting on a person'),h(R.ProvenanceRail,{steps:R.demo.prov})),h('div',{className:'rl-panel'},h('div',{className:'rl-label'},'Approved'),h(R.ProvenanceRail,{steps:R.demo.prov.map(function(s,i){return i==2?Object.assign({},s,{state:'done',title:'Anita Singh approved',detail:'District officer, 08:41. Dispatch can start.'}):s})}))));
+</script></body></html>
