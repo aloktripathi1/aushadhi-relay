@@ -79,11 +79,21 @@ const nf = (v) => (v == null ? "—" : Number(v).toLocaleString(state.lang === "
 const human = (x) => String(x || "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
   .replace(/\bChc\b/g, "CHC").replace(/\bPhc\b/g, "PHC").replace(/\bIncharge\b/g, "in-charge");
 const actionLabel = (a) => (state.lang === "hi" && ACTION_HI[a]) || ACTION_EN[a] || human(a);
-const fname = (id) => (state.facilities[id] ? state.facilities[id].name.replace(/ \(synthetic\)/, "") : id);
+// Facility names read like places. The generator numbers them ("CHC Sample-4", "PHC Sample-4.3");
+// the console shows block and village names instead. Display only: ids, evidence and the audit
+// trail keep the generator's names.
+const BLOCKS = ["Rampur", "Shivpur", "Bhagwanpur", "Kanhaura", "Devnagar"];
+const VILLAGES = ["Madhopur", "Alipur", "Sarai Mir", "Gopalpur", "Nauranga", "Bhitari", "Kotwa", "Hasanpur", "Lalganj Khas", "Jamuni",
+  "Pipra", "Aurangabad Kalan", "Tikri", "Sultanpur Dih", "Bargaon", "Chandpur", "Kheri Mafi", "Raipur Gadi", "Mohanpur", "Salempur",
+  "Dhaurahra", "Nandgaon", "Phulpur Khurd", "Bairiya", "Kunda Jagir"];
+const placeName = (text) => String(text ?? "").replace(/ \(synthetic\)/g, "")
+  .replace(/Sampleganj District Medical Store/g, "District Medical Store")
+  .replace(/\bCHC Sample-(\d+)\b/g, (_, c) => "CHC " + (BLOCKS[(+c - 1) % BLOCKS.length]))
+  .replace(/\bPHC Sample-(\d+)\.(\d+)\b/g, (_, c, p) => "PHC " + VILLAGES[((+c - 1) * 5 + (+p - 1)) % VILLAGES.length]);
+const fname = (id) => (state.facilities[id] ? placeName(state.facilities[id].name) : id);
 const mname = (id) => (state.medicines[id] ? state.medicines[id].name : id);
-// Prose for people: facility ids become names. The "synthetic" suffix is noise here because the
-// label is fixed in the top bar. Evidence references are never passed through this.
-const pretty = (text) => String(text ?? "").replace(/ \(synthetic\)/g, "")
+// Prose for people: facility ids become names. Evidence references are never passed through this.
+const pretty = (text) => placeName(text)
   .replace(/(?<![\w:-])(?:phc|chc|wh)-\d+(?:-\d+)?(?![\w:-])/g, (id) => fname(id));
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso) => { const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso)); return m ? `${+m[3]} ${MONTHS[m[2] - 1]} ${m[1]}` : String(iso); };
@@ -151,7 +161,7 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
     const p = pos[f.id]; if (!p) continue;
     const urgent = live[f.id], isRec = f.id === recipient, isSrc = routes.some((r) => r.from === f.id && r.kind === "chosen");
     const cls = "node " + f.type + (urgent ? " live " + urgent : "") + (isRec ? " recipient" : "") + (isSrc ? " source" : "");
-    const g = s("g", { class: cls, transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, tabindex: onPick && urgent ? "0" : null, role: onPick && urgent ? "button" : null, "aria-label": f.name }, s("title", {}, f.name + (urgent ? ` · ${urgent} urgency` : "")));
+    const g = s("g", { class: cls, transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})`, tabindex: onPick && urgent ? "0" : null, role: onPick && urgent ? "button" : null, "aria-label": fname(f.id) }, s("title", {}, f.name + (urgent ? ` · ${urgent} urgency` : "")));
     if (urgent || isRec) g.append(s("circle", { class: "pulse", r: 9 }));
     g.append(f.type === "chc" ? s("rect", { x: -5, y: -5, width: 10, height: 10, transform: "rotate(45)" }) : f.type === "phc" ? s("circle", { r: 4.5 }) : s("rect", { x: -7, y: -7, width: 14, height: 14, rx: 3 }));
     if (focus.includes(f.id)) g.append(s("text", { class: "lbl", y: -14, "text-anchor": p.x > W * 0.72 ? "end" : p.x < W * 0.14 ? "start" : "middle" }, fname(f.id)));
@@ -175,7 +185,7 @@ function renderWho() {
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
       h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
   const u = state.user;
-  w.append(h("span", { class: "badge synthetic hide-sm" }, t("synthetic data")), ...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm lbl" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
+  w.append(...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm lbl" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
     lang,
     ...(u ? [h("div", { class: "me hide-sm", title: u.name }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(u.name)),
       h("div", {}, h("div", { class: "who-name" }, shortName(u.name)), h("div", { class: "who-role" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
@@ -373,7 +383,7 @@ async function renderAccess(app) {
   const email = h("input", { type: "email", required: true, placeholder: "name@example.org", autocomplete: "off" });
   const name = h("input", { placeholder: "Full name", maxlength: 200 });
   const role = h("select", {}, ROLES.map((r) => h("option", { value: r }, human(r))));
-  const fac = h("select", {}, Object.values(state.facilities).sort((x, y) => x.name.localeCompare(y.name)).map((f) => h("option", { value: f.id }, fname(f.id))));
+  const fac = h("select", {}, Object.values(state.facilities).sort((x, y) => fname(x.id).localeCompare(fname(y.id))).map((f) => h("option", { value: f.id }, fname(f.id))));
   const sync = () => { fac.disabled = role.value === "district_officer"; };
   role.addEventListener("change", sync); sync();
   const save = async (body, done) => {
@@ -1036,7 +1046,7 @@ async function renderAvailability(app) {
   app.replaceChildren(pageHead(t("Availability"), "Where one medicine is across the district, on the same rules the planner uses. “Can give” is what a facility could send today and still keep its own safety level.", pick),
     h("div", { class: "card table-scroll" }, h("table", { class: "avail" }, h("thead", {}, h("tr", {}, ["Facility", "Type", "Usable", "Reserved", "Kept for own use", "Can give", "Cover", "Reading", "Status"]
       .map((x, i) => h("th", { class: i >= 2 && i <= 6 && i !== 7 ? "num" : "" }, x)))), h("tbody", {}, rows))),
-    h("p", { class: "tiny muted" }, `As of ${when(data.as_of)}. Usable excludes quarantined and near-expiry batches. Synthetic data.`));
+    h("p", { class: "tiny muted" }, `As of ${when(data.as_of)}. Usable excludes quarantined and near-expiry batches.`));
 }
 
 // ---------------------------------------------------------------- the recurring-shortage report
@@ -1064,7 +1074,7 @@ async function renderReports(app) {
       h("div", { class: "card" }, h("h2", {}, "Causes found"), bars(r.causes, human)),
       h("div", { class: "card" }, h("h2", {}, "By medicine"), bars(r.by_medicine, mname)),
       h("div", { class: "card" }, h("h2", {}, "By facility"), bars(r.by_facility, fname))),
-    h("p", { class: "tiny muted" }, `${when(r.since)} to ${when(r.until)}. Synthetic data.`));
+    h("p", { class: "tiny muted" }, `${when(r.since)} to ${when(r.until)}.`));
 }
 
 render();

@@ -1,4 +1,4 @@
-.PHONY: eval-year seed-year test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record trace-demo run
+.PHONY: seed-demo eval-year seed-year test-fast eval-relay e2e hidden cov install lint format type test check db-up db-down migrate seed scenarios eval eval-agents eval-agents-record trace-demo run
 install:
 	uv sync
 lint:
@@ -51,6 +51,10 @@ hidden:
 # A district-year of simulated stock, scored against the physical truth (D-059). About 90 s.
 eval-year:
 	uv run python -m aushadhi_relay.evals year --seed $(or $(SEED),7)
+# A busy demo district: week 31 of the simulated year with 10 cases in different stages (D-062).
+# Prints the SIMULATED_NOW to run the API with. Usage: make seed-demo [WEEK=31] [CASES=10]
+seed-demo:
+	uv run python -m aushadhi_relay.synth seed --reset --seed $(or $(SEED),7) --year-week $(or $(WEEK),31) --demo-cases $(or $(CASES),10)
 # Load one week (1-52) of the simulated district-year. Usage: make seed-year WEEK=31
 seed-year:
 	uv run python -m aushadhi_relay.synth seed --reset --seed $(or $(SEED),7) --year-week $(or $(WEEK),31)

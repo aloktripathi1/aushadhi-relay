@@ -3,13 +3,12 @@
 [![CI](https://github.com/aloktripathi1/aushadhi-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/aloktripathi1/aushadhi-relay/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
-![Data: synthetic only](https://img.shields.io/badge/data-synthetic%20only-orange)
 
 **Medicine shortages, caught early and fixed by people.** An agentic decision-support system that investigates and resolves medicine shortages across a district's public health facilities (initial context: Uttar Pradesh, India). It works a case from detection through investigation, source discovery, feasibility checks, human approval, transfer tracking and verified receipt, and keeps an auditable record of every step.
 
-**[Live demo](https://43-205-22-59.sslip.io/ui/)** (pick a synthetic persona, no account needed; the server sleeps when idle, so allow two minutes if it does not answer) · [Architecture](#architecture) · [Quick start](#quick-start) · [Decisions](docs/DECISIONS.md) · [Pilot readiness](docs/11-pilot-readiness.md)
+**[Live demo](https://43-205-22-59.sslip.io/ui/)** (pick a demo role, no account needed; the server sleeps when idle, so allow two minutes if it does not answer) · [Architecture](#architecture) · [Quick start](#quick-start) · [Decisions](docs/DECISIONS.md) · [Pilot readiness](docs/11-pilot-readiness.md)
 
-> Aushadhi Relay is operational supply-chain decision support. It is **not** a clinical system. It never approves a transfer on its own: a named person with the right authority always decides. **All data in this repository is synthetic**, and the policy rules are invented and labelled as such.
+> Aushadhi Relay is operational supply-chain decision support. It is **not** a clinical system. It never approves a transfer on its own: a named person with the right authority always decides. **All data in this repository is simulated (no real patient or facility records), and the policy rules are illustrative.**
 
 ![Case page](docs/img/console-case.png)
 
@@ -188,7 +187,7 @@ flowchart TB
 | `api/`, `auth/`, `web/` | FastAPI app, Google sign-in and roles, the dependency-free console |
 | `chat/` | Field Chat messages and templates (English and Hindi) |
 | `db/`, `migrations/` | SQLAlchemy models, repositories, Alembic migrations |
-| `synth/`, `evals/` | Synthetic district, scenarios, generators, the field simulator, evaluations and red-team |
+| `synth/`, `evals/` | Simulated district, scenarios, generators, the field simulator, evaluations and red-team |
 | `deploy/` | Dockerfile, Compose, Caddy, ops scripts, Terraform |
 
 Details:
@@ -197,7 +196,7 @@ Details:
 - **Event-sourced case engine** (`cases/`): one handler per state, an append-only event log, a guard that no agent can approve, replay that reproduces any case exactly.
 - **Agent layer** (`agents/`): a bounded tool loop (at most 6 steps, 4 tool calls per step), strict JSON schemas, evidence-reference checks, one repair round, and automatic fallback to the rules. The investigator's loop can optionally run as a **LangGraph** state graph (`AGENT_ENGINE=langgraph`, default `native`; D-042). Both engines share the same safety helpers and send identical requests, and tests check they behave the same. The case state machine, verifier and approval gate are not LangGraph.
 - **LLM stack** (`llm/`): OpenRouter client behind logging, record/replay, a budget governor and a cost ledger. Primary model `anthropic/claude-haiku-5.5`, fallback `google/gemini-2.5-flash-lite`.
-- **API and console** (`api/`, `web/`), **Field Chat** (`chat/`), **synthetic district, scenarios, generator and attack corpus** (`synth/`), **evaluations** (`evals/`).
+- **API and console** (`api/`, `web/`), **Field Chat** (`chat/`), **simulated district, scenarios, generator and attack corpus** (`synth/`), **evaluations** (`evals/`).
 
 More: [architecture and stack](docs/03-architecture-and-tech-stack.md) · [decision log](docs/DECISIONS.md) · [teaching notes](docs/LEARNING.md) · [contributing](CONTRIBUTING.md).
 
@@ -222,7 +221,7 @@ A dependency-free web console (no build step; every server string is inserted as
 
 ## Evidence: does it work?
 
-Everything is on synthetic data, so these are regression suites and demonstrations, not statistical proof of real-world performance. Each document says what it does *not* show.
+Everything runs on the simulated district, so these are regression suites and demonstrations, not statistical proof of real-world performance. Each document says what it does *not* show.
 
 | Evidence | Where |
 |---|---|
@@ -242,7 +241,7 @@ Everything is on synthetic data, so these are regression suites and demonstratio
 uv sync                     # install dependencies
 make db-up                  # local PostgreSQL (or: docker compose up -d db)
 make migrate                # apply the schema
-make seed SCENARIO=s09-note-reserves-stock    # load a synthetic scenario
+make seed SCENARIO=s09-note-reserves-stock    # load a demo scenario
 SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make run
 # open http://127.0.0.1:8000, choose "district officer", Report a shortage (PHC Sample-1.1, Amoxicillin)
 ```
@@ -265,14 +264,14 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 
 ## Status
 
-**Honest summary: a working, deployed prototype on synthetic data. It is not ready for real operational use.**
+**Honest summary: a working, deployed prototype on a simulated district. It is not ready for real operational use.**
 
 | Area | State |
 |---|---|
 | Case engine, agents, console, Field Chat, watchdog | Built (M1 to M6) and tested: 1,282 tests |
 | Evaluation (M7) | 90-case relay dataset baselined at 9 pass, 29 fail, 52 blocked, **before** the D-055 fix; a re-baseline is pending ([docs/10-m7-evaluation-report.md](docs/10-m7-evaluation-report.md)) |
 | Safety fix D-055 | A receipt that is over the plan or on the wrong batch no longer closes the case; the district officer decides |
-| Sign-in | Google, against an admin-managed allow-list; synthetic personas in demo mode (D-051) |
+| Sign-in | Google, against an admin-managed allow-list; demo personas in demo mode (D-051) |
 | Deployment | Live on AWS in demo mode with recorded model runs (D-054) |
 | Pipeline | Parallel tests, optional LangGraph so the production image has no unfixed advisories (D-056) |
 | Tracing | Optional Langfuse traces of agent runs, off by default, `shallow` or `full` (D-060, [docs/13](docs/13-langfuse-tracing.md)) |
@@ -281,11 +280,11 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 
 ## Live demo
 
-**https://43-205-22-59.sslip.io/ui/**: pick a synthetic persona, no account needed. It runs one small server in Mumbai in **demo mode with recorded model runs** (no live model calls, no spend), on synthetic data only. To keep costs low the server is **stopped when nobody is expected**, so if the link does not answer, it is asleep: it needs about two minutes to start. Named people can also sign in with Google (an admin adds them on the Access page). Details and the first-deploy findings: [docs/08-deployment.md](docs/08-deployment.md), D-054.
+**https://43-205-22-59.sslip.io/ui/**: pick a demo role, no account needed. It runs one small server in Mumbai in **demo mode with recorded model runs** (no live model calls, no spend), on simulated data only. To keep costs low the server is **stopped when nobody is expected**, so if the link does not answer, it is asleep: it needs about two minutes to start. Named people can also sign in with Google (an admin adds them on the Access page). Details and the first-deploy findings: [docs/08-deployment.md](docs/08-deployment.md), D-054.
 
 ## Limits you should know about
 
-- Data and policy rules are **synthetic**. Results say nothing about real facilities, and real policy would change approver rules and reserves.
+- Data and policy rules are **simulated**. Results say nothing about real facilities, and real policy would change approver rules and reserves.
 - The scenario and attack authors are the same person who built the system and prompts. The hidden suite (fresh seed each run, independent oracle) reduces that bias for the rules; it does not remove it, since the oracle implements the same written spec.
 - Public jailbreak corpora are generic; they do not target this system's tools. The domain-specific attacks do, but are hand-written.
 - Language models are non-deterministic: live runs vary (see the 3-run tables). Safety rests on code that cannot be talked out of its checks, not on the model behaving.
@@ -298,7 +297,7 @@ SIMULATED_NOW=2026-12-01T08:00:00+00:00 AGENTS_ENABLED=true LLM_MODE=replay make
 | [docs/02-requirements.md](docs/02-requirements.md) | Numbered requirements and the MVP slice |
 | [docs/03-architecture-and-tech-stack.md](docs/03-architecture-and-tech-stack.md) | Architecture, state machine, stack options |
 | [docs/04-development-plan.md](docs/04-development-plan.md) | Milestones, risks, definition of done |
-| [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The synthetic district and how ground truth is verified |
+| [docs/05-synthetic-data.md](docs/05-synthetic-data.md) | The simulated district and how ground truth is verified |
 | [docs/06-agent-evaluation.md](docs/06-agent-evaluation.md) | The hidden suite, what it found, what is not yet measured |
 | [docs/07-stress-testing.md](docs/07-stress-testing.md) | Generated cases, attack corpus, latency and cost |
 | [docs/08-deployment.md](docs/08-deployment.md) | Deploying to AWS, operating it, rolling back, restoring, the accepted risks |

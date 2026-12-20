@@ -88,7 +88,9 @@ Also turn on: Settings, Code security (Dependabot alerts, secret scanning with p
 2. Actions, **Deploy**, Run workflow, paste the full 40-character commit id.
 3. Approve it when GitHub asks (as the reviewer). The workflow verifies the image signature, deploys by digest, and finally checks that the public `/health` reports that commit.
 
-The first deploy loads the synthetic scenario into the empty database (`seed_scenario`). Later deploys never touch data. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
+The first deploy loads the synthetic scenario into the empty database (`seed_scenario`). Later deploys never touch data.
+
+**A busier demo district (D-062).** `make seed-demo` loads week 31 of the simulated district-year and opens ten cases from its worst shortages, taken to different stages through the real gates (waiting for an approver, approved, in transit, resolved, waiting for the facility to confirm). It prints the `SIMULATED_NOW` to run the API with. The command is not wired into the deploy: moving the public demo onto it means replacing the database content and changing the `SIMULATED_NOW` parameter in `deploy/terraform/ssm.tf`, so do it between judging windows, not during one. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
 
 ## Everyday operations
 

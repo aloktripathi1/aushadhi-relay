@@ -49,6 +49,13 @@ def main(argv: list[str] | None = None) -> int:
                 default=None,
                 help="load week N (1-52) of the simulated district-year (D-059)",
             )
+            p.add_argument(
+                "--demo-cases",
+                type=int,
+                default=0,
+                help="with --year-week: also open this many cases from the worst shortages and "
+                "walk some of them forward, so the inbox has work in every stage",
+            )
     args = parser.parse_args(argv)
 
     if args.cmd == "list":
@@ -106,11 +113,22 @@ def main(argv: list[str] | None = None) -> int:
         if args.reset:
             reset_tables(session)
         seed_world(session, world)
+        if args.cmd == "seed" and args.year_week is not None and args.demo_cases:
+            from aushadhi_relay.policy import load_policy
+            from aushadhi_relay.synth.demo import seed_demo_cases
+
+            session.flush()
+            result = seed_demo_cases(session, run, day, load_policy(), world.now, args.demo_cases)
+            hint += (
+                f"\nopened {len(result.cases)} demo cases: "
+                + ", ".join(sorted({c.state.value for c in result.cases}))
+                + f"\nset SIMULATED_NOW={result.now.isoformat()}"
+            )
     label = args.scenario or ("district-year" if hint else "baseline")
     print(
         f"seeded {label}: {len(world.facilities)} facilities, {len(world.medicines)} medicines, "
         f"{len(world.stock)} stock readings, {len(world.consumption)} consumption records, "
-        f"{len(world.procurement)} orders (all SYNTHETIC)" + hint
+        f"{len(world.procurement)} orders (simulated)" + hint
     )
     return 0
 
