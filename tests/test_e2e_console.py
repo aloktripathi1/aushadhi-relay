@@ -135,7 +135,7 @@ def test_a_coordinator_can_run_the_demo_case_from_the_console(server: str, tmp_p
     out = done.stdout + done.stderr
     assert done.returncode == 0, out
     for step in (
-        "acted: Approve",
+        "acted: Review and approve",
         "acted: Confirm dispatch",
         "acted: Confirm receipt",
         "e2e demo OK",

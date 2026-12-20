@@ -72,6 +72,83 @@ const I18N = {
     "days": "दिन", "of": "में से", "min": "मिनट", "h": "घंटे", "d": "दिन", "due in {n}": "{n} में देय", "{n} past deadline": "समय सीमा से {n} देरी", "target": "लक्ष्य", "days of cover left": "दिन का स्टॉक शेष",
     "case needs your decision.": "मामले को आपके निर्णय की ज़रूरत है।", "cases need your decision.": "मामलों को आपके निर्णय की ज़रूरत है।", "Sorted by urgency, then deadline.": "तात्कालिकता, फिर समय सीमा के अनुसार क्रमबद्ध।",
     "case": "मामला", "cases": "मामले", "Filter cases": "मामले छाँटें", "View": "दृश्य", "No cases match this filter.": "इस छनन से कोई मामला नहीं मिला।", "You are all caught up.": "सब कुछ निपट चुका है।",
+    "A person decided, and the record names them.": "एक व्यक्ति ने निर्णय लिया, और रिकॉर्ड में उनका नाम है।",
+    "A person with authority still has to decide.": "अधिकार वाले व्यक्ति को अभी निर्णय लेना है।",
+    "AI chose this": "AI ने यह चुना",
+    "AI proposed": "AI ने सुझाया",
+    "AI proposed. It cannot approve, dispatch or close.": "AI ने सुझाया। वह स्वीकृत, रवाना या बंद नहीं कर सकता।",
+    "AI was unavailable; this is the rules' own summary.": "AI उपलब्ध नहीं था; यह नियमों का अपना सारांश है।",
+    "Approved by": "स्वीकृत किया:",
+    "Approver": "स्वीकृतिकर्ता",
+    "Approver chosen by rule": "स्वीकृतिकर्ता नियम से चुना गया:",
+    "Approver rule": "स्वीकृति नियम",
+    "Approving starts dispatch. Rejecting returns the case to the planner.": "स्वीकृति देने पर रवानगी शुरू होती है। अस्वीकार करने पर मामला योजनाकार के पास लौटता है।",
+    "Automatic step": "स्वचालित चरण",
+    "Batch": "बैच",
+    "Cannot approve.": "स्वीकृत नहीं कर सकता।",
+    "Check failed": "जाँच विफल",
+    "Check it against the verified plan below": "इसे नीचे की जाँची हुई योजना से मिलाएँ",
+    "Code computed every quantity and eligibility.": "हर मात्रा और पात्रता कोड ने निकाली।",
+    "Code verified": "कोड ने जाँचा",
+    "Critical: under 3 days": "गंभीर: 3 दिन से कम",
+    "Decision": "निर्णय",
+    "Decisions are recorded under your name.": "निर्णय आपके नाम से दर्ज होते हैं।",
+    "District officer": "ज़िला अधिकारी",
+    "Due": "समय सीमा",
+    "Enough cover": "पर्याप्त स्टॉक",
+    "Every quantity re-computed by a second, independent verifier": "हर मात्रा दूसरे, स्वतंत्र जाँचकर्ता ने दोबारा निकाली",
+    "Investigated the cause and chose among verified options.": "कारण की जाँच की और जाँचे हुए विकल्पों में से चुना।",
+    "Low: under 7 days": "कम: 7 दिन से कम",
+    "Needed": "आवश्यक",
+    "No plan yet": "अभी कोई योजना नहीं",
+    "Not yet": "अभी नहीं",
+    "Nothing moves until a person decides.": "जब तक कोई व्यक्ति निर्णय नहीं लेता, कुछ नहीं चलता।",
+    "Only batches that expire after the transfer window": "केवल वे बैच जो स्थानांतरण अवधि के बाद एक्सपायर होते हैं",
+    "Quantities, expiry, eligibility and approver rule checked by a second verifier.": "मात्रा, एक्सपायरी, पात्रता और स्वीकृति नियम दूसरे जाँचकर्ता ने जाँचे।",
+    "Reason": "कारण",
+    "Reason (required for reject, modify, more information, refute, close)": "कारण (अस्वीकार, बदलाव, जानकारी माँगने, खंडन या बंद करने के लिए ज़रूरी)",
+    "Reminders have gone out in Field Chat": "फ़ील्ड चैट में अनुस्मारक भेजे जा चुके हैं",
+    "Review and approve": "देखें और स्वीकृत करें",
+    "Rules proposed": "नियमों ने सुझाया",
+    "Rules verified": "नियमों से जाँचा",
+    "Run watchdog now": "निगरानी अभी चलाएँ",
+    "Safety checks": "सुरक्षा जाँच",
+    "Show what the agent read": "देखें एजेंट ने क्या पढ़ा",
+    "Source stock does not need a physical check": "स्रोत स्टॉक की भौतिक जाँच की ज़रूरत नहीं",
+    "Straight-line distances. Roads are longer.": "सीधी दूरी। सड़क से दूरी अधिक है।",
+    "The arrival time is estimated from distance; the case is flagged if the load is late.": "पहुँचने का समय दूरी से आँका गया है; माल देर से पहुँचा तो मामला चिह्नित होगा।",
+    "The deterministic rules proposed the plan.": "निश्चित नियमों ने योजना सुझाई।",
+    "The independent check failed.": "स्वतंत्र जाँच विफल रही।",
+    "The system never decides in someone's place.": "सिस्टम किसी की जगह निर्णय नहीं लेता।",
+    "This case is closed.": "यह मामला बंद है।",
+    "This case is resolved. Nothing more is needed.": "यह मामला सुलझ गया है। और कुछ नहीं चाहिए।",
+    "This case is waiting on an automatic step.": "यह मामला एक स्वचालित चरण की प्रतीक्षा में है।",
+    "This reference was read during the run; its text is in the audit trail.": "यह संदर्भ रन के दौरान पढ़ा गया था; इसका पाठ ऑडिट ट्रेल में है।",
+    "Transfer plan": "स्थानांतरण योजना",
+    "Uses about": "खपत लगभग",
+    "Vehicle": "वाहन",
+    "Vehicle or driver (optional)": "वाहन या चालक (वैकल्पिक)",
+    "Verified": "जाँचा हुआ",
+    "Verify stock physically first at": "पहले स्टॉक की भौतिक जाँच करें:",
+    "Who decided what": "किसने क्या तय किया",
+    "You can read everything but cannot act.": "आप सब कुछ पढ़ सकते हैं, पर कार्रवाई नहीं कर सकते।",
+    "about": "लगभग",
+    "and the district officer has been alerted.": "और ज़िला अधिकारी को सूचित किया गया है।",
+    "approved by": "स्वीकृत:",
+    "events, append-only": "घटनाएँ, केवल जोड़ी जा सकती हैं",
+    "expires": "एक्सपायरी",
+    "for": "के लिए",
+    "leg": "चरण",
+    "legs": "चरण",
+    "on time": "समय पर",
+    "past deadline": "समय सीमा पार",
+    "reminder": "अनुस्मारक",
+    "straight line": "सीधी दूरी",
+    "the rules' default": "नियमों का डिफ़ॉल्ट",
+    "units": "इकाइयाँ",
+    "units a day": "इकाइयाँ प्रतिदिन",
+    "you": "आप",
+    "Show details": "विवरण दिखाएँ",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
     "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
@@ -500,13 +577,16 @@ function dataNow(items) {
   const newest = Math.max(0, ...items.map((v) => Date.parse(v.case.updated_at) || 0));
   return state.health && state.health.demo_mode && newest && Math.abs(Date.now() - newest) > 30 * 864e5 ? newest : Date.now();
 }
+const spanText = (ms) => {
+  const m = Math.abs(ms) / 6e4;
+  return m < 90 ? `${Math.max(1, Math.round(m))} ${t("min")}` : m < 2880 ? `${Math.round(m / 60)} ${t("h")}` : `${Math.round(m / 1440)} ${t("d")}`;
+};
 function slaText(v, now) {
   const w = v.waiting_on;
   if (!w || !w.due_at) return "";
-  const ms = Date.parse(w.due_at) - now, m = Math.abs(ms) / 6e4;
+  const ms = Date.parse(w.due_at) - now;
   if (w.overdue && ms >= 0) return human(t("overdue"));
-  const span = m < 90 ? `${Math.max(1, Math.round(m))} ${t("min")}` : m < 2880 ? `${Math.round(m / 60)} ${t("h")}` : `${Math.round(m / 1440)} ${t("d")}`;
-  return t(ms < 0 ? "{n} past deadline" : "due in {n}").replace("{n}", span);
+  return t(ms < 0 ? "{n} past deadline" : "due in {n}").replace("{n}", spanText(ms));
 }
 
 const coverCache = new Map();   // "case_id:updated_at" -> {days,target,perDay} | null
@@ -689,53 +769,21 @@ function confirmDecision({ title, lines, confirmLabel, danger = false, requireAc
 // Actions that report a problem rather than move the case forward; the guide never suggests them.
 const PROBLEM_ACTIONS = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure", "reject_receipt"]);
 const NEEDS_REASON = new Set(["reject", "modify", "request_info", "facility_refutes", "source_stock_invalid", "transit_failed", "transport_unavailable", "authorise_closure", "accept_discrepancy", "reject_receipt"]);
-const BTN = { approve: "primary", confirm_dispatch: "primary", facility_confirms: "primary", confirm_receipt: "primary", mark_in_transit: "primary",
+const BTN = { approve: "approve", confirm_dispatch: "primary", facility_confirms: "primary", confirm_receipt: "primary", mark_in_transit: "primary", request_info: "ghost",
   new_option: "primary", reject: "danger", facility_refutes: "danger", authorise_closure: "danger", reject_receipt: "danger", accept_discrepancy: "primary", transport_unavailable: "danger", transit_failed: "danger" };
-const STAGES = [["Detected", ["detected", "needs_verification", "triaged"]], ["Investigate", ["investigating"]], ["Sources", ["sourcing"]], ["Plan", ["planning", "replanning"]],
-  ["Approval", ["awaiting_approval"], true], ["Dispatch", ["approved", "dispatched"]], ["In transit", ["in_transit"]], ["Received", ["received", "reconciled"]], ["Resolved", ["resolved"]]];
-
-function pipeline(c) {
-  const now = STAGES.findIndex(([, states]) => states.includes(c.state));
-  const resolved = c.state === "resolved";
-  return h("ol", { class: "pipeline", "aria-label": "Progress", style: "list-style:none;padding:0" }, STAGES.map(([label, , humanStep], i) =>
-    h("li", { class: "st " + (resolved || i < now ? "done " : "") + (i === now && !resolved ? "now " : "") + (humanStep ? "human" : ""), "aria-current": i === now ? "step" : null },
-      h("div", { class: "dot" }), t(label))));
-}
+const BTN_ORDER = { ghost: 0, "": 1, danger: 2, primary: 3, approve: 4 };   // the approving button is always last, on the right
+const TAB_NAMES = { inbox: "Inbox", cases: "All cases", overview: "Overview", availability: "Availability", reports: "Reports", chat: "Field Chat", report: "Report a shortage", access: "Access" };
 
 async function renderCase(app, id) {
   const v = await api("/cases/" + id);
   if (state.caseId !== id) return; // the reader moved on while this was loading
   const c = v.case, ins = v.insights || {};
   const guide = await guideInfo(c, v);
-  renderCrumb([h("a", { href: "#/" + state.tab, "aria-label": t("Back"), onclick: (e) => { e.preventDefault(); go(state.tab); } }, h("span", { "aria-hidden": "true" }, "←"), h("span", { class: "lbl" }, t("Back"))), h("span", { class: "muted" }, mname(c.medicine_id) + " · " + fname(c.recipient_id))]);
-
-  const recon = reconCard(v.events), agent = agentCard(ins, v), usage = usageCard(v.usage);
-  const panels = [
-    ["summary", "Summary", [summaryCard(c, v, ins), recon]],
-    v.plan ? ["plan", "Plan and route", [planCard(v.plan, ins), routeCard(c, v.plan, ins)]] : null,
-    agent || usage ? ["ai", "AI activity", [agent, usage]] : null,
-    ["history", "History", [h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "tiny muted" }, `${v.events.length} events, append-only`)), timeline(v.events))]],
-  ].filter(Boolean);
-  if (!panels.some(([k]) => k === state.caseTab)) state.caseTab = "summary";
-
-  const tabs = panels.map(([k, label]) => h("button", { role: "tab", id: "tab-" + k, "aria-controls": "panel-" + k, onclick: () => select(k) }, t(label)));
-  const bodies = panels.map(([k, , kids]) => h("div", { role: "tabpanel", id: "panel-" + k, "aria-labelledby": "tab-" + k }, kids));
-  const select = (key) => {
-    state.caseTab = key;
-    panels.forEach(([k], i) => { const on = k === key; tabs[i].setAttribute("aria-selected", String(on)); tabs[i].tabIndex = on ? 0 : -1; bodies[i].hidden = !on; });
-  };
-  const strip = h("div", { class: "tabstrip", role: "tablist", "aria-label": t("Sections of this case"), onkeydown: (e) => {
-    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!step) return;
-    const i = (panels.findIndex(([k]) => k === state.caseTab) + step + panels.length) % panels.length;
-    select(panels[i][0]); tabs[i].focus();
-  } }, tabs);
-  select(state.caseTab);
-
-  const side = h("div", { class: "stickycol" },
-    v.my_actions.length ? actionsCard(c, v, guide, v.plan ? () => { select("plan"); strip.scrollIntoView({ block: "nearest" }); } : null) : nextCard(c, v, guide),
-    safetyCard(c, v));
-  app.replaceChildren(headerCard(c, v), h("div", { class: "layout case-layout" }, h("div", { class: "case-body" }, strip, bodies), side));
+  const where = t(TAB_NAMES[state.tab] || "Inbox");
+  renderCrumb([h("a", { href: "#/" + state.tab, "aria-label": `${t("Back")}: ${where}`, onclick: (e) => { e.preventDefault(); go(state.tab); } }, where), h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id))]);
+  const left = [briefingPanel(ins), coverPanel(v), transferPanel(c, v, ins), reconCard(v.events), agentCard(ins, v), usageCard(v.usage)].filter(Boolean);
+  const right = [provenancePanel(c, v, ins), checksPanel(c, v), h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Audit trail")), h("span", { class: "rl-sm rl-muted" }, `${v.events.length} ${t("events, append-only")}`)), timeline(v.events))];
+  app.replaceChildren(decisionBar(c, v, guide), h("div", { class: "rl-split" }, h("div", { class: "rl-stack" }, left), h("div", { class: "rl-stack" }, right)));
 }
 
 function coverFrom(events) {
@@ -745,80 +793,141 @@ function coverFrom(events) {
   return days ? { days: parseFloat(days[1]), target: target ? parseInt(target[1], 10) : 30, perDay: per ? parseFloat(per[1]) : null } : null;
 }
 
-function coverGauge(cv, label) {
+// The one number that drives urgency: zones at 3 and 7 days, a pin for where this case stood when it opened.
+function coverPanel(v) {
+  const cv = coverFrom(v.events);
   if (!cv) return null;
-  const frac = Math.min(1, cv.days / cv.target), tone = cv.days < 3 ? "crit" : cv.days < 7 ? "warn" : "ok";
-  return h("div", { class: "gauge", "aria-label": `${cv.days} days of cover left, target ${cv.target}` },
-    h("div", { class: "gauge-top" }, h("span", { class: "v " + tone }, cv.days.toFixed(1)), h("span", { class: "l" }, label), h("span", { class: "tiny muted", style: "margin-left:auto" }, `target ${cv.target}`)),
-    h("div", { class: "gauge-track" }, h("div", { class: "gauge-fill " + tone, style: `width:${Math.max(2, frac * 100)}%` }), h("div", { class: "gauge-tick", style: "left:100%" })),
-    cv.perDay ? h("div", { class: "tiny muted" }, `Uses about ${cv.perDay} units a day`) : null);
+  const lvl = cv.days < 3 ? "critical" : cv.days < 7 ? "medium" : "ok", pct = Math.max(2, Math.min(100, (cv.days / cv.target) * 100));
+  const word = lvl === "critical" ? t("Critical: under 3 days") : lvl === "medium" ? t("Low: under 7 days") : t("Enough cover");
+  return h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Stock cover"))),
+    h("div", { class: "rl-gauge " + lvl },
+      h("div", { class: "rl-gauge-top" }, h("span", { class: "n" }, cv.days.toFixed(1)), h("span", { class: "rl-muted" }, t("days of cover when the case opened")), badge(lvl === "ok" ? "ok" : lvl, word)),
+      h("div", { class: "rl-gauge-bar", style: `--z1:${(3 / cv.target) * 100}%;--z2:${(4 / cv.target) * 100}%`, role: "img", "aria-label": `${cv.days.toFixed(1)} ${t("days of cover left")}, ${t("target")} ${cv.target}` },
+        h("i"), h("i"), h("i"), h("div", { class: "rl-gauge-fill", style: `width:${pct}%` }), h("div", { class: "rl-gauge-pin", style: `left:${pct}%` })),
+      h("div", { class: "rl-gauge-scale" }, h("span", {}, "0"), h("span", {}, "3"), h("span", {}, "7"), h("span", {}, `${t("target")} ${cv.target} ${t("days")}`)),
+      cv.perDay ? h("div", { class: "rl-muted rl-sm" }, `${t("Uses about")} ${cv.perDay} ${t("units a day")}`) : null));
 }
 
-function headerCard(c, v) {
-  return h("div", { class: "card case-head" },
-    h("div", { class: "card-head" },
-      h("div", {}, h("h1", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
-        h("div", { class: "tiny muted" }, `${t("opened")} ${when(c.opened_at)} · `, h("span", { class: "mono" }, c.case_id))),
-      h("div", { class: "row" }, overdueChip(v), c.urgency ? chip(c.urgency + " urgency", c.urgency) : null, chip(c.state, "state-" + c.state))),
-    pipeline(c));
+// The case header and the decision in one band (urgency, title, four facts, and what only a person can do).
+function decisionBar(c, v, guide) {
+  const w = TERMINAL.includes(c.state) ? null : v.waiting_on, plan = v.plan, now = dataNow([v]), hi = state.lang === "hi";
+  const title = hi ? `${fname(c.recipient_id)} ${t("for")} ${mname(c.medicine_id)}` : `${mname(c.medicine_id)} ${t("for")} ${fname(c.recipient_id)}`;
+  const approverWho = w && w.scope === "approver" ? personaFor(c, w) : null;
+  const ms = w && w.due_at ? Date.parse(w.due_at) - now : null;
+  const facts = [
+    [t("units needed"), c.need_qty != null ? nf(c.need_qty) : "—", ""],
+    [t("units proposed"), plan ? nf(plan.total_qty) : "—", plan ? `${plan.lines.length} ${t(plan.lines.length === 1 ? "leg" : "legs")}` : t("No plan yet")],
+    [t("Approver"), c.required_approver ? human(c.required_approver) : "—", c.approved_by ? `${t("approved by")} ${personName(c.approved_by)}` : approverWho ? shortName(approverWho.name) + (approverWho.id === state.user.id ? ` (${t("you")})` : "") : t("must approve")],
+    [t("Due"), ms == null ? "—" : spanText(ms), ms == null ? (TERMINAL.includes(c.state) ? human(c.state) : t("Automatic step")) : w.overdue ? `${t("past deadline")} · ${t("reminder")} ${w.level} ${t("of")} 3` : w.what],
+  ];
+  const [act, extra] = v.my_actions.length ? decisionAct(c, v, guide) : waitingBand(c, v, guide, w);
+  return h("section", { class: "rl-decision", "aria-label": t("Decision") },
+    h("div", { class: "rl-decision-top" },
+      h("div", { class: "rl-row rl-wrap" }, c.urgency ? chip(c.urgency, c.urgency) : null, overdueChip(v), chip(c.state, "state-" + c.state), h("span", { class: "rl-mono rl-muted" }, c.case_id)),
+      h("h1", {}, title), h("div", { class: "rl-muted" }, `${human(t("opened"))} ${when(c.opened_at)}`)),
+    h("div", { class: "rl-facts" }, facts.map(([label, value, note]) => h("div", {}, h("div", { class: "rl-label" }, label), h("div", { class: "v" }, value), note ? h("div", { class: "rl-muted rl-sm" }, note) : null))),
+    act, extra);
 }
 
-function summaryCard(c, v, ins) {
+// Not your turn: read everything, act on nothing. Says who is waited on and what they owe.
+function waitingBand(c, v, guide, w) {
+  const late = !!(w && w.overdue);
+  const title = w ? `${t("Waiting on")} ${whoIsWaitedOn(c, w)}` : t("Next step");
+  const sub = w ? `${t("Needed")}: ${w.what}. ${t("You can read everything but cannot act.")}`
+    : c.state === "resolved" ? t("This case is resolved. Nothing more is needed.") : TERMINAL.includes(c.state) ? t("This case is closed.") : t("This case is waiting on an automatic step.");
+  const act = h("div", { class: "rl-decision-act locked" },
+    h("div", { class: "rl-row" }, icon("lock", 16), h("div", {}, h("b", {}, title), h("div", { class: "rl-sm rl-muted" }, sub))),
+    w ? badge(late ? "overdue" : "ok", late ? `${t("overdue")} · ${t("reminder")} ${w.level} ${t("of")} 3` : t("on time")) : null);
+  const kids = [
+    late ? h("div", { class: "notice warn small" }, t("Reminders have gone out in Field Chat") + (w.level >= 2 ? ` ${t("and the district officer has been alerted.")}` : ".") + ` ${t("The system never decides in someone's place.")}`) : null,
+    guide ? h("div", {}, h("div", { class: "rl-label" }, t("Guided demo")), h("p", { class: "rl-sm" }, guide.text), switchButton(guide)) : null,
+  ].filter(Boolean);
+  return [act, kids.length ? h("div", { class: "rl-decision-extra" }, kids) : null];
+}
+
+// An AI briefing is advisory: dashed edge, a badge, and cited records the reader can open.
+function briefingPanel(ins) {
   const b = ins.briefing, hi = state.lang === "hi";
-  const stat = (value, label, cls = "") => h("div", { class: "stat" }, h("div", { class: "v " + cls }, value), h("div", { class: "l" }, label));
-  return h("div", { class: "card brief" },
-    h("div", { class: "stats" },
-      stat(String(c.need_qty), t("units needed")),
-      v.plan ? stat(String(v.plan.total_qty), t("units proposed")) : null,
-      c.required_approver ? stat(human(c.required_approver), c.approved_by ? "approved by " + personName(c.approved_by) : t("must approve"), "word") : null),
-    coverGauge(coverFrom(v.events), t("days of cover when the case opened")),
-    b ? h("div", { class: "briefing" },
-      h("div", { class: "row" }, h("span", { class: "rl-badge " + (b.source === "agent" ? "ai" : "neutral") }, h("span", { class: "row", style: "gap:4px" }, icon("spark"), b.source === "agent" ? t("AI briefing") : t("Standard summary"))),
-        h("span", { class: "tiny muted" }, b.source === "agent" ? "Check it against the verified plan." : "AI was unavailable; this is the rules' own summary.")),
-      h("h2", {}, pretty(hi ? b.headline_hi : b.headline_en)), h("p", { class: "body" }, pretty(hi ? b.body_hi : b.body_en))) : null);
+  if (!b) return null;
+  const ai = b.source === "agent", trace = ins.investigation && ins.investigation.trace;
+  const seen = new Set(), refs = [...((ins.investigation && ins.investigation.evidence) || []), ...((ins.plan_choice && ins.plan_choice.evidence) || [])]
+    .filter((e) => !seen.has(e.ref) && seen.add(e.ref));
+  const open = h("div", { "aria-live": "polite" });
+  const chips = refs.map((e, i) => h("button", { type: "button", class: "rl-source", title: t("Show what the agent read"), onclick: () => showSource(open, e, trace) },
+    h("span", { class: "rl-mono rl-ref" }, "R" + (i + 1)), h("span", { class: "rl-source-text" }, pretty(e.claim))));
+  return h("section", { class: ai ? "rl-brief" : "rl-panel", "aria-label": ai ? t("AI briefing") : t("Standard summary") },
+    h("div", { class: "rl-row rl-spread rl-wrap" }, h("span", { class: "rl-badge " + (ai ? "ai" : "neutral") }, ai ? icon("spark", 13) : null, ai ? t("AI briefing") : t("Standard summary")),
+      h("span", { class: "rl-sm rl-muted" }, ai ? t("Check it against the verified plan below") : t("AI was unavailable; this is the rules' own summary."))),
+    h("h2", { class: ai ? "" : "rl-serif" }, pretty(hi ? b.headline_hi : b.headline_en)), h("p", {}, pretty(hi ? b.body_hi : b.body_en)),
+    chips.length ? h("div", { class: "rl-sources" }, chips) : null, open);
+}
+function showSource(open, e, trace) {
+  const hit = (trace || []).find((x) => String(x.result).includes(String(e.ref).split(":").pop()));
+  open.replaceChildren(h("pre", { class: "src" }, hit ? `${hit.tool}(${JSON.stringify(hit.args)})\n${hit.result}` : t("This reference was read during the run; its text is in the audit trail.")));
 }
 
-// The proposed transfer drawn on the real facility coordinates, with the other verified option dashed.
-function routeCard(c, plan, ins) {
-  const chosen = plan.lines.map((l) => l.source_id), pc = ins.plan_choice;
+// The proposed transfer on the real facility coordinates, the legs with big quantities, and the verified options.
+function transferPanel(c, v, ins) {
+  const plan = v.plan;
+  if (!plan) return null;
+  const chosen = plan.lines.map((l) => l.source_id), pc = ins.plan_choice, ok = plan.verifier_violations.length === 0;
   const alt = pc && pc.options ? pc.options.filter((o) => o.option_id !== plan.option_id).flatMap((o) => o.source_ids).filter((x) => !chosen.includes(x)) : [];
   const routes = [...alt.map((f) => ({ from: f, to: c.recipient_id, kind: "alt" })), ...chosen.map((f) => ({ from: f, to: c.recipient_id, kind: "chosen" }))];
   const rec = state.facilities[c.recipient_id];
-  const facts = plan.lines.map((l) => {
+  const legs = plan.lines.map((l) => {
     const km = kmBetween(state.facilities[l.source_id], rec);
-    return h("div", { class: "leg" }, h("div", { class: "leg-qty" }, String(l.quantity)), h("div", {}, h("div", { class: "small", style: "font-weight:600" }, `${fname(l.source_id)} → ${fname(c.recipient_id)}`),
-      h("div", { class: "tiny muted" }, `batch ${l.batch_no} · expires ${l.expiry}` + (km != null ? ` · ≈ ${km.toFixed(0)} km straight line` : ""))));
+    return h("div", { class: "rl-leg" }, h("div", { class: "q" }, nf(l.quantity), h("small", {}, t("units"))),
+      h("div", {}, h("div", { class: "rl-leg-route" }, fname(l.source_id), " ", icon("arrow", 14), " ", fname(c.recipient_id)),
+        h("div", { class: "rl-muted rl-sm" }, `${t("Batch")} `, h("span", { class: "rl-mono" }, l.batch_no), ` · ${t("expires")} ${day(l.expiry)}` + (km != null ? ` · ${t("about")} ${km.toFixed(0)} km ${t("straight line")}` : ""))),
+      badge(ok ? "verified" : "medium", ok ? t("Rules verified") : t("Check failed")));
   });
-  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, t("Transfer route")), h("span", { class: "tiny muted" }, "straight-line distances; real roads are longer")),
-    districtMap({ routes, recipient: c.recipient_id, focus: [c.recipient_id, ...chosen, ...alt], fit: [c.recipient_id, ...chosen, ...alt] }), h("div", { class: "legs" }, facts));
+  const options = pc && pc.options && pc.options.length > 1 ? h("div", { class: "rl-opts", "aria-label": t("Options the rules verified") }, pc.options.map((o) => {
+    const picked = o.option_id === pc.option_id;
+    return h("div", { class: "rl-opt" + (o.option_id === plan.option_id ? " sel" : ""), "aria-current": o.option_id === plan.option_id ? "true" : null },
+      h("span", { class: "rl-radio", "aria-hidden": "true" }),
+      h("span", {}, h("div", { class: "rl-leg-route" }, (o.source_ids || []).map(fname).join(" + ")), h("div", { class: "rl-muted rl-sm" }, `${nf(o.units)} ${t("units")}` + (o.rank === 1 ? ` · ${t("the rules' default")}` : ""))),
+      picked ? badge("ai", t("AI chose this")) : badge("verified", t("Verified")));
+  })) : null;
+  return h("div", { class: "rl-panel" },
+    h("div", { class: "rl-panel-head" }, h("h2", {}, t("Transfer plan")), h("span", { class: "rl-sm rl-muted" }, t("Straight-line distances. Roads are longer."))),
+    districtMap({ routes, recipient: c.recipient_id, focus: [c.recipient_id, ...chosen, ...alt], fit: [c.recipient_id, ...chosen, ...alt] }),
+    plan.requires_verification.length ? h("div", { class: "notice warn" }, `${t("Verify stock physically first at")}: ` + plan.requires_verification.map(fname).join(", ")) : null,
+    h("div", { class: "rl-legs" }, legs), options,
+    plan.tradeoffs.length ? h("div", {}, h("div", { class: "rl-label" }, t("Trade-offs")), h("ul", { class: "rl-tradeoffs" }, plan.tradeoffs.map((x) => h("li", { class: "rl-sm" }, pretty(x))))) : null,
+    h("p", { class: "rl-sm rl-muted" }, `${t("Approver rule")} ${plan.approver_rule_id}: ${plan.approver_rule}`));
 }
 
-function planCard(p, ins) {
-  const rows = p.lines.map((l) => h("tr", {}, h("td", {}, fname(l.source_id)), h("td", { class: "mono" }, l.batch_no), h("td", { class: "num" }, nf(l.quantity)), h("td", {}, l.expiry)));
-  const ok = p.verifier_violations.length === 0;
-  const chosen = ins.plan_choice;
-  return h("div", { class: "card" },
-    h("div", { class: "card-head" }, h("h2", {}, `${t("Proposed plan")} · ${human(p.kind)}`),
-      h("span", { class: "rl-badge " + (ok ? "ok" : "medium") }, ok ? "✓ independent check passed" : "✗ check failed")),
-    h("table", {}, h("thead", {}, h("tr", {}, ["From", "Batch", "Units", "Expiry"].map((x, i) => h("th", { class: i === 2 ? "num" : "" }, x)))), h("tbody", {}, rows)),
-    p.requires_verification.length ? h("div", { class: "notice warn" }, "Verify stock physically first at: " + p.requires_verification.map(fname).join(", ")) : null,
-    h("h3", {}, t("Checks run by code")),
-    h("div", { class: "safety" }, [
-      [ok, "Every quantity re-computed by a second, independent verifier"], [true, "Only batches that expire after the transfer window"],
-      [!p.requires_verification.length, "Source stock does not need a physical check"], [true, `Approver chosen by rule ${p.approver_rule_id}`]]
-      .map(([yes, x]) => h("div", { class: "check " + (yes ? "yes" : "warn") }, h("span", { class: "g" }, yes ? "✓" : "!"), h("span", {}, x)))),
-    h("h3", {}, t("Trade-offs")), h("ul", { style: "margin:0;padding-left:18px" }, p.tradeoffs.map((x) => h("li", { class: "small" }, pretty(x)))),
-    chosen && chosen.options && chosen.options.length > 1 ? optionCompare(chosen) : null,
-    h("p", { class: "tiny muted" }, `Approver rule ${p.approver_rule_id}: ${p.approver_rule}`));
+// AI proposed, code verified, a person approves: where this case stands on each.
+function provenancePanel(c, v, ins) {
+  const plan = v.plan, ok = !!plan && plan.verifier_violations.length === 0, used = !!(ins.investigation || ins.plan_choice);
+  const past = ["approved", "dispatched", "in_transit", "received", "reconciled", "resolved"].includes(c.state);
+  const w = v.waiting_on, who = c.approved_by ? personName(c.approved_by) : (w && w.scope === "approver" && personaFor(c, w) ? shortName(personaFor(c, w).name) : human(c.required_approver || "approver"));
+  const steps = [
+    { actor: "ai", state: plan ? "done" : "pending", title: used ? t("AI proposed") : t("Rules proposed"),
+      detail: used ? `${t("Investigated the cause and chose among verified options.")} ${t("Cannot approve.")}` : plan ? t("The deterministic rules proposed the plan.") : t("No plan yet") },
+    { actor: "code", state: ok ? "done" : "pending", title: t("Code verified"), detail: plan ? (ok ? t("Quantities, expiry, eligibility and approver rule checked by a second verifier.") : t("The independent check failed.")) : t("Not yet") },
+    { actor: "human", state: c.approved_by || past ? "done" : c.state === "awaiting_approval" ? "now" : "pending",
+      title: c.approved_by ? `${t("Approved by")} ${who}` : `${who} ${t("must approve")}`,
+      detail: c.approved_by ? t("A person decided, and the record names them.") : `${human(c.required_approver || "")}. ${t("Nothing moves until a person decides.")}` },
+  ];
+  const STATE = { done: "Done", now: "Waiting", pending: "Not yet" }, ICONS = { ai: "spark", code: "check", human: "user" };
+  return h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Who decided what"))),
+    h("ol", { class: "rl-prov", "aria-label": t("Who decided what") }, steps.map((x) => h("li", { class: `${x.actor} ${x.state}` },
+      h("span", { class: "dot" }, icon(x.state === "done" && x.actor === "human" ? "check" : ICONS[x.actor], 16)),
+      h("div", {}, h("div", { class: "rl-row rl-spread" }, h("span", { class: "who" }, x.title), h("span", { class: "state" }, t(STATE[x.state]))), h("div", { class: "rl-muted rl-sm" }, x.detail))))));
 }
 
-// The planner's choice next to the rules' default. Both come from the same verified option list.
-function optionCompare(pc) {
-  return h("div", {}, h("h3", {}, t("Options the rules verified")),
-    h("table", { class: "opt" }, h("thead", {}, h("tr", {}, ["Option", "Units", "From", ""].map((x, i) => h("th", { class: i === 1 ? "num" : "" }, x)))),
-      h("tbody", {}, pc.options.map((o) => h("tr", {}, h("td", { class: o.option_id === pc.option_id ? "pick" : "" }, o.option_id), h("td", { class: "num" }, String(o.units)),
-        h("td", {}, (o.source_ids || []).map(fname).join(" + ")),
-        h("td", {}, o.rank === 1 ? h("span", { class: "rl-badge neutral tag" }, "rules' default") : null, o.option_id === pc.option_id ? h("span", { class: "rl-badge ai tag" }, "AI chose") : null))))));
+// Every check the code ran, and what is still a person's to do.
+function checksPanel(c, v) {
+  const p = v.plan, ok = !p || p.verifier_violations.length === 0;
+  const rows = [
+    [true, t("AI proposed. It cannot approve, dispatch or close.")], [true, t("Code computed every quantity and eligibility.")],
+    ...(p ? [[ok, t("Every quantity re-computed by a second, independent verifier")], [true, t("Only batches that expire after the transfer window")],
+      [!p.requires_verification.length, t("Source stock does not need a physical check")], [true, `${t("Approver chosen by rule")} ${p.approver_rule_id}`]] : []),
+    [!!c.approved_by, c.approved_by ? `${t("Approved by")} ${personName(c.approved_by)}.` : t("A person with authority still has to decide.")],
+  ];
+  return h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Safety checks"))),
+    h("ul", { class: "rl-checks" }, rows.map(([yes, x]) => h("li", { class: yes ? "" : "pending" }, h("span", { class: "g" }, icon(yes ? "check" : "clock", 13)), h("span", {}, x)))));
 }
 
 // Everything the agents did, in order, with the evidence they cited. Always labelled as advisory.
@@ -841,7 +950,7 @@ function agentCard(ins, v) {
   if (fb) steps.push(h("div", { class: "notice warn small" }, `The ${fb.agent} step was skipped (${human(fb.reason)}). The deterministic rules were used instead, and this was recorded.`));
   const stage = h("div", { class: "replay", hidden: true, "aria-live": "polite" });
   const btn = h("button", { class: "rl-btn", onclick: () => replayRun(stage, inv && inv.trace, btn) }, "▶ " + t("Replay agent run"));
-  return h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, t("Agent activity")), h("div", { class: "row" }, inv && inv.trace && inv.trace.length ? btn : null, h("span", { class: "rl-badge ai" }, "AI · advisory only"))),
+  return h("div", { class: "rl-panel rl-ai" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Agent activity")), h("div", { class: "row" }, inv && inv.trace && inv.trace.length ? btn : null, h("span", { class: "rl-badge ai" }, "AI · advisory only"))),
     stage, h("ol", { class: "run" }, steps));
 }
 
@@ -869,10 +978,7 @@ function evidenceChips(evidence, trace) {
   const open = h("div", {});
   return h("div", {}, evidence.map((e) => h("div", { class: "small", style: "margin:4px 0" },
     "• " + pretty(e.claim) + " ",
-    h("button", { class: "ref", title: "Show what the agent read", onclick: () => {
-      const hit = (trace || []).find((x) => String(x.result).includes(String(e.ref).split(":").pop()));
-      open.replaceChildren(h("pre", { class: "src" }, hit ? `${hit.tool}(${JSON.stringify(hit.args)})\n${hit.result}` : "This reference was read during the run; its text is in the audit trail."));
-    } }, e.ref))), open);
+    h("button", { type: "button", class: "ref", title: t("Show what the agent read"), onclick: () => showSource(open, e, trace) }, e.ref))), open);
 }
 
 function traceList(trace) {
@@ -882,24 +988,16 @@ function traceList(trace) {
       h("pre", { class: "src" }, String(x.result)))));
 }
 
-function safetyCard(c, v) {
-  const ok = !v.plan || v.plan.verifier_violations.length === 0;
-  return h("div", { class: "card" }, h("h2", {}, h("span", { class: "row", style: "gap:8px" }, icon("shield"), t("How this was kept safe"))), h("div", { class: "safety", style: "margin-top:8px" }, [
-    ["AI proposed. It cannot approve, dispatch or close.", true], ["Code computed every quantity and eligibility.", true],
-    ["A second verifier re-checked the plan.", ok], [c.approved_by ? `Approved by ${personName(c.approved_by)}.` : "A person with authority still has to decide.", !!c.approved_by]]
-    .map(([x, yes]) => h("div", { class: "check " + (yes ? "yes" : "no") }, h("span", { class: "g" }, yes ? "✓" : "○"), h("span", {}, x)))));
-}
-
 function usageCard(u) {
   if (!u || !u.calls) return null;
-  return h("div", { class: "card" }, h("h2", {}, t("AI usage on this case")),
+  return h("div", { class: "rl-panel" }, h("h2", {}, t("AI usage on this case")),
     h("div", { class: "numbers" }, [["calls", u.calls], ["tokens", u.tokens.toLocaleString()], ["cost", usd(u.cost_usd)], ["replayed", u.replayed]]
       .map(([l, x]) => h("div", {}, h("div", { class: "v", style: "font-size:18px" }, String(x)), h("div", { class: "l" }, l)))));
 }
 
-function actionsCard(c, v, guide, showPlan) {
-  const reason = h("textarea", { placeholder: "Reason (required for reject, modify, more information, refute, close)", "aria-label": "Reason" });
-  const msg = h("div", {});
+function decisionAct(c, v, guide) {
+  const reason = h("textarea", { class: "rl-reason", placeholder: t("Reason (required for reject, modify, more information, refute, close)"), "aria-label": t("Reason") });
+  const msg = h("div", { "aria-live": "polite" });
   const normal = v.my_actions.filter((a) => a !== "confirm_receipt");
   const post = async (action, payload = {}, btn = null) => {
     msg.replaceChildren();
@@ -910,32 +1008,32 @@ function actionsCard(c, v, guide, showPlan) {
       render();
     } catch (e) { msg.replaceChildren(err(e)); if (btn) btn.disabled = false; }
   };
-  const vehicle = h("input", { placeholder: "Vehicle or driver (optional)", maxlength: "80", "aria-label": "Vehicle" });
+  const vehicle = h("input", { class: "rl-input", placeholder: t("Vehicle or driver (optional)"), maxlength: "80", "aria-label": t("Vehicle") });
   const plan = v.plan;
   const summary = plan ? [`${plan.total_qty} units of ${mname(c.medicine_id)}`, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id), `Approver rule ${plan.approver_rule_id}: ${plan.approver_rule}`] : [];
   const receipt = v.my_actions.includes("confirm_receipt") ? receiptForm(plan, post) : null;
-  const buttons = normal.map((a) => {
-    const b = h("button", { class: "rl-btn " + (BTN[a] || "") }, actionLabel(a));
+  const buttons = [...normal].sort((x, y) => BTN_ORDER[BTN[x] || ""] - BTN_ORDER[BTN[y] || ""]).map((a) => {
+    const b = h("button", { type: "button", class: "rl-btn " + (BTN[a] || "") }, a === "approve" ? icon("check", 16) : null, a === "approve" ? t("Review and approve") : actionLabel(a));
     b.addEventListener("click", async () => {
       if (a === "approve" || a === "confirm_dispatch") { if (!(await confirmDecision({ title: actionLabel(a) + "?", lines: summary, confirmLabel: t("Confirm") }))) return; }
       post(a, a === "confirm_dispatch" && vehicle.value.trim() ? { vehicle: vehicle.value.trim() } : {}, b);
     });
     return b;
   });
-  const glance = plan && showPlan ? h("div", { class: "glance" },
-    h("strong", {}, `${plan.total_qty} units of ${mname(c.medicine_id)}`),
-    h("div", { class: "small muted" }, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id)),
-    h("button", { class: "link", onclick: showPlan }, t("See the full plan") + " →")) : null;
-  return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "rl-badge human" }, human(state.user.role))),
-    guide ? h("p", { class: "small" }, h("strong", {}, t("Guided demo") + ": "), guide.text) : null,
-    glance,
-    h("p", { class: "small muted" }, "Decisions are recorded under your name."),
-    normal.some((a) => NEEDS_REASON.has(a)) ? reason : null, normal.includes("confirm_dispatch") ? h("div", { style: "margin:8px 0" }, vehicle, h("div", { class: "tiny muted" }, "The arrival time is estimated from distance; the case is flagged if the load is late.")) : null, h("div", { class: "btns" }, buttons), receipt, msg, guide ? switchButton(guide) : null);
+  const needsReason = normal.some((a) => NEEDS_REASON.has(a)), dispatch = normal.includes("confirm_dispatch");
+  const hint = normal.includes("approve") ? t("Approving starts dispatch. Rejecting returns the case to the planner.") : t("Decisions are recorded under your name.");
+  const act = h("div", { class: "rl-decision-act" },
+    h("div", { class: "rl-act-text" }, h("b", {}, t("Your decision")), h("div", { class: "rl-sm rl-muted" }, hint),
+      needsReason ? reason : null, dispatch ? vehicle : null,
+      dispatch ? h("div", { class: "rl-sm rl-muted" }, t("The arrival time is estimated from distance; the case is flagged if the load is late.")) : null),
+    h("div", { class: "rl-row rl-wrap" }, buttons));
+  const kids = [guide ? h("div", {}, h("div", { class: "rl-label" }, t("Guided demo")), h("p", { class: "rl-sm" }, guide.text), switchButton(guide)) : null, receipt, msg].filter(Boolean);
+  return [act, h("div", { class: "rl-decision-extra" }, kids)];
 }
 
 function receiptForm(plan, post) {
   const lines = plan ? plan.lines : [{ batch_no: "", quantity: 0 }];
-  const inputs = lines.map((l) => ({ batch: h("input", { value: l.batch_no, "aria-label": "Batch" }), qty: h("input", { type: "number", min: "0", value: l.quantity, "aria-label": "Quantity received" }) }));
+  const inputs = lines.map((l) => ({ batch: h("input", { class: "rl-input", value: l.batch_no, "aria-label": "Batch" }), qty: h("input", { class: "rl-input", type: "number", min: "0", value: l.quantity, "aria-label": "Quantity received" }) }));
   return h("div", { class: "receipt" }, h("h3", {}, "Confirm what actually arrived"),
     inputs.map((i) => h("div", { class: "row", style: "margin-bottom:6px" }, i.batch, i.qty)),
     h("button", { class: "rl-btn primary", onclick: () => post("confirm_receipt", { lines: inputs.map((i) => ({ batch_no: i.batch.value, quantity: parseInt(i.qty.value || "0", 10) })) }) }, "Confirm receipt"));
@@ -964,16 +1062,19 @@ function describe(e) {
   return bits.filter(Boolean);
 }
 function timeline(events) {
-  return h("ul", { class: "timeline", style: "margin-top:10px" }, events.map((e) => {
-    const kind = e.actor.kind === "human" ? "human" : e.action === "annotate" ? "agent" : "system";
+  return h("ol", { class: "rl-time", "aria-label": t("Audit trail") }, events.map((e) => {
+    const kind = e.actor.kind === "human" ? "human" : e.action === "annotate" ? "ai" : "code";
     const lines = describe(e);
     return h("li", { class: kind },
-      h("span", { class: "pin" }, kind === "human" ? "P" : kind === "agent" ? "AI" : "·"),
-      h("div", {}, h("strong", {}, human(e.action)), " ", h("span", { class: "muted small" }, `→ ${human(e.to_state)} · ${when(e.at)} · ${e.actor.kind === "human" ? e.actor.id + (e.actor.role ? " (" + human(e.actor.role) + ")" : "") : e.actor.kind}`)),
-      e.reason ? h("div", { class: "small" }, "“" + e.reason + "”") : null,
-      lines.length ? h("div", { class: "small" }, lines.map((x) => h("div", {}, pretty(x)))) : null,
-      e.evidence_refs.length ? h("div", { class: "mono muted" }, e.evidence_refs.join("  ")) : null,
-      h("div", { class: "mono muted" }, `#${e.seq} · ${e.rule_version}`));
+      h("time", { datetime: e.at, title: when(e.at) }, String(e.at).slice(11, 16)), h("i", { "aria-hidden": "true" }),
+      h("div", {}, h("div", { class: "rl-tl-title" }, human(e.action)),
+        h("div", { class: "rl-muted rl-sm" }, `→ ${human(e.to_state)} · ${day(e.at)} · ${e.actor.kind === "human" ? e.actor.id + (e.actor.role ? " (" + human(e.actor.role) + ")" : "") : e.actor.kind}`),
+        e.reason ? h("div", { class: "rl-sm" }, "“" + e.reason + "”") : null,
+        lines.length ? (lines.join(" ").length > 220
+          ? h("details", { class: "rl-more" }, h("summary", { class: "rl-sm" }, t("Show details")), h("div", { class: "rl-sm" }, lines.map((x) => h("div", {}, pretty(x)))))
+          : h("div", { class: "rl-sm" }, lines.map((x) => h("div", {}, pretty(x))))) : null,
+        e.evidence_refs.length ? h("div", { class: "rl-mono rl-muted" }, e.evidence_refs.join("  ")) : null,
+        h("div", { class: "rl-mono rl-muted" }, `#${e.seq} · ${e.rule_version}`)));
   }));
 }
 
@@ -1082,23 +1183,6 @@ function whoIsWaitedOn(c, w) {
   return t("District officer");
 }
 
-function nextCard(c, v, guide) {
-  const w = TERMINAL.includes(c.state) ? null : v.waiting_on;
-  const body = w ? [
-    h("div", { class: "card-head" }, h("h2", {}, t("Waiting on") + " " + whoIsWaitedOn(c, w)),
-      w.overdue ? h("span", { class: "rl-badge medium" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "rl-badge ok" }, "on time")),
-    h("p", { class: "small" }, `Needed: ${w.what}.`),
-    h("div", { class: "tiny muted" }, `Due ${when(w.due_at)}`),
-    w.overdue ? h("div", { class: "notice warn small" }, "Reminders have gone out in Field Chat" + (w.level >= 2 ? " and the district officer has been alerted." : ".")
-      + " The system never decides in someone's place.") : null,
-  ] : [
-    h("div", { class: "card-head" }, h("h2", {}, t("Next step"))),
-    h("p", { class: "small muted" }, c.state === "resolved" ? "This case is resolved. Nothing more is needed." : TERMINAL.includes(c.state) ? "This case is closed." : "This case is waiting on an automatic step."),
-  ];
-  return h("div", { class: "card waiting" + (w && w.overdue ? " late" : "") }, body,
-    guide ? h("div", { class: "guide" }, h("div", { class: "tiny muted" }, t("Guided demo")), h("p", { class: "small" }, guide.text), switchButton(guide)) : null);
-}
-
 // What was planned, what the source says it sent, what the recipient says arrived.
 function reconCard(events) {
   const e = [...(events || [])].reverse().find((x) => x.action === "reconcile");
@@ -1106,7 +1190,7 @@ function reconCard(events) {
   const p = e.payload, tone = p.status === "matched" ? "ok" : "medium";
   const rows = (p.discrepancies || []).map((d) => h("tr", {}, h("td", { class: "mono" }, d.batch_no), h("td", {}, human(d.kind)),
     h("td", { class: "num" }, nf(d.planned)), h("td", { class: "num" }, nf(d.dispatched)), h("td", { class: "num" }, nf(d.received))));
-  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "rl-badge " + tone }, human(p.status))),
+  return h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "rl-badge " + tone }, human(p.status))),
     h("div", { class: "numbers" }, [["planned", p.planned_qty], ["sent", p.dispatched_qty], ["received", p.received_qty]].map(([l, x]) => h("div", {}, h("div", { class: "v" }, String(x)), h("div", { class: "l" }, l)))),
     rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Batch", "Difference", "Planned", "Sent", "Received"].map((x, i) => h("th", { class: i > 1 ? "num" : "" }, x)))), h("tbody", {}, rows)) : null,
     h("p", { class: "tiny muted" }, "Compares what people reported. It cannot see the shelf."));
