@@ -23,7 +23,7 @@ def client() -> TestClient:
 def test_every_font_the_css_names_is_served_with_the_right_type() -> None:
     css = (STATIC / "fonts.css").read_text()
     files = re.findall(r'url\("(fonts/[^"]+)"\)', css)
-    assert len(files) == 4
+    assert len(files) == 6
     c = client()
     for f in files:
         r = c.get("/ui/" + f)
@@ -35,9 +35,10 @@ def test_every_font_the_css_names_is_served_with_the_right_type() -> None:
 def test_each_font_has_its_licence_beside_it() -> None:
     names = {p.name for p in (STATIC / "fonts").iterdir()}
     assert {
-        "LICENSE-Inter.txt",
+        "LICENSE-Newsreader.txt",
+        "LICENSE-InstrumentSans.txt",
+        "LICENSE-IBMPlexMono.txt",
         "LICENSE-NotoSansDevanagari.txt",
-        "LICENSE-JetBrainsMono.txt",
     } <= names
 
 
