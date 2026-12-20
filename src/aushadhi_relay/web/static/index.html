@@ -9,20 +9,21 @@
   <link rel="stylesheet" href="fonts.css">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="rl">
   <a class="skip" href="#app">Skip to content</a>
-  <div id="shell">
-    <aside id="side" aria-label="Main">
-      <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/><circle cx="12" cy="12" r="9.5" stroke-width="1.4" opacity=".55"/></svg></span><span>Aushadhi Relay<small>Medicine supply decisions</small></span></div>
-      <nav id="tabs" aria-label="Sections" hidden></nav>
-      <div id="agentstatus" class="side-foot"></div>
+  <div id="shell" class="rl-shell">
+    <aside id="side" class="rl-rail" aria-label="Main">
+      <div class="rl-brand"><span class="rl-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span><span><b>Aushadhi Relay</b><small>Medicine supply decisions</small></span></div>
+      <nav id="tabs" class="rl-nav" aria-label="Sections" hidden></nav>
+      <div id="agentstatus" class="rl-rail-foot"></div>
     </aside>
-    <div id="col">
-      <header id="topbar">
-        <div id="crumb" class="crumb"></div>
-        <div id="who" class="row"></div>
+    <div id="col" class="rl-main-col">
+      <header id="topbar" class="rl-top">
+        <div id="crumb" class="rl-crumb"></div>
+        <div id="who" class="rl-row"></div>
       </header>
-      <main id="app" tabindex="-1" aria-live="polite"></main>
+      <main id="app" class="rl-page" tabindex="-1" aria-live="polite"></main>
+      <footer class="rl-foot"><span>Decision support only. A person with authority approves every transfer.</span></footer>
     </div>
   </div>
   <div id="toasts" role="status" aria-live="polite"></div>

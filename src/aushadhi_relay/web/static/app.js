@@ -45,6 +45,10 @@ async function api(path, opts = {}) {
 const I18N = {
   en: {},
   hi: {
+    "AI agents on": "AI एजेंट चालू", "AI agents off": "AI एजेंट बंद",
+    "Agents explain and choose among verified options. They cannot approve.": "एजेंट सत्यापित विकल्पों में से समझाते और चुनते हैं। वे मंज़ूरी नहीं दे सकते।",
+    "Running on deterministic rules alone.": "केवल निश्चित नियमों पर चल रहा है।",
+    "Decision support only. A person with authority approves every transfer.": "केवल निर्णय में सहायता। हर स्थानांतरण को अधिकार प्राप्त व्यक्ति ही मंज़ूर करता है।",
     "Overview": "सारांश", "Inbox": "इनबॉक्स", "All cases": "सभी मामले", "Field Chat": "फ़ील्ड चैट", "Report a shortage": "कमी दर्ज करें",
     "Sign out": "साइन आउट", "Your decision": "आपका निर्णय", "Proposed plan": "प्रस्तावित योजना", "Audit trail": "ऑडिट ट्रेल",
     "Agent activity": "एजेंट गतिविधि", "units needed": "इकाइयाँ चाहिए", "units proposed": "इकाइयाँ प्रस्तावित", "opened": "खुला",
@@ -122,13 +126,21 @@ function toast(text) {
   setTimeout(() => el.remove(), 3200);
 }
 const skeleton = (n = 3) => h("div", { "aria-busy": "true" }, Array.from({ length: n }, () => h("div", { class: "skeleton" })));
+// Line icons from the design: 24 px grid, 1.9 stroke, round caps, currentColor. No emoji.
 const ICON = {
-  home: "M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", inbox: "M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h5l1 3h6l1-3h5",
-  list: "M4 6h16M4 12h16M4 18h16", chat: "M4 5h16v11H9l-5 4z", plus: "M12 5v14M5 12h14", search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5",
-  map: "M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14", chart: "M4 20V10M10 20V4M16 20v-8M22 20H2",
-  check: "M5 12l5 5 9-10", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", spark: "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z",
+  inbox: "M3 13l3-8h12l3 8v6H3z M3 13h5l1.5 2.5h5L16 13h5", list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
+  plus: "M12 5v14M5 12h14", chat: "M4 5h16v11H9l-5 4z", home: "M4 11l8-7 8 7v9H4z", map: "M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14",
+  chart: "M4 20V4 M4 20h16 M8 16v-5 M12 16V8 M16 16v-3", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", check: "M5 12.5l4.5 4.5L19 7",
+  x: "M6 6l12 12M18 6L6 18", spark: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z", clock: "M12 7v5l3 2 M12 3a9 9 0 100 18 9 9 0 000-18z",
+  user: "M12 12a4 4 0 100-8 4 4 0 000 8z M4 21c0-4 4-6 8-6s8 2 8 6", arrow: "M5 12h14M13 6l6 6-6 6", search: "M11 4a7 7 0 100 14 7 7 0 000-14z M16.5 16.5L21 21",
+  alert: "M12 4l9 16H3z M12 10v4 M12 17h.01", lock: "M6 11h12v9H6z M8 11V8a4 4 0 018 0v3", truck: "M2 6h12v10H2z M14 9h4l3 3v4h-7z M6 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z M17 19a1.5 1.5 0 100-3 1.5 1.5 0 000 3z",
+  chevron: "M9 6l6 6-6 6", code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
 };
-const icon = (name) => s("svg", { viewBox: "0 0 24 24", width: 18, height: 18, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: ICON[name] }));
+const icon = (name, size = 18) => s("svg", { class: "rl-icon", viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": 1.9, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: ICON[name] || "" }));
+// Urgency is a shape, a word and a colour, never colour alone: diamond critical, triangle high, disc medium, ring low.
+const glyph = (level) => s("svg", { class: "rl-icon", viewBox: "0 0 16 16", width: 12, height: 12, "aria-hidden": "true", style: "vertical-align:-1px" },
+  level === "critical" ? s("path", { d: "M8 1l7 7-7 7-7-7z", fill: "currentColor" }) : level === "high" ? s("path", { d: "M8 1.5l7 12.5H1z", fill: "currentColor" })
+    : level === "medium" ? s("circle", { cx: 8, cy: 8, r: 6, fill: "currentColor" }) : s("circle", { cx: 8, cy: 8, r: 5, fill: "none", stroke: "currentColor", "stroke-width": 2 }));
 
 // ---------------------------------------------------------------- the district map (SVG, from facility coordinates)
 function makeProjection(facs, W, H, pad, only = null) {
@@ -181,19 +193,19 @@ const pageHead = (title, sub, ...actions) => h("div", { class: "page-head" }, h(
 function renderWho() {
   const w = $("#who");
   w.replaceChildren();
-  const lang = h("div", { class: "lang", role: "group", "aria-label": "Language" },
+  const lang = h("div", { class: "rl-lang", role: "group", "aria-label": "Language" },
     ...[["en", "EN"], ["hi", "हिं"]].map(([code, label]) =>
-      h("button", { "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
+      h("button", { type: "button", "aria-pressed": String(state.lang === code), onclick: () => { state.lang = code; localStorage.setItem("lang", code); document.documentElement.lang = code; render(); } }, label)));
   const u = state.user;
-  w.append(...(u ? [h("button", { class: "btn ghost kbd", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search"), h("span", { class: "hide-sm lbl" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
+  w.append(...(u ? [h("button", { type: "button", class: "rl-btn ghost sm", onclick: openPalette, "aria-label": "Search and jump (Ctrl K)" }, icon("search", 16), h("span", { class: "lbl" }, t("Search or jump to")), h("kbd", {}, "Ctrl K"))] : []),
     lang,
-    ...(u ? [h("div", { class: "me hide-sm", title: u.name }, h("span", { class: "avatar", "aria-hidden": "true" }, initials(u.name)),
-      h("div", {}, h("div", { class: "who-name" }, shortName(u.name)), h("div", { class: "who-role" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
-      h("button", { class: "btn ghost", onclick: signOut }, t("Sign out"))] : []));
+    ...(u ? [h("div", { class: "rl-me", title: u.name }, h("span", { class: "rl-avatar", "aria-hidden": "true" }, initials(u.name)),
+      h("div", { class: "meta" }, h("div", { class: "nm" }, shortName(u.name)), h("div", { class: "rol" }, human(u.role) + (u.facility_id ? " · " + fname(u.facility_id) : "")))),
+      h("button", { type: "button", class: "rl-btn ghost sm", onclick: signOut }, t("Sign out"))] : []));
 }
 
 function renderCrumb(parts) {
-  $("#crumb").replaceChildren(...parts.flatMap((p, i) => [...(i ? [h("span", { class: "muted" }, "/")] : []), typeof p === "string" ? h("span", {}, p) : p]));
+  $("#crumb").replaceChildren(...parts.flatMap((p, i) => [...(i ? [h("span", { class: "rl-muted" }, "/")] : []), typeof p === "string" ? h("span", {}, p) : p]));
 }
 
 function renderAgentStatus() {
@@ -202,11 +214,10 @@ function renderAgentStatus() {
   box.replaceChildren();
   if (!a) return;
   box.append(
-    h("div", { class: "row" }, h("span", { class: "badge " + (a.enabled ? "ai" : "") }, a.enabled ? "AI agents on" : "AI agents off"),
-      a.enabled ? h("span", { class: "tiny" }, a.mode) : null),
-    h("div", { class: "tiny", style: "margin-top:6px" }, a.enabled
-      ? "Agents explain and choose among verified options. They cannot approve."
-      : "Running on deterministic rules alone."));
+    h("span", { class: "rl-badge " + (a.enabled ? "ai" : "low") }, a.enabled ? icon("spark", 13) : null, a.enabled ? t("AI agents on") : t("AI agents off")),
+    h("div", { style: "margin-top:6px" }, a.enabled
+      ? t("Agents explain and choose among verified options. They cannot approve.")
+      : t("Running on deterministic rules alone.")));
 }
 
 function signOut() {
@@ -249,10 +260,10 @@ function renderTabs(counts = {}) {
     ...(officer ? [["Admin", [["access", "Access", "shield"]]]] : []),
   ];
   for (const [label, tabs] of groups) {
-    nav.append(h("div", { class: "navlabel" }, t(label)));
+    nav.append(h("div", { class: "rl-label" }, t(label)));
     for (const [id, name, ic] of tabs) {
-      nav.append(h("button", { "aria-current": state.tab === id && !state.caseId ? "page" : null, onclick: () => go(id) }, h("span", { class: "row", style: "gap:10px" }, icon(ic), t(name)),
-        counts[id] ? h("span", { class: "count" }, counts[id]) : null));
+      nav.append(h("button", { type: "button", "aria-current": state.tab === id && !state.caseId ? "page" : null, onclick: () => go(id) }, icon(ic), h("span", { style: "flex:1" }, t(name)),
+        counts[id] ? h("span", { class: "rl-count", "aria-label": `${counts[id]} waiting` }, counts[id]) : null));
     }
   }
 }
@@ -272,6 +283,7 @@ async function render({ quiet = false } = {}) {
   clearInterval(state.timer);
   renderWho();
   document.documentElement.lang = state.lang;
+  $(".rl-foot span").textContent = t("Decision support only. A person with authority approves every transfer.");
   const app = $("#app");
   app.classList.toggle("enter", !quiet);
   $("#shell").classList.toggle("anon", !state.token);
