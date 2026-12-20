@@ -67,6 +67,7 @@ const I18N = {
     "Quantities, expiry, eligibility and approver rules come from deterministic code.": "मात्रा, एक्सपायरी, पात्रता और स्वीकृति के नियम निश्चित कोड से तय होते हैं।",
     "Nothing moves until a named person approves. Agents cannot approve, dispatch or close.": "जब तक कोई नामित व्यक्ति स्वीकृत नहीं करता, कुछ नहीं चलता। एजेंट स्वीकृत, रवाना या बंद नहीं कर सकते।",
     "Sign-in is not configured.": "साइन-इन कॉन्फ़िगर नहीं है।",
+    "Final step": "अंतिम चरण", "Go back": "वापस जाएँ", "The AI proposed this and code checked it. The decision, and the record of who made it, is yours.": "AI ने यह सुझाया और कोड ने जाँचा। निर्णय, और किसने लिया इसका रिकॉर्ड, आपका है।",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
     "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
@@ -117,7 +118,16 @@ const ago = (iso) => {
   const m = Math.round(ms / 6e4);
   return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
 };
-const chip = (text, cls = "") => h("span", { class: "chip " + cls }, human(text));
+// Status is never colour alone: urgency is glyph + word + colour; other tones carry an icon or a word.
+const URGENCY = ["critical", "high", "medium", "low"];
+function badge(tone, ...kids) {
+  const lead = URGENCY.includes(tone) ? glyph(tone) : tone === "overdue" ? icon("clock", 13) : tone === "ok" || tone === "verified" ? icon("check", 13)
+    : tone === "ai" ? icon("spark", 13) : tone === "human" ? icon("user", 13) : null;
+  return h("span", { class: "rl-badge " + tone }, lead, ...kids);
+}
+const STATE_TONE = { awaiting_approval: "human-soft", resolved: "ok", escalated: "medium", needs_verification: "medium" };
+const chip = (text, cls = "") => (URGENCY.includes(cls) ? badge(cls, human(text))
+  : h("span", { class: "rl-badge " + (STATE_TONE[cls.replace(/^state-/, "")] || "neutral") }, human(text)));
 const err = (e) => h("div", { class: "error", role: "alert" }, e.message || String(e));
 const usd = (n) => "$" + (n < 0.01 ? n.toFixed(4) : n.toFixed(3));
 const pct = (x) => Math.round(x * 100) + "%";
@@ -411,14 +421,14 @@ async function renderAccess(app) {
   };
   const form = h("form", { class: "access-form", onsubmit: (e) => { e.preventDefault(); save({ email: email.value, name: name.value, role: role.value, facility_id: role.value === "district_officer" ? null : fac.value }, "Access saved"); } },
     h("label", {}, "Google email", email), h("label", {}, "Name", name), h("label", {}, "Role", role), h("label", {}, "Facility", fac),
-    h("button", { class: "btn primary" }, "Add person"));
+    h("button", { class: "rl-btn primary" }, "Add person"));
   const rows = grants.map((g) => h("tr", { class: g.active ? "" : "off" },
     h("td", {}, h("strong", {}, g.name), h("div", { class: "tiny muted" }, g.email)),
     h("td", {}, h("span", { class: "role-pill" }, human(g.role))),
     h("td", {}, g.facility_id ? fname(g.facility_id) : "District"),
     h("td", { class: "small muted" }, g.last_login_at ? ago(g.last_login_at) : "never"),
     h("td", {}, h("span", { class: "chip " + (g.active ? "state-resolved" : "") }, g.active ? "Active" : "Switched off")),
-    h("td", {}, h("button", { class: "btn ghost", onclick: () => save({ email: g.email, name: g.name, role: g.role, facility_id: g.facility_id, active: !g.active }, g.active ? "Access switched off" : "Access restored") }, g.active ? "Switch off" : "Restore"))));
+    h("td", {}, h("button", { class: "rl-btn ghost", onclick: () => save({ email: g.email, name: g.name, role: g.role, facility_id: g.facility_id, active: !g.active }, g.active ? "Access switched off" : "Access restored") }, g.active ? "Switch off" : "Restore"))));
   app.replaceChildren(
     h("h1", {}, "Access"),
     h("p", { class: "muted" }, "Who may sign in with Google, and what each person may do. Approval authority comes from the role you give here, so add people carefully."),
@@ -449,7 +459,7 @@ async function renderOverview(app, inbox) {
       h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "District map"), h("span", { class: "tiny muted" }, "pulsing = live shortage; click to open")),
         districtMap({ live, onPick: (fid) => { const hit = all.find((v) => v.case.recipient_id === fid && v.case.urgency); if (hit) go("cases", hit.case.case_id); } })),
         h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Live cases by urgency")), h("div", { class: "bars" }, bars))),
-      h("div", {}, h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "AI agents"), h("span", { class: "badge ai" }, agents && agents.enabled ? "on" : "off")),
+      h("div", {}, h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "AI agents"), h("span", { class: "rl-badge ai" }, agents && agents.enabled ? "on" : "off")),
         h("p", { class: "small" }, "Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing."),
         h("div", { class: "safety" }, safetyChecks())),
         watchdogCard(),
@@ -467,7 +477,7 @@ const TERMINAL = ["resolved", "closed_unresolved", "closed_not_a_shortage"];
 // The board follows who has to act next. Each column is a state a person can be waiting in.
 const BOARD = [["Verify", ["needs_verification"], "human"], ["Approve", ["awaiting_approval"], "human"],
   ["Move stock", ["approved", "dispatched", "in_transit", "received", "reconciled"], "ai"], ["Escalated", ["escalated"], "warn"]];
-const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { class: "chip overdue", title: "past its deadline; reminders have gone out" }, t("overdue")) : null);
+const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { title: "past its deadline; reminders have gone out" }, badge("overdue", t("overdue"))) : null);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 function caseRow(v, waiting) {
   const c = v.case;
@@ -476,23 +486,23 @@ function caseRow(v, waiting) {
     h("span", { class: "case-main" },
       h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
       h("span", { class: "small muted" }, [c.need_qty ? `Needs ${c.need_qty} units` : null, `opened ${day(c.opened_at)}`].filter(Boolean).join(" · ")),
-      v.my_actions.length ? h("span", { class: "small" }, h("span", { class: "badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null),
+      v.my_actions.length ? h("span", { class: "small" }, h("span", { class: "rl-badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null),
     h("span", { class: "case-side" }, overdueChip(v), c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state)),
     h("span", { class: "chev", "aria-hidden": "true" }, "›"));
 }
 const emptyState = (mark, text, ...actions) => h("div", { class: "card empty" }, h("div", { class: "big", "aria-hidden": "true" }, mark), h("p", {}, text), actions.length ? h("div", { class: "row center" }, actions) : null);
-const reportButton = () => h("button", { class: "btn primary", onclick: () => go("report") }, t("Report a shortage"));
+const reportButton = () => h("button", { class: "rl-btn primary", onclick: () => go("report") }, t("Report a shortage"));
 function hero(title, count) {
   return h("div", { class: "hero" },
     h("div", {}, h("div", { class: "eyebrow" }, `${t("Welcome back")}, ${shortName(state.user.name)}`), h("h1", {}, title),
       h("p", {}, count ? `${plural(count, "case")} ${count === 1 ? "needs" : "need"} a decision or an action from you.` : "You are all caught up.")),
-    h("div", { class: "row" }, h("button", { class: "btn", onclick: () => go("overview") }, icon("map"), t("District overview")),
-      h("button", { class: "btn solid", onclick: () => go("report") }, icon("plus"), t("Report a shortage"))));
+    h("div", { class: "row" }, h("button", { class: "rl-btn", onclick: () => go("overview") }, icon("map"), t("District overview")),
+      h("button", { class: "rl-btn primary", onclick: () => go("report") }, icon("plus"), t("Report a shortage"))));
 }
 function renderCaseList(app, title, items, empty, waiting = false) {
   app.replaceChildren(hero(title, items.length),
     ...(items.length ? items.map((v) => caseRow(v, waiting))
-      : [emptyState("✓", empty, h("button", { class: "btn", onclick: () => go("cases") }, t("All cases")))]));
+      : [emptyState("✓", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
 }
 
 async function renderAllCases(app) {
@@ -508,7 +518,7 @@ async function renderAllCases(app) {
     [t("Planning"), (c) => !inCols.has(c.state), "ai"], [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
   app.replaceChildren(head, h("div", { class: "board" }, cols.map(([label, pick, tone]) => {
     const rows = items.filter((v) => pick(v.case));
-    return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "badge" }, String(rows.length))),
+    return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "rl-badge neutral" }, String(rows.length))),
       ...(rows.length ? rows.map((v) => h("button", { class: "tile " + (v.case.urgency || ""), onclick: () => go("cases", v.case.case_id) },
         h("div", { class: "small", style: "font-weight:600" }, mname(v.case.medicine_id)), h("div", { class: "tiny muted" }, fname(v.case.recipient_id)),
         h("div", { class: "row", style: "margin-top:6px;gap:6px" }, overdueChip(v), v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
@@ -555,13 +565,14 @@ document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.
 function confirmDecision({ title, lines, confirmLabel, danger = false, requireAck = true }) {
   return new Promise((resolve) => {
     const ack = h("input", { type: "checkbox", id: "ack" });
-    const ok = h("button", { class: "btn " + (danger ? "danger" : "primary"), disabled: requireAck }, confirmLabel);
-    const dlg = h("dialog", { class: "confirm", "aria-labelledby": "confirm-title" },
-      h("h2", { id: "confirm-title", style: "font-size:18px" }, title),
-      h("div", { class: "stack", style: "margin:12px 0" }, lines.map((l) => h("div", { class: "check yes" }, h("span", { class: "g" }, "•"), h("span", {}, l)))),
-      h("div", { class: "notice small" }, "The AI proposed this and code checked it. The decision, and the record of who made it, is yours."),
-      requireAck ? h("label", { class: "ackrow", for: "ack" }, ack, t("I have read the plan and I decide")) : null,
-      h("div", { class: "row", style: "justify-content:flex-end;margin-top:14px" }, h("button", { class: "btn", onclick: () => dlg.close("no") }, t("Cancel")), ok));
+    const ok = h("button", { type: "button", class: "rl-btn " + (danger ? "danger" : "approve"), disabled: requireAck }, danger ? null : icon("check", 16), confirmLabel);
+    const dlg = h("dialog", { class: "rl-dialog confirm", "aria-labelledby": "confirm-title" },
+      h("header", {}, h("div", { class: "rl-label" }, t("Final step")), h("h2", { id: "confirm-title", class: "rl-serif rl-dialog-title" }, title)),
+      h("div", { class: "body" },
+        h("p", { class: "rl-muted" }, t("The AI proposed this and code checked it. The decision, and the record of who made it, is yours.")),
+        h("div", { class: "rl-sum" }, lines.map((l) => h("div", {}, h("span", {}, l)))),
+        requireAck ? h("label", { class: "rl-check", for: "ack" }, ack, h("span", {}, t("I have read the plan and I decide"))) : null),
+      h("footer", {}, h("button", { type: "button", class: "rl-btn ghost", onclick: () => dlg.close("no") }, t("Go back")), ok));
     ack.addEventListener("change", () => { ok.disabled = !ack.checked; });
     ok.addEventListener("click", () => dlg.close("yes"));
     dlg.addEventListener("close", () => { const yes = dlg.returnValue === "yes"; dlg.remove(); resolve(yes); });
@@ -657,7 +668,7 @@ function summaryCard(c, v, ins) {
       c.required_approver ? stat(human(c.required_approver), c.approved_by ? "approved by " + personName(c.approved_by) : t("must approve"), "word") : null),
     coverGauge(coverFrom(v.events), t("days of cover when the case opened")),
     b ? h("div", { class: "briefing" },
-      h("div", { class: "row" }, h("span", { class: "badge " + (b.source === "agent" ? "ai" : "") }, h("span", { class: "row", style: "gap:4px" }, icon("spark"), b.source === "agent" ? t("AI briefing") : t("Standard summary"))),
+      h("div", { class: "row" }, h("span", { class: "rl-badge " + (b.source === "agent" ? "ai" : "neutral") }, h("span", { class: "row", style: "gap:4px" }, icon("spark"), b.source === "agent" ? t("AI briefing") : t("Standard summary"))),
         h("span", { class: "tiny muted" }, b.source === "agent" ? "Check it against the verified plan." : "AI was unavailable; this is the rules' own summary.")),
       h("h2", {}, pretty(hi ? b.headline_hi : b.headline_en)), h("p", { class: "body" }, pretty(hi ? b.body_hi : b.body_en))) : null);
 }
@@ -683,7 +694,7 @@ function planCard(p, ins) {
   const chosen = ins.plan_choice;
   return h("div", { class: "card" },
     h("div", { class: "card-head" }, h("h2", {}, `${t("Proposed plan")} · ${human(p.kind)}`),
-      h("span", { class: "badge " + (ok ? "ok" : "warn") }, ok ? "✓ independent check passed" : "✗ check failed")),
+      h("span", { class: "rl-badge " + (ok ? "ok" : "medium") }, ok ? "✓ independent check passed" : "✗ check failed")),
     h("table", {}, h("thead", {}, h("tr", {}, ["From", "Batch", "Units", "Expiry"].map((x, i) => h("th", { class: i === 2 ? "num" : "" }, x)))), h("tbody", {}, rows)),
     p.requires_verification.length ? h("div", { class: "notice warn" }, "Verify stock physically first at: " + p.requires_verification.map(fname).join(", ")) : null,
     h("h3", {}, t("Checks run by code")),
@@ -702,7 +713,7 @@ function optionCompare(pc) {
     h("table", { class: "opt" }, h("thead", {}, h("tr", {}, ["Option", "Units", "From", ""].map((x, i) => h("th", { class: i === 1 ? "num" : "" }, x)))),
       h("tbody", {}, pc.options.map((o) => h("tr", {}, h("td", { class: o.option_id === pc.option_id ? "pick" : "" }, o.option_id), h("td", { class: "num" }, String(o.units)),
         h("td", {}, (o.source_ids || []).map(fname).join(" + ")),
-        h("td", {}, o.rank === 1 ? h("span", { class: "badge tag" }, "rules' default") : null, o.option_id === pc.option_id ? h("span", { class: "badge ai tag" }, "AI chose") : null))))));
+        h("td", {}, o.rank === 1 ? h("span", { class: "rl-badge neutral tag" }, "rules' default") : null, o.option_id === pc.option_id ? h("span", { class: "rl-badge ai tag" }, "AI chose") : null))))));
 }
 
 // Everything the agents did, in order, with the evidence they cited. Always labelled as advisory.
@@ -711,21 +722,21 @@ function agentCard(ins, v) {
   if (!inv && !pc && !fb) return null;
   const steps = [];
   if (inv) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "1"),
-    h("div", { class: "who" }, h("span", { class: "badge ai" }, "Investigator"), `Why it happened: ${human(inv.root_cause)}`,
+    h("div", { class: "who" }, h("span", { class: "rl-badge ai" }, "Investigator"), `Why it happened: ${human(inv.root_cause)}`,
       h("span", { class: "row", style: "gap:6px" }, h("span", { class: "meter", title: "confidence" }, h("i", { style: `width:${pct(inv.confidence)}` })), h("span", { class: "tiny muted" }, pct(inv.confidence) + " confident"))),
     h("div", { class: "tiny muted" }, `${(inv.trace || []).length} tool calls`),
     h("p", { class: "small" }, pretty(inv.summary)), evidenceChips(inv.evidence, inv.trace),
     (inv.data_issues || []).length ? h("div", { class: "notice small" }, h("strong", {}, "Data issues the agent flagged: "), pretty((inv.data_issues || []).join(" "))) : null, traceList(inv.trace)));
   if (pc) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "2"),
-    h("div", { class: "who" }, h("span", { class: "badge ai" }, "Planner"), `Chose option ${pc.option_id}` + (pc.chosen_rank > 1 ? `, not the rules' default (${pc.rules_first_choice})` : ", the rules' default")),
+    h("div", { class: "who" }, h("span", { class: "rl-badge ai" }, "Planner"), `Chose option ${pc.option_id}` + (pc.chosen_rank > 1 ? `, not the rules' default (${pc.rules_first_choice})` : ", the rules' default")),
     h("p", { class: "small" }, pretty(pc.rationale)), (pc.concerns || []).map((x) => h("div", { class: "small" }, h("span", { class: "bad" }, "⚠ "), pretty(x))), evidenceChips(pc.evidence, inv && inv.trace)));
   if (br) steps.push(h("li", { class: "step done" }, h("span", { class: "pin ai" }, "3"),
-    h("div", { class: "who" }, h("span", { class: "badge " + (br.source === "agent" ? "ai" : "") }, "Communicator"), br.source === "agent" ? "Drafted the briefing in English and Hindi" : "AI unavailable: used the standard summary"),
+    h("div", { class: "who" }, h("span", { class: "rl-badge " + (br.source === "agent" ? "ai" : "neutral") }, "Communicator"), br.source === "agent" ? "Drafted the briefing in English and Hindi" : "AI unavailable: used the standard summary"),
     h("div", { class: "tiny muted" }, br.source === "agent" ? "Every number in the briefing was checked against the plan by code." : "")));
   if (fb) steps.push(h("div", { class: "notice warn small" }, `The ${fb.agent} step was skipped (${human(fb.reason)}). The deterministic rules were used instead, and this was recorded.`));
   const stage = h("div", { class: "replay", hidden: true, "aria-live": "polite" });
-  const btn = h("button", { class: "btn", onclick: () => replayRun(stage, inv && inv.trace, btn) }, "▶ " + t("Replay agent run"));
-  return h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, t("Agent activity")), h("div", { class: "row" }, inv && inv.trace && inv.trace.length ? btn : null, h("span", { class: "badge ai" }, "AI · advisory only"))),
+  const btn = h("button", { class: "rl-btn", onclick: () => replayRun(stage, inv && inv.trace, btn) }, "▶ " + t("Replay agent run"));
+  return h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, t("Agent activity")), h("div", { class: "row" }, inv && inv.trace && inv.trace.length ? btn : null, h("span", { class: "rl-badge ai" }, "AI · advisory only"))),
     stage, h("ol", { class: "run" }, steps));
 }
 
@@ -799,7 +810,7 @@ function actionsCard(c, v, guide, showPlan) {
   const summary = plan ? [`${plan.total_qty} units of ${mname(c.medicine_id)}`, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id), `Approver rule ${plan.approver_rule_id}: ${plan.approver_rule}`] : [];
   const receipt = v.my_actions.includes("confirm_receipt") ? receiptForm(plan, post) : null;
   const buttons = normal.map((a) => {
-    const b = h("button", { class: "btn " + (BTN[a] || "") }, actionLabel(a));
+    const b = h("button", { class: "rl-btn " + (BTN[a] || "") }, actionLabel(a));
     b.addEventListener("click", async () => {
       if (a === "approve" || a === "confirm_dispatch") { if (!(await confirmDecision({ title: actionLabel(a) + "?", lines: summary, confirmLabel: t("Confirm") }))) return; }
       post(a, a === "confirm_dispatch" && vehicle.value.trim() ? { vehicle: vehicle.value.trim() } : {}, b);
@@ -810,7 +821,7 @@ function actionsCard(c, v, guide, showPlan) {
     h("strong", {}, `${plan.total_qty} units of ${mname(c.medicine_id)}`),
     h("div", { class: "small muted" }, plan.lines.map((l) => fname(l.source_id)).join(" + ") + " → " + fname(c.recipient_id)),
     h("button", { class: "link", onclick: showPlan }, t("See the full plan") + " →")) : null;
-  return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "badge human" }, human(state.user.role))),
+  return h("div", { class: "card human decision" }, h("div", { class: "card-head" }, h("h2", {}, t("Your decision")), h("span", { class: "rl-badge human" }, human(state.user.role))),
     guide ? h("p", { class: "small" }, h("strong", {}, t("Guided demo") + ": "), guide.text) : null,
     glance,
     h("p", { class: "small muted" }, "Decisions are recorded under your name."),
@@ -822,7 +833,7 @@ function receiptForm(plan, post) {
   const inputs = lines.map((l) => ({ batch: h("input", { value: l.batch_no, "aria-label": "Batch" }), qty: h("input", { type: "number", min: "0", value: l.quantity, "aria-label": "Quantity received" }) }));
   return h("div", { class: "receipt" }, h("h3", {}, "Confirm what actually arrived"),
     inputs.map((i) => h("div", { class: "row", style: "margin-bottom:6px" }, i.batch, i.qty)),
-    h("button", { class: "btn primary", onclick: () => post("confirm_receipt", { lines: inputs.map((i) => ({ batch_no: i.batch.value, quantity: parseInt(i.qty.value || "0", 10) })) }) }, "Confirm receipt"));
+    h("button", { class: "rl-btn primary", onclick: () => post("confirm_receipt", { lines: inputs.map((i) => ({ batch_no: i.batch.value, quantity: parseInt(i.qty.value || "0", 10) })) }) }, "Confirm receipt"));
 }
 
 function describe(e) {
@@ -905,14 +916,14 @@ function renderChat(app, messages, cases) {
       current.map(message));
     thread.replaceChildren(
       h("header", { class: "chat-head" }, h("div", {}, h("h2", {}, title(id)), v ? chip(v.case.state, "state-" + v.case.state) : null),
-        h("button", { class: "btn", onclick: () => go("cases", id) }, t("View case") + " →")),
+        h("button", { class: "rl-btn", onclick: () => go("cases", id) }, t("View case") + " →")),
       body);
     body.scrollTop = body.scrollHeight;
   };
   list.append(...order.map((id) => {
     const all = threads.get(id), last = all.at(-1);
     return h("button", { "data-case": id, onclick: () => open(id) },
-      h("span", { class: "chat-title" }, title(id), needsReply(all) ? h("span", { class: "badge human" }, t("Reply needed")) : null),
+      h("span", { class: "chat-title" }, title(id), needsReply(all) ? h("span", { class: "rl-badge human" }, t("Reply needed")) : null),
       h("span", { class: "chat-snippet" }, text(last)));
   }));
   app.replaceChildren(head, h("div", { class: "card chat" }, list, thread));
@@ -941,7 +952,7 @@ function renderReport(app) {
   const f = h("select", { "aria-label": "Facility" }, choices.map((x) => h("option", { value: x.id }, fname(x.id))));
   const m = h("select", { "aria-label": "Medicine" }, Object.values(state.medicines).map((x) => h("option", { value: x.id }, `${x.name} ${x.strength}`)));
   const out = h("div", {});
-  const go_ = h("button", { class: "btn primary" }, t("Check and open case"));
+  const go_ = h("button", { class: "rl-btn primary" }, t("Check and open case"));
   go_.addEventListener("click", async () => {
     go_.disabled = true;
     const agentsOn = state.health && state.health.agents && state.health.agents.enabled;
@@ -970,7 +981,7 @@ function nextCard(c, v, guide) {
   const w = TERMINAL.includes(c.state) ? null : v.waiting_on;
   const body = w ? [
     h("div", { class: "card-head" }, h("h2", {}, t("Waiting on") + " " + whoIsWaitedOn(c, w)),
-      w.overdue ? h("span", { class: "badge warn" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "badge ok" }, "on time")),
+      w.overdue ? h("span", { class: "rl-badge medium" }, `${t("overdue")} · reminder ${w.level} of 3`) : h("span", { class: "rl-badge ok" }, "on time")),
     h("p", { class: "small" }, `Needed: ${w.what}.`),
     h("div", { class: "tiny muted" }, `Due ${when(w.due_at)}`),
     w.overdue ? h("div", { class: "notice warn small" }, "Reminders have gone out in Field Chat" + (w.level >= 2 ? " and the district officer has been alerted." : ".")
@@ -987,10 +998,10 @@ function nextCard(c, v, guide) {
 function reconCard(events) {
   const e = [...(events || [])].reverse().find((x) => x.action === "reconcile");
   if (!e) return null;
-  const p = e.payload, tone = p.status === "matched" ? "ok" : "warn";
+  const p = e.payload, tone = p.status === "matched" ? "ok" : "medium";
   const rows = (p.discrepancies || []).map((d) => h("tr", {}, h("td", { class: "mono" }, d.batch_no), h("td", {}, human(d.kind)),
     h("td", { class: "num" }, nf(d.planned)), h("td", { class: "num" }, nf(d.dispatched)), h("td", { class: "num" }, nf(d.received))));
-  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "badge " + tone }, human(p.status))),
+  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Reconciliation"), h("span", { class: "rl-badge " + tone }, human(p.status))),
     h("div", { class: "numbers" }, [["planned", p.planned_qty], ["sent", p.dispatched_qty], ["received", p.received_qty]].map(([l, x]) => h("div", {}, h("div", { class: "v" }, String(x)), h("div", { class: "l" }, l)))),
     rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Batch", "Difference", "Planned", "Sent", "Received"].map((x, i) => h("th", { class: i > 1 ? "num" : "" }, x)))), h("tbody", {}, rows)) : null,
     h("p", { class: "tiny muted" }, "Compares what people reported. It cannot see the shelf."));
@@ -1024,7 +1035,7 @@ async function guideInfo(c, v) {
 }
 const personName = (id) => { const p = (state.personas || []).find((x) => x.id === id); return p ? shortName(p.name) : id; };
 const switchButton = ({ who }) => (who && who.id !== state.user.id
-  ? h("button", { class: "btn primary block", onclick: () => switchTo(who.id) }, `Sign in as ${shortName(who.name)}`) : null);
+  ? h("button", { class: "rl-btn primary block", onclick: () => switchTo(who.id) }, `Sign in as ${shortName(who.name)}`) : null);
 
 // ---------------------------------------------------------------- the watchdog (officer's button)
 function watchdogCard() {
@@ -1037,8 +1048,8 @@ function watchdogCard() {
     } catch (e) { out.replaceChildren(err(e)); }
     btn.disabled = false;
   };
-  const btn = state.user.role === "district_officer" ? h("button", { class: "btn", onclick: (e) => run(e.currentTarget) }, t("Run watchdog now")) : null;
-  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Watchdog"), h("span", { class: "badge" }, "never decides")),
+  const btn = state.user.role === "district_officer" ? h("button", { class: "rl-btn", onclick: (e) => run(e.currentTarget) }, t("Run watchdog now")) : null;
+  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Watchdog"), h("span", { class: "rl-badge neutral" }, "never decides")),
     h("p", { class: "small" }, "Every waiting case has a named person and a deadline. When one passes, that person is reminded in Field Chat, then the district officer is alerted. It also re-checks approved plans against fresh stock. It never approves, dispatches or closes anything."),
     btn, out);
 }
@@ -1083,7 +1094,7 @@ async function renderReports(app) {
     h("td", {}, Object.entries(x.causes).map(([k, n]) => h("span", { class: "chip", style: "margin-right:4px" }, `${human(k)} ×${n}`))),
     h("td", { class: "num" }, String(x.rejections)), h("td", { class: "num" }, String(x.short_receipts)), h("td", { class: "num" }, nf(x.units_received))));
   app.replaceChildren(h("div", { class: "page-head" }, h("div", {}, h("h1", {}, t("Reports")), h("p", { class: "muted" }, "Where shortages keep coming back, and how the district handled them. Counts and medians of recorded events; nothing is estimated.")),
-    h("div", { class: "row" }, sel, h("button", { class: "btn", onclick: () => window.print() }, "Print"))),
+    h("div", { class: "row" }, sel, h("button", { class: "rl-btn", onclick: () => window.print() }, "Print"))),
     h("div", { class: "grid kpis" }, kpi(r.total, "cases opened"), kpi(r.resolved, "resolved", "ok"), kpi(r.live, "still open"), kpi(r.overdue_now, "overdue now", r.overdue_now ? "bad" : "ok"),
       kpi(hrs(r.median_hours_to_approval), "median time to approval"), kpi(hrs(r.median_hours_to_resolution), "median time to resolution"),
       kpi(r.rejections, "plans rejected"), kpi(r.short_receipts, "short deliveries"), kpi(r.transport_problems, "transport or stock problems"), kpi(r.reminders, "reminders sent")),

@@ -57,8 +57,8 @@ try {
   // 3. Walk the guide: do what it says until the case is closed
   for (let i = 0; i < 14; i++) {
     const body = await text();
-    if (/Resolved|Closed/.test(body) && /closed|Resolved/i.test(await page.locator(".badge, .state").allInnerTexts().then((a) => a.join(" ")))) break;
-    const mine = page.locator(".actions button, .card button.btn.primary").filter({ hasText: /Approve|Confirm|Mark|Acknowledge|I have|Received|Yes|Dispatch|Confirm receipt|Stock is|Confirm stock/i });
+    if (/Resolved|Closed/.test(body) && /closed|Resolved/i.test(await page.locator(".rl-badge, .state").allInnerTexts().then((a) => a.join(" ")))) break;
+    const mine = page.locator(".actions button, .card button.rl-btn.primary").filter({ hasText: /Approve|Confirm|Mark|Acknowledge|I have|Received|Yes|Dispatch|Confirm receipt|Stock is|Confirm stock/i });
     if (await mine.count()) {
       const label = (await mine.first().innerText()).trim();
       // Remember the button: the console re-renders after an action, and clicking the stale one
