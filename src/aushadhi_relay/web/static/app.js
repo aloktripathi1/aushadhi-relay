@@ -149,6 +149,28 @@ const I18N = {
     "units a day": "इकाइयाँ प्रतिदिन",
     "you": "आप",
     "Show details": "विवरण दिखाएँ",
+    "Cases by stage": "चरण के अनुसार मामले",
+    "District map": "ज़िले का नक्शा",
+    "Every waiting case has a named person and a deadline. When one passes, that person is reminded in Field Chat, then the district officer is alerted. It also re-checks approved plans against fresh stock. It never approves, dispatches or closes anything.": "हर प्रतीक्षारत मामले में एक नामित व्यक्ति और समय सीमा होती है। समय सीमा बीतने पर उस व्यक्ति को फ़ील्ड चैट में याद दिलाया जाता है, फिर ज़िला अधिकारी को सूचित किया जाता है। यह स्वीकृत योजनाओं को ताज़ा स्टॉक से भी दोबारा जाँचता है। यह कभी स्वीकृत, रवाना या बंद नहीं करता।",
+    "How a decision is made": "निर्णय कैसे होता है",
+    "Live cases by urgency": "तात्कालिकता के अनुसार सक्रिय मामले",
+    "Lowest days of cover": "सबसे कम स्टॉक के दिन",
+    "Needs you now": "अभी आपकी ज़रूरत",
+    "No cases yet.": "अभी कोई मामला नहीं।",
+    "Open and decide": "खोलें और निर्णय लें",
+    "Select a pulsing facility to open its case": "मामला खोलने के लिए चमकती सुविधा चुनें",
+    "Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing. If an agent fails, the rules take over and it is logged.": "तीन एजेंट सीमित दायरे में काम करते हैं: जाँचकर्ता रिकॉर्ड और फ़ील्ड नोट पढ़ता है, योजनाकार नियमों से जाँचे विकल्पों में से चुनता है, और संचारक द्विभाषी सारांश लिखता है। कोई एजेंट विफल हो तो नियम काम सँभालते हैं और यह दर्ज होता है।",
+    "Watchdog": "निगरानी",
+    "What needs a person, and what the AI has been doing.": "किसे व्यक्ति की ज़रूरत है, और AI क्या करता रहा है।",
+    "decision": "निर्णय",
+    "decisions": "निर्णय",
+    "never decides": "कभी निर्णय नहीं लेता",
+    "replayed": "दोबारा चलाए गए",
+    "Idle": "निष्क्रिय",
+    "Waiting": "प्रतीक्षा में",
+    "Investigates and chooses among verified options.": "जाँच करता है और जाँचे हुए विकल्पों में से चुनता है।",
+    "Quantities, expiry, eligibility and approver.": "मात्रा, एक्सपायरी, पात्रता और स्वीकृतिकर्ता।",
+    "Agents cannot approve, dispatch or close.": "एजेंट स्वीकृत, रवाना या बंद नहीं कर सकते।",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
     "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
@@ -525,35 +547,75 @@ async function renderOverview(app, inbox) {
   renderCrumb([t("Overview")]);
   app.replaceChildren(skeleton(4));
   const [st, all] = await Promise.all([api("/stats"), api("/cases")]);
-  const live = {};
-  for (const v of all) if (!["resolved", "closed_unresolved", "closed_not_a_shortage"].includes(v.case.state) && v.case.urgency) live[v.case.recipient_id] = v.case.urgency;
-  const kpi = (v, l, cls = "", ic = "chart") => h("div", { class: "card kpi" }, h("span", { class: "kpi-ic " + cls }, icon(ic)), h("div", { class: "v " + cls }, String(v)), h("div", { class: "l" }, l));
+  const live = {}, isLive = (v) => !TERMINAL.includes(v.case.state);
+  for (const v of all) if (isLive(v) && v.case.urgency) live[v.case.recipient_id] = v.case.urgency;
+  const liveCases = triageSort(all.filter(isLive)), late = all.filter(isLate).length, now = dataNow(all);
+  const tile = (value, label, note, tone = "", noteIcon = null) => h("div", { class: "rl-stat " + tone }, h("div", { class: "v" }, value), h("div", { class: "l" }, label),
+    note ? h("div", { class: "d" }, noteIcon ? icon(noteIcon, 14) : null, note) : null);
+  const lowest = h("div", { class: "v" }, "…"), lowestNote = h("div", { class: "d" });
+  const lowestTile = h("div", { class: "rl-stat" }, lowest, h("div", { class: "l" }, t("Lowest days of cover")), lowestNote);
+  Promise.all(liveCases.slice(0, 15).map((v) => getCover(v).then((cv) => (cv ? { v, cv } : null)))).then((rows) => {
+    const best = rows.filter(Boolean).sort((x, y) => x.cv.days - y.cv.days)[0];
+    lowest.textContent = best ? best.cv.days.toFixed(1) : "—";
+    if (best) { lowestTile.classList.toggle("alert", best.cv.days < 3); lowestNote.replaceChildren(best.cv.days < 3 ? icon("alert", 14) : "", fname(best.v.case.recipient_id)); }
+  });
+  const needs = triageSort(inbox).slice(0, 5);
+  const band = inbox.length ? h("section", { class: "rl-needs", "aria-label": t("Needs you now") },
+    h("div", { class: "rl-panel-head" }, h("h2", {}, t("Needs you now")), h("span", { class: "rl-badge human" }, icon("user", 13), `${inbox.length} ${t(inbox.length === 1 ? "decision" : "decisions")}`)),
+    needs.map((v) => h("div", { class: "rl-need" },
+      h("span", { class: "rl-row rl-wrap" }, v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, overdueChip(v)),
+      h("b", { class: "rl-need-name" }, mname(v.case.medicine_id) + " · " + fname(v.case.recipient_id)),
+      h("span", { class: "rl-muted rl-sm" }, slaText(v, now)),
+      h("button", { type: "button", class: "rl-btn approve sm", onclick: () => go("overview", v.case.case_id) }, t("Open and decide")))),
+    inbox.length > needs.length ? h("button", { type: "button", class: "rl-btn ghost sm", onclick: () => go("inbox") }, `${t("All")} ${inbox.length} →`) : null) : null;
   const maxU = Math.max(1, ...Object.values(st.live_by_urgency));
-  const bars = ["critical", "high", "medium", "low"].map((u) => h("div", { class: "bar" }, h("span", {}, human(u)),
-    h("div", { class: "track" }, h("div", { class: "fill " + u, style: `width:${((st.live_by_urgency[u] || 0) / maxU) * 100}%` })), h("span", { class: "num" }, String(st.live_by_urgency[u] || 0))));
-  const agents = state.health && state.health.agents;
+  const bars = URGENCY.map((u) => h("div", { class: "rl-bar" }, badge(u, human(u)),
+    h("div", { class: "rl-bar-track", role: "img", "aria-label": `${human(u)}: ${st.live_by_urgency[u] || 0}` }, h("div", { class: "rl-bar-fill " + u, style: `width:${((st.live_by_urgency[u] || 0) / maxU) * 100}%` })),
+    h("b", { class: "num" }, String(st.live_by_urgency[u] || 0))));
+  const wd = watchdogParts();
+  const steps = [["ai", "done", "AI proposes", "Investigates and chooses among verified options."], ["code", "done", "Code verifies", "Quantities, expiry, eligibility and approver."],
+    ["human", inbox.length ? "now" : "pending", "A person approves", "Agents cannot approve, dispatch or close."]];
+  const STATE = { done: "Done", now: "Waiting", pending: "Idle" }, ICONS = { ai: "spark", code: "check", human: "user" };
   app.replaceChildren(
-    pageHead(t("District overview"), "What needs a person, and what the AI has been doing."),
-    h("div", { class: "grid kpis" },
-      kpi(inbox.length, t("waiting for you"), inbox.length ? "bad" : "ok", "inbox"), kpi(st.live, t("live cases"), "", "list"), kpi(all.filter((v) => v.waiting_on && v.waiting_on.overdue).length, t("overdue"), all.some((v) => v.waiting_on && v.waiting_on.overdue) ? "bad" : "ok", "shield"),
-      kpi(st.ai.calls, t("AI calls") + (st.ai.replayed ? ` (${st.ai.replayed} replayed)` : ""), "", "spark"), kpi(usd(st.ai.cost_usd), "AI spend", "", "chart")),
-    h("div", { class: "layout", style: "margin-top:16px" },
-      h("div", {}, h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "District map"), h("span", { class: "tiny muted" }, "pulsing = live shortage; click to open")),
-        districtMap({ live, onPick: (fid) => { const hit = all.find((v) => v.case.recipient_id === fid && v.case.urgency); if (hit) go("cases", hit.case.case_id); } })),
-        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Live cases by urgency")), h("div", { class: "bars" }, bars))),
-      h("div", {}, h("div", { class: "card ai" }, h("div", { class: "card-head" }, h("h2", {}, "AI agents"), h("span", { class: "rl-badge ai" }, agents && agents.enabled ? "on" : "off")),
-        h("p", { class: "small" }, "Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing."),
-        h("div", { class: "safety" }, safetyChecks())),
-        watchdogCard(),
-        h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Cases by stage")),
-          Object.keys(st.by_state).length ? h("div", { class: "row" }, Object.entries(st.by_state).map(([k, v]) => h("span", { class: "chip state-" + k }, `${human(k)} · ${v}`))) : h("p", { class: "muted small" }, "No cases yet.")))));
+    pageHead(t("District overview"), t("What needs a person, and what the AI has been doing."), ...(wd.btn ? [wd.btn] : [])),
+    ...(band ? [band] : []),
+    h("div", { class: "rl-tiles" },
+      tile(String(inbox.length), t("waiting for you"), late ? `${late} ${t("overdue")}` : "", inbox.length ? "alert" : "good", late ? "alert" : null),
+      tile(String(st.live), t("live cases")),
+      lowestTile,
+      tile(String(st.ai.calls || 0), t("AI calls"), `${st.ai.replayed || 0} ${t("replayed")} · ${usd(st.ai.cost_usd || 0)}`)),
+    h("div", { class: "rl-split" },
+      h("div", { class: "rl-stack" },
+        h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("District map")), h("span", { class: "rl-sm rl-muted" }, t("Select a pulsing facility to open its case"))),
+          districtMap({ live, onPick: (fid) => { const hit = all.find((v) => v.case.recipient_id === fid && v.case.urgency); if (hit) go("cases", hit.case.case_id); } })),
+        wd.card),
+      h("div", { class: "rl-stack" },
+        h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Live cases by urgency"))), h("div", { class: "rl-bars" }, bars)),
+        h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("How a decision is made"))),
+          h("ol", { class: "rl-prov", "aria-label": t("How a decision is made") }, steps.map(([actor, stt, title, detail]) => h("li", { class: `${actor} ${stt}` },
+            h("span", { class: "dot" }, icon(stt === "done" && actor === "human" ? "check" : ICONS[actor], 16)),
+            h("div", {}, h("div", { class: "rl-row rl-spread" }, h("span", { class: "who" }, t(title)), h("span", { class: "state" }, t(STATE[stt]))), h("div", { class: "rl-muted rl-sm" }, t(detail)))))),
+          h("p", { class: "rl-sm rl-muted" }, t("Three agents work inside a bounded loop: an investigator reads the records and field notes, a planner chooses among options the rules already verified, and a communicator drafts a bilingual briefing. If an agent fails, the rules take over and it is logged."))),
+        h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Cases by stage"))),
+          Object.keys(st.by_state).length ? h("div", { class: "rl-row rl-wrap" }, Object.entries(st.by_state).map(([k, v]) => h("span", { class: "rl-badge " + (STATE_TONE[k] || "neutral") }, `${human(k)} · ${v}`)))
+            : h("p", { class: "rl-muted rl-sm" }, t("No cases yet."))))));
 }
-
-function safetyChecks() {
-  return ["Agents cannot approve, dispatch or close a case.", "Quantities and eligibility come from code, never the AI.", "Every AI claim must cite a record it actually read.", "If an agent fails, the rules take over and it is logged."]
-    .map((x) => h("div", { class: "check yes" }, h("span", { class: "g" }, "✓"), h("span", {}, x)));
+// The sweep that reminds late people and re-checks approved plans. The button is the officer's; the panel explains and reports.
+function watchdogParts() {
+  const out = h("div", { "aria-live": "polite" });
+  const run = async (btn) => {
+    btn.disabled = true;
+    try {
+      const r = await api("/sweep", { method: "POST" });
+      out.replaceChildren(h("div", { class: "notice small" }, `Checked ${r.checked} live case(s): ${r.reminded.length} reminder(s), ${r.invalidated.length} plan(s) re-checked and sent back, ${r.reopened.length} reopened, ${r.errors.length} error(s).`));
+    } catch (e) { out.replaceChildren(err(e)); }
+    btn.disabled = false;
+  };
+  const btn = state.user.role === "district_officer" ? h("button", { type: "button", class: "rl-btn", onclick: (e) => run(e.currentTarget) }, icon("spark", 16), t("Run watchdog now")) : null;
+  const card = h("div", { class: "rl-panel" }, h("div", { class: "rl-panel-head" }, h("h2", {}, t("Watchdog")), h("span", { class: "rl-badge neutral" }, t("never decides"))),
+    h("p", { class: "rl-sm" }, t("Every waiting case has a named person and a deadline. When one passes, that person is reminded in Field Chat, then the district officer is alerted. It also re-checks approved plans against fresh stock. It never approves, dispatches or closes anything.")), out);
+  return { btn, card };
 }
-
 // ---------------------------------------------------------------- case list and board
 const TERMINAL = ["resolved", "closed_unresolved", "closed_not_a_shortage"];
 // The board follows who has to act next. Each column is a state a person can be waiting in.
@@ -599,23 +661,29 @@ function miniGauge(cv) {
     h("div", { class: "rl-gauge-bar", style: `--z1:${(3 / cv.target) * 100}%;--z2:${(4 / cv.target) * 100}%`, role: "img", "aria-label": `${cv.days.toFixed(1)} ${t("days of cover left")}, ${t("target")} ${cv.target}` },
       h("i"), h("i"), h("i"), h("div", { class: "rl-gauge-fill", style: `width:${pct}%` }), h("div", { class: "rl-gauge-pin", style: `left:${pct}%` })));
 }
+// One cached, rate-limited read of a case's opening cover figure; the table and the overview tile both use it.
+function getCover(v) {
+  const c = v.case, key = c.case_id + ":" + c.updated_at;
+  if (coverCache.has(key)) return Promise.resolve(coverCache.get(key));
+  return new Promise((resolve) => { coverQueue.push({ key, id: c.case_id, resolve }); setTimeout(pumpCovers, 0); });
+}
+function pumpCovers() {
+  while (coverActive < 4 && coverQueue.length) {
+    const job = coverQueue.shift();
+    if (coverCache.has(job.key)) { job.resolve(coverCache.get(job.key)); continue; }
+    if (job.skip && job.skip()) { job.resolve(null); continue; }
+    coverActive++;
+    api("/cases/" + job.id).then((full) => { const cv = coverFrom(full.events); coverCache.set(job.key, cv); job.resolve(cv); }, () => job.resolve(null))
+      .finally(() => { coverActive--; pumpCovers(); });
+  }
+}
 function loadCover(v, slot) {
   const c = v.case, key = c.case_id + ":" + c.updated_at;
   const paint = (cv) => slot.replaceChildren(cv ? miniGauge(cv) : h("span", { class: "rl-muted" }, "—"));
   if (coverCache.has(key)) { paint(coverCache.get(key)); return; }
   slot.replaceChildren(h("span", { class: "rl-muted rl-sm" }, "…"));
-  coverQueue.push({ key, id: c.case_id, slot, paint });
-  setTimeout(pumpCovers, 0);   // after the rows are in the page, so rows that were left are skipped
-}
-function pumpCovers() {
-  while (coverActive < 4 && coverQueue.length) {
-    const job = coverQueue.shift();
-    if (coverCache.has(job.key)) { job.paint(coverCache.get(job.key)); continue; }
-    if (!job.slot.isConnected) continue;
-    coverActive++;
-    api("/cases/" + job.id).then((full) => { const cv = coverFrom(full.events); coverCache.set(job.key, cv); job.paint(cv); }, () => job.paint(null))
-      .finally(() => { coverActive--; pumpCovers(); });
-  }
+  coverQueue.push({ key, id: c.case_id, resolve: paint, skip: () => !slot.isConnected });   // rows that were left are skipped
+  setTimeout(pumpCovers, 0);                                                                 // after the rows are in the page
 }
 
 function waitingOn(v) {
@@ -665,7 +733,7 @@ function renderTriagePage(app, { title, sub, items, empty, extra = [] }) {
   const body = h("div", { class: "rl-stack" });
   const draw = () => {
     const shown = items.filter(FILTERS[state.filter] || FILTERS.all);
-    body.replaceChildren(...(shown.length ? [triageTable(shown, title), agentsPanel()]
+    body.replaceChildren(...(shown.length ? [triageTable(shown, title), agentsPanel()].filter(Boolean)
       : [items.length ? h("div", { class: "rl-panel rl-muted" }, t("No cases match this filter.")) : emptyState("✓", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
   };
   draw();
@@ -1227,21 +1295,6 @@ const switchButton = ({ who }) => (who && who.id !== state.user.id
   ? h("button", { class: "rl-btn primary block", onclick: () => switchTo(who.id) }, `Sign in as ${shortName(who.name)}`) : null);
 
 // ---------------------------------------------------------------- the watchdog (officer's button)
-function watchdogCard() {
-  const out = h("div", { "aria-live": "polite" });
-  const run = async (btn) => {
-    btn.disabled = true;
-    try {
-      const r = await api("/sweep", { method: "POST" });
-      out.replaceChildren(h("div", { class: "notice small" }, `Checked ${r.checked} live case(s): ${r.reminded.length} reminder(s), ${r.invalidated.length} plan(s) re-checked and sent back, ${r.reopened.length} reopened, ${r.errors.length} error(s).`));
-    } catch (e) { out.replaceChildren(err(e)); }
-    btn.disabled = false;
-  };
-  const btn = state.user.role === "district_officer" ? h("button", { class: "rl-btn", onclick: (e) => run(e.currentTarget) }, t("Run watchdog now")) : null;
-  return h("div", { class: "card" }, h("div", { class: "card-head" }, h("h2", {}, "Watchdog"), h("span", { class: "rl-badge neutral" }, "never decides")),
-    h("p", { class: "small" }, "Every waiting case has a named person and a deadline. When one passes, that person is reminded in Field Chat, then the district officer is alerted. It also re-checks approved plans against fresh stock. It never approves, dispatches or closes anything."),
-    btn, out);
-}
 
 // ---------------------------------------------------------------- availability across facilities (FR-RPT-03)
 const STATUS_CHIP = { out: "critical", critical: "critical", high: "high", medium: "medium", ok: "state-resolved", no_data: "" };
