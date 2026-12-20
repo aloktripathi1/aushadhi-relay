@@ -654,3 +654,50 @@ dialog.rl-dialog::backdrop { background: rgba(8, 14, 13, .55); }
 .rl-sum > div:first-child { border-top: 0; }
 .rl-check { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-2); align-items: start; cursor: pointer; margin: 0; color: var(--ink); font-size: 14px; font-weight: 500; }
 .rl-check input { width: 20px; height: 20px; margin: 1px 0 0; }
+
+/* Relay design (D-063): page head, triage table, cover gauge */
+.rl-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin: 0; }
+.rl-page-head h1 { font-family: var(--font-serif); font-size: 34px; line-height: 40px; font-weight: 500; letter-spacing: -.02em; margin: 0; color: var(--ink); }
+.rl-page-head p { margin: var(--space-1) 0 0; max-width: 68ch; }
+.rl-stack { display: flex; flex-direction: column; gap: var(--space-5); }
+.rl-wrap { flex-wrap: wrap; }
+.rl-spread { justify-content: space-between; }
+.rl-agents { flex-direction: row; align-items: center; gap: var(--space-4); }
+
+.rl-gauge { display: flex; flex-direction: column; gap: var(--space-2); }
+.rl-gauge-bar { position: relative; height: 8px; border-radius: var(--radius-pill); background: var(--surface-sunken); overflow: visible; display: grid; grid-template-columns: var(--z1) var(--z2) 1fr; }
+.rl-gauge-bar i { display: block; height: 100%; }
+.rl-gauge-bar i:nth-child(1) { background: var(--danger-tint); border-radius: 999px 0 0 999px; }
+.rl-gauge-bar i:nth-child(2) { background: var(--warn-tint); }
+.rl-gauge-bar i:nth-child(3) { background: var(--ok-tint); border-radius: 0 999px 999px 0; }
+.rl-gauge-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--radius-pill); background: var(--danger); opacity: .9; }
+.rl-gauge.medium .rl-gauge-fill { background: var(--warn); } .rl-gauge.ok .rl-gauge-fill { background: var(--ok); }
+.rl-gauge-pin { position: absolute; top: -5px; width: 4px; height: 18px; border-radius: 2px; background: var(--ink); transform: translateX(-2px); box-shadow: 0 0 0 2px var(--surface); }
+.rl-gauge.mini { gap: 4px; }
+.rl-gauge.mini .rl-gauge-bar { height: 6px; }
+.rl-gauge.mini .rl-gauge-pin { height: 14px; top: -4px; }
+
+.rl-table { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-1); }
+.rl-trow { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 124px minmax(200px, 1.6fr) minmax(150px, 1fr) 64px 150px 104px; gap: var(--space-4); align-items: center; padding: var(--space-4) var(--space-5); border-top: 1px solid var(--line); background: var(--surface); width: 100%; cursor: pointer; }
+.rl-trow:first-child { border-top: 0; }
+.rl-trow:hover { background: var(--surface-page); }
+.rl-trow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.rl-trow.head { background: var(--surface-page); cursor: default; padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.rl-trow.head:hover { background: var(--surface-page); }
+.rl-trow .t1 { font-weight: 600; }
+.rl-trow .num { font-weight: 650; text-align: right; }
+.rl-trow .rl-urg { flex-direction: column; align-items: flex-start; flex-wrap: wrap; }
+.rl-trow .rl-mark-cell { display: flex; justify-content: flex-start; }
+.rl-sla { font-size: 13px; display: flex; flex-direction: column; }
+.rl-sla b.late { color: var(--danger); }
+@media (max-width: 1100px) { .rl-trow { grid-template-columns: 124px minmax(0, 1fr) 150px 104px; } .rl-trow .hide-md { display: none; } }
+@media (max-width: 860px) {
+  .rl-trow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "med mark" "urg mark"; gap: var(--space-2) var(--space-3); padding: var(--space-4); }
+  .rl-trow .hide-sm { display: none; }
+  .rl-trow.head { display: none; }
+  .rl-trow > .rl-urg { grid-area: urg; flex-direction: row; }
+  .rl-trow > .rl-cell-med { grid-area: med; }
+  .rl-trow > .rl-mark-cell { grid-area: mark; }
+  .rl-agents { flex-direction: column; align-items: flex-start; }
+  .rl-page-head h1 { font-size: 28px; line-height: 34px; }
+}

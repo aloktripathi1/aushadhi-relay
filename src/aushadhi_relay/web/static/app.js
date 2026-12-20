@@ -4,7 +4,7 @@ const $ = (s) => document.querySelector(s);
 const state = {
   token: sessionStorage.getItem("token"), user: null, lang: localStorage.getItem("lang") || "en",
   tab: "inbox", caseId: null, facilities: {}, medicines: {}, timer: null, health: null,
-  view: localStorage.getItem("view") || "list", casesCache: [],
+  view: localStorage.getItem("view") || "list", filter: "all", casesCache: [],
   caseTab: "summary", sig: "", chatCase: null,
 };
 
@@ -68,6 +68,10 @@ const I18N = {
     "Nothing moves until a named person approves. Agents cannot approve, dispatch or close.": "जब तक कोई नामित व्यक्ति स्वीकृत नहीं करता, कुछ नहीं चलता। एजेंट स्वीकृत, रवाना या बंद नहीं कर सकते।",
     "Sign-in is not configured.": "साइन-इन कॉन्फ़िगर नहीं है।",
     "Final step": "अंतिम चरण", "Go back": "वापस जाएँ", "The AI proposed this and code checked it. The decision, and the record of who made it, is yours.": "AI ने यह सुझाया और कोड ने जाँचा। निर्णय, और किसने लिया इसका रिकॉर्ड, आपका है।",
+    "Urgency": "तात्कालिकता", "Medicine and place": "दवा और स्थान", "Days of cover": "स्टॉक के दिन", "Need": "ज़रूरत", "Your turn": "आपकी बारी", "Overdue": "देरी से", "All": "सभी",
+    "days": "दिन", "of": "में से", "min": "मिनट", "h": "घंटे", "d": "दिन", "due in {n}": "{n} में देय", "{n} past deadline": "समय सीमा से {n} देरी", "target": "लक्ष्य", "days of cover left": "दिन का स्टॉक शेष",
+    "case needs your decision.": "मामले को आपके निर्णय की ज़रूरत है।", "cases need your decision.": "मामलों को आपके निर्णय की ज़रूरत है।", "Sorted by urgency, then deadline.": "तात्कालिकता, फिर समय सीमा के अनुसार क्रमबद्ध।",
+    "case": "मामला", "cases": "मामले", "Filter cases": "मामले छाँटें", "View": "दृश्य", "No cases match this filter.": "इस छनन से कोई मामला नहीं मिला।", "You are all caught up.": "सब कुछ निपट चुका है।",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
     "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
@@ -208,7 +212,7 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
 // ---------------------------------------------------------------- shell
 const initials = (name) => String(name || "?").split(/[,(]/)[0].trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 const shortName = (name) => String(name || "").split(/[,(]/)[0].trim();
-const pageHead = (title, sub, ...actions) => h("div", { class: "page-head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "muted" }, sub) : null), ...actions);
+const pageHead = (title, sub, ...actions) => h("div", { class: "rl-page-head" }, h("div", {}, h("h1", {}, title), sub ? h("p", { class: "rl-muted" }, sub) : null), ...actions);
 function renderWho() {
   const w = $("#who");
   w.replaceChildren();
@@ -317,11 +321,12 @@ async function render({ quiet = false } = {}) {
       for (const m of await api("/medicines")) state.medicines[m.id] = m;
     }
     renderWho();
+    if (state.personas === undefined && state.health && state.health.demo_mode) state.personas = await api("/auth/personas").catch(() => null);
     const [inbox, chat] = await Promise.all([api("/inbox"), api("/chat")]);
     renderTabs({ inbox: inbox.length || 0, chat: chat.filter((m) => m.status === "open").length || 0 });
     if (state.caseId) await renderCase(app, state.caseId);
     else if (state.tab === "overview") await renderOverview(app, inbox);
-    else if (state.tab === "inbox") { renderCrumb([t("Inbox")]); renderCaseList(app, t("Waiting for you"), inbox, t("Nothing needs your action right now."), true); }
+    else if (state.tab === "inbox") { renderCrumb([t("Inbox")]); renderInbox(app, inbox); }
     else if (state.tab === "cases") { renderCrumb([t("All cases")]); await renderAllCases(app); }
     else if (state.tab === "availability") { renderCrumb([t("Availability")]); await renderAvailability(app); }
     else if (state.tab === "reports") { renderCrumb([t("Reports")]); await renderReports(app); }
@@ -479,51 +484,151 @@ const BOARD = [["Verify", ["needs_verification"], "human"], ["Approve", ["awaiti
   ["Move stock", ["approved", "dispatched", "in_transit", "received", "reconciled"], "ai"], ["Escalated", ["escalated"], "warn"]];
 const overdueChip = (v) => (v.waiting_on && v.waiting_on.overdue ? h("span", { title: "past its deadline; reminders have gone out" }, badge("overdue", t("overdue"))) : null);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-function caseRow(v, waiting) {
-  const c = v.case;
-  return h("button", { class: "case-item " + (c.urgency || ""), onclick: () => go(state.tab, c.case_id) },
-    h("span", { class: "urg", "aria-hidden": "true" }, mname(c.medicine_id).slice(0, 2)),
-    h("span", { class: "case-main" },
-      h("strong", {}, mname(c.medicine_id) + " · " + fname(c.recipient_id)),
-      h("span", { class: "small muted" }, [c.need_qty ? `Needs ${c.need_qty} units` : null, `opened ${day(c.opened_at)}`].filter(Boolean).join(" · ")),
-      v.my_actions.length ? h("span", { class: "small" }, h("span", { class: "rl-badge human" }, waiting ? "waiting on you" : "you can act"), " ", v.my_actions.map(actionLabel).join(", ")) : null),
-    h("span", { class: "case-side" }, overdueChip(v), c.urgency ? chip(c.urgency, c.urgency) : null, chip(c.state, "state-" + c.state)),
-    h("span", { class: "chev", "aria-hidden": "true" }, "›"));
-}
 const emptyState = (mark, text, ...actions) => h("div", { class: "card empty" }, h("div", { class: "big", "aria-hidden": "true" }, mark), h("p", {}, text), actions.length ? h("div", { class: "row center" }, actions) : null);
 const reportButton = () => h("button", { class: "rl-btn primary", onclick: () => go("report") }, t("Report a shortage"));
-function hero(title, count) {
-  return h("div", { class: "hero" },
-    h("div", {}, h("div", { class: "eyebrow" }, `${t("Welcome back")}, ${shortName(state.user.name)}`), h("h1", {}, title),
-      h("p", {}, count ? `${plural(count, "case")} ${count === 1 ? "needs" : "need"} a decision or an action from you.` : "You are all caught up.")),
-    h("div", { class: "row" }, h("button", { class: "rl-btn", onclick: () => go("overview") }, icon("map"), t("District overview")),
-      h("button", { class: "rl-btn primary", onclick: () => go("report") }, icon("plus"), t("Report a shortage"))));
+// ---------------------------------------------------------------- triage table (Inbox and All cases)
+const URG_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
+const isMine = (v) => v.my_actions.length > 0;
+const isLate = (v) => !!(v.waiting_on && v.waiting_on.overdue);
+const dueMs = (v) => (v.waiting_on && v.waiting_on.due_at ? Date.parse(v.waiting_on.due_at) : Infinity);
+// Most urgent first, then the nearest deadline; finished cases go last.
+const triageSort = (items) => [...items].sort((a, b) => (TERMINAL.includes(a.case.state) - TERMINAL.includes(b.case.state))
+  || ((URG_RANK[a.case.urgency] ?? 9) - (URG_RANK[b.case.urgency] ?? 9)) || (dueMs(a) - dueMs(b)) || String(a.case.opened_at).localeCompare(String(b.case.opened_at)));
+
+// In demo mode the server runs a fixed simulated clock the browser does not share, so deadlines are measured against the newest data.
+function dataNow(items) {
+  const newest = Math.max(0, ...items.map((v) => Date.parse(v.case.updated_at) || 0));
+  return state.health && state.health.demo_mode && newest && Math.abs(Date.now() - newest) > 30 * 864e5 ? newest : Date.now();
 }
-function renderCaseList(app, title, items, empty, waiting = false) {
-  app.replaceChildren(hero(title, items.length),
-    ...(items.length ? items.map((v) => caseRow(v, waiting))
-      : [emptyState("✓", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
+function slaText(v, now) {
+  const w = v.waiting_on;
+  if (!w || !w.due_at) return "";
+  const ms = Date.parse(w.due_at) - now, m = Math.abs(ms) / 6e4;
+  if (w.overdue && ms >= 0) return human(t("overdue"));
+  const span = m < 90 ? `${Math.max(1, Math.round(m))} ${t("min")}` : m < 2880 ? `${Math.round(m / 60)} ${t("h")}` : `${Math.round(m / 1440)} ${t("d")}`;
+  return t(ms < 0 ? "{n} past deadline" : "due in {n}").replace("{n}", span);
+}
+
+const coverCache = new Map();   // "case_id:updated_at" -> {days,target,perDay} | null
+const coverQueue = [];
+let coverActive = 0;
+function miniGauge(cv) {
+  const lvl = cv.days < 3 ? "critical" : cv.days < 7 ? "medium" : "ok", pct = Math.max(2, Math.min(100, (cv.days / cv.target) * 100));
+  return h("div", { class: "rl-gauge mini " + lvl },
+    h("div", { class: "rl-row rl-spread" }, h("b", {}, `${cv.days.toFixed(1)} ${t("days")}`), h("span", { class: "rl-muted rl-sm" }, `${t("of")} ${cv.target}`)),
+    h("div", { class: "rl-gauge-bar", style: `--z1:${(3 / cv.target) * 100}%;--z2:${(4 / cv.target) * 100}%`, role: "img", "aria-label": `${cv.days.toFixed(1)} ${t("days of cover left")}, ${t("target")} ${cv.target}` },
+      h("i"), h("i"), h("i"), h("div", { class: "rl-gauge-fill", style: `width:${pct}%` }), h("div", { class: "rl-gauge-pin", style: `left:${pct}%` })));
+}
+function loadCover(v, slot) {
+  const c = v.case, key = c.case_id + ":" + c.updated_at;
+  const paint = (cv) => slot.replaceChildren(cv ? miniGauge(cv) : h("span", { class: "rl-muted" }, "—"));
+  if (coverCache.has(key)) { paint(coverCache.get(key)); return; }
+  slot.replaceChildren(h("span", { class: "rl-muted rl-sm" }, "…"));
+  coverQueue.push({ key, id: c.case_id, slot, paint });
+  setTimeout(pumpCovers, 0);   // after the rows are in the page, so rows that were left are skipped
+}
+function pumpCovers() {
+  while (coverActive < 4 && coverQueue.length) {
+    const job = coverQueue.shift();
+    if (coverCache.has(job.key)) { job.paint(coverCache.get(job.key)); continue; }
+    if (!job.slot.isConnected) continue;
+    coverActive++;
+    api("/cases/" + job.id).then((full) => { const cv = coverFrom(full.events); coverCache.set(job.key, cv); job.paint(cv); }, () => job.paint(null))
+      .finally(() => { coverActive--; pumpCovers(); });
+  }
+}
+
+function waitingOn(v) {
+  const w = v.waiting_on;
+  if (!w) return null;
+  const who = personaFor(v.case, w);
+  return who ? shortName(who.name) : human(w.role);
+}
+function triageTable(items, label) {
+  const now = dataNow(items);
+  const cols = [["Urgency", ""], ["Medicine and place", ""], ["Days of cover", "hide-sm"], ["Need", "hide-md hide-sm"], ["Waiting on", "hide-sm"], ["", ""]];
+  const head = h("div", { class: "rl-trow head", "aria-hidden": "true" }, cols.map(([c, cls], i) => h("span", { class: "rl-label " + cls, style: i === 3 ? "text-align:right" : null }, c ? t(c) : "")));
+  const rows = triageSort(items).map((v) => {
+    const c = v.case, w = v.waiting_on, mine = isMine(v), late = isLate(v), who = waitingOn(v);
+    const slot = h("span", { class: "rl-cover" });
+    const name = mname(c.medicine_id) + " · " + fname(c.recipient_id);
+    const row = h("button", { type: "button", class: "rl-trow", "aria-label": name + " · " + human(c.state) + (mine ? " · " + t("Your turn") : ""), title: mine ? v.my_actions.map(actionLabel).join(", ") : null,
+      onclick: () => go(state.tab, c.case_id) },
+      h("span", { class: "rl-row rl-urg" }, c.urgency ? chip(c.urgency, c.urgency) : h("span", { class: "rl-muted" }, "—"), late ? badge("overdue", human(t("overdue"))) : null),
+      h("span", { class: "rl-cell-med" }, h("div", { class: "t1" }, mname(c.medicine_id)), h("div", { class: "rl-muted rl-sm" }, fname(c.recipient_id) + " · " + human(c.state))),
+      h("span", { class: "hide-sm" }, slot),
+      h("span", { class: "num hide-md hide-sm" }, c.need_qty ? nf(c.need_qty) : "—"),
+      h("span", { class: "rl-sla hide-sm" }, who ? [h("b", { class: late ? "late" : null }, who), h("span", { class: "rl-muted" }, slaText(v, now))] : h("b", { class: "rl-muted" }, "—")),
+      h("span", { class: "rl-mark-cell" }, mine ? h("span", { class: "rl-badge human" }, icon("user", 13), t("Your turn")) : icon("chevron", 16)));
+    loadCover(v, slot);
+    return row;
+  });
+  return h("div", { class: "rl-table", "aria-label": label }, head, ...rows);
+}
+function agentsPanel() {
+  const a = state.health && state.health.agents;
+  if (!a) return null;
+  return h("div", { class: "rl-panel rl-agents" }, h("span", { class: "rl-badge " + (a.enabled ? "ai" : "low") }, a.enabled ? icon("spark", 13) : null, a.enabled ? t("AI agents on") : t("AI agents off")),
+    h("span", { class: "rl-muted" }, a.enabled ? t("Agents explain and choose among verified options. They cannot approve.") : t("Running on deterministic rules alone.")));
+}
+function filterSeg(counts, onPick) {
+  const seg = h("div", { class: "rl-seg", role: "group", "aria-label": t("Filter cases") });
+  const draw = () => seg.replaceChildren(...[["all", "All"], ["mine", "Your turn"], ["overdue", "Overdue"]].map(([k, l]) =>
+    h("button", { type: "button", "aria-pressed": String(state.filter === k), onclick: () => { state.filter = k; draw(); onPick(); } }, `${t(l)} ${counts[k]}`)));
+  draw();
+  return seg;
+}
+const FILTERS = { all: () => true, mine: isMine, overdue: isLate };
+
+function renderTriagePage(app, { title, sub, items, empty, extra = [] }) {
+  const counts = { all: items.length, mine: items.filter(isMine).length, overdue: items.filter(isLate).length };
+  const body = h("div", { class: "rl-stack" });
+  const draw = () => {
+    const shown = items.filter(FILTERS[state.filter] || FILTERS.all);
+    body.replaceChildren(...(shown.length ? [triageTable(shown, title), agentsPanel()]
+      : [items.length ? h("div", { class: "rl-panel rl-muted" }, t("No cases match this filter.")) : emptyState("✓", empty, h("button", { class: "rl-btn", onclick: () => go("cases") }, t("All cases")))]));
+  };
+  draw();
+  app.replaceChildren(pageHead(title, sub, h("div", { class: "rl-row rl-wrap" }, ...extra, items.length ? filterSeg(counts, draw) : null)), body);
+}
+function renderInbox(app, items) {
+  const n = items.length;
+  renderTriagePage(app, { title: t("Inbox"), items, empty: t("Nothing needs your action right now."),
+    sub: n ? `${n} ${t(n === 1 ? "case needs your decision." : "cases need your decision.")} ${t("Sorted by urgency, then deadline.")}` : t("You are all caught up.") });
 }
 
 async function renderAllCases(app) {
   const items = await api("/cases");
   state.casesCache = items;
-  const toggle = h("div", { class: "lang", role: "group", "aria-label": "View" }, ...[["list", t("List")], ["board", t("Board")]].map(([k, label]) =>
-    h("button", { "aria-pressed": String(state.view === k), onclick: () => { state.view = k; localStorage.setItem("view", k); render(); } }, label)));
-  const head = pageHead(t("All cases"), plural(items.length, "case"), toggle);
-  if (!items.length) { app.replaceChildren(head, emptyState("∅", "No cases yet. Report a shortage to start one.", reportButton())); return; }
-  if (state.view === "list") { app.replaceChildren(head, ...items.map((v) => caseRow(v, false))); return; }
-  const inCols = new Set([...BOARD.flatMap(([, states]) => states), ...TERMINAL]);
-  const cols = [...BOARD.map(([label, states, tone]) => [t(label), (c) => states.includes(c.state), tone]),
-    [t("Planning"), (c) => !inCols.has(c.state), "ai"], [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
-  app.replaceChildren(head, h("div", { class: "board" }, cols.map(([label, pick, tone]) => {
-    const rows = items.filter((v) => pick(v.case));
-    return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "rl-badge neutral" }, String(rows.length))),
-      ...(rows.length ? rows.map((v) => h("button", { class: "tile " + (v.case.urgency || ""), onclick: () => go("cases", v.case.case_id) },
-        h("div", { class: "small", style: "font-weight:600" }, mname(v.case.medicine_id)), h("div", { class: "tiny muted" }, fname(v.case.recipient_id)),
-        h("div", { class: "row", style: "margin-top:6px;gap:6px" }, overdueChip(v), v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
-        h("div", { class: "tiny muted", style: "margin-top:4px" }, human(v.case.state)))) : [h("div", { class: "tiny muted empty-col" }, "—")]));
-  })));
+  const n = items.length;
+  if (!n) { app.replaceChildren(pageHead(t("All cases"), `0 ${t("cases")}.`), emptyState("∅", "No cases yet. Report a shortage to start one.", reportButton())); return; }
+  const toggle = h("div", { class: "rl-seg", role: "group", "aria-label": t("View") });
+  const sub = `${n} ${t(n === 1 ? "case" : "cases")}. ${t("Sorted by urgency, then deadline.")}`;
+  const board = () => {
+    const shown = items.filter(FILTERS[state.filter] || FILTERS.all);
+    const inCols = new Set([...BOARD.flatMap(([, states]) => states), ...TERMINAL]);
+    const cols = [...BOARD.map(([label, states, tone]) => [t(label), (c) => states.includes(c.state), tone]),
+      [t("Planning"), (c) => !inCols.has(c.state), "ai"], [t("Done"), (c) => TERMINAL.includes(c.state), "ok"]];
+    return h("div", { class: "board" }, cols.map(([label, pick, tone]) => {
+      const rows = shown.filter((v) => pick(v.case));
+      return h("section", { class: "col " + tone, "aria-label": label }, h("div", { class: "col-head" }, h("strong", {}, label), h("span", { class: "rl-badge neutral" }, String(rows.length))),
+        ...(rows.length ? rows.map((v) => h("button", { class: "tile " + (v.case.urgency || ""), onclick: () => go("cases", v.case.case_id) },
+          h("div", { class: "small", style: "font-weight:600" }, mname(v.case.medicine_id)), h("div", { class: "tiny muted" }, fname(v.case.recipient_id)),
+          h("div", { class: "row", style: "margin-top:6px;gap:6px" }, overdueChip(v), v.case.urgency ? chip(v.case.urgency, v.case.urgency) : null, h("span", { class: "tiny muted" }, `${v.case.need_qty} units`)),
+          h("div", { class: "tiny muted", style: "margin-top:4px" }, human(v.case.state)))) : [h("div", { class: "tiny muted empty-col" }, "—")]));
+    }));
+  };
+  const drawToggle = () => toggle.replaceChildren(...[["list", t("List")], ["board", t("Board")]].map(([k, label]) =>
+    h("button", { type: "button", "aria-pressed": String(state.view === k), onclick: () => { state.view = k; localStorage.setItem("view", k); drawToggle(); draw(); } }, label)));
+  drawToggle();
+  const body = h("div", { class: "rl-stack" });
+  const draw = () => {
+    const shown = items.filter(FILTERS[state.filter] || FILTERS.all);
+    body.replaceChildren(state.view === "board" ? board() : shown.length ? h("div", {}, triageTable(shown, t("All cases"))) : h("div", { class: "rl-panel rl-muted" }, t("No cases match this filter.")));
+  };
+  draw();
+  const counts = { all: n, mine: items.filter(isMine).length, overdue: items.filter(isLate).length };
+  app.replaceChildren(pageHead(t("All cases"), sub, h("div", { class: "rl-row rl-wrap" }, toggle, filterSeg(counts, draw))), body);
 }
 
 // ---------------------------------------------------------------- command palette (Ctrl/Cmd+K)

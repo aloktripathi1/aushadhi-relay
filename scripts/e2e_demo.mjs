@@ -40,7 +40,7 @@ try {
   await page.goto(base); await settle();
   await shot("01-login");
   await signInAs("phc-01-01");   // facility in-charge of the shortage facility
-  await expect(/Waiting for you/, "signed in as the PHC in-charge");
+  await expect(/Inbox/, "signed in as the PHC in-charge");
 
   // 1. Report a shortage
   await page.getByRole("button", { name: /Report a shortage/ }).first().click(); await settle();
