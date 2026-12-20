@@ -33,7 +33,7 @@ const click = async (name) => { await page.getByRole("button", { name }).first()
 const signInAs = async (persona) => {
   await page.getByRole("button", { name: /Sign out|Sign-out/i }).first().click().catch(() => {});
   await page.evaluate(() => sessionStorage.clear()); await page.goto(base); await settle();
-  await page.locator(".persona", { hasText: new RegExp(persona, "i") }).first().click(); await settle();
+  await page.locator(".rl-role", { hasText: new RegExp(persona, "i") }).first().click(); await settle();
 };
 
 try {

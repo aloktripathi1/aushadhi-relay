@@ -58,6 +58,15 @@ const I18N = {
     "Options the rules verified": "नियमों से जाँचे गए विकल्प", "Checks run by code": "कोड द्वारा की गई जाँच", "Trade-offs": "समझौते",
     "Stock cover": "स्टॉक कवर", "days of cover left": "दिन का स्टॉक शेष", "days of cover when the case opened": "दिन का स्टॉक था, जब मामला खुला", "Case board": "केस बोर्ड", "List": "सूची", "Board": "बोर्ड",
     "Needs a person": "व्यक्ति की ज़रूरत", "In progress": "प्रगति में", "Done": "पूर्ण", "Search or jump to": "खोजें या जाएँ",
+    "Sign in": "साइन इन करें", "Continue with Google": "Google से जारी रखें", "or choose a demo role": "या डेमो भूमिका चुनें", "district": "ज़िला",
+    "Use the Google account your district officer added. What you may do is set by your administrator.": "वही Google खाता उपयोग करें जो आपके ज़िला अधिकारी ने जोड़ा है। आप क्या कर सकते हैं, यह आपका प्रशासक तय करता है।",
+    "Demo only: all people, facilities and stock here are invented.": "केवल डेमो: यहाँ सभी लोग, सुविधाएँ और स्टॉक काल्पनिक हैं।",
+    "Watches stock across a district's public health facilities, works out why a shortage is happening and proposes a transfer plan. An officer with the right authority approves every transfer.": "ज़िले की सरकारी स्वास्थ्य सुविधाओं में स्टॉक पर नज़र रखता है, कमी का कारण खोजता है और स्थानांतरण योजना सुझाता है। हर स्थानांतरण को उचित अधिकार वाला अधिकारी स्वीकृत करता है।",
+    "AI proposes": "AI सुझाता है", "Code verifies": "कोड जाँचता है", "A person approves": "इंसान स्वीकृत करता है",
+    "Agents investigate the cause and choose among options the rules already verified.": "एजेंट कारण की जाँच करते हैं और नियमों से पहले जाँचे गए विकल्पों में से चुनते हैं।",
+    "Quantities, expiry, eligibility and approver rules come from deterministic code.": "मात्रा, एक्सपायरी, पात्रता और स्वीकृति के नियम निश्चित कोड से तय होते हैं।",
+    "Nothing moves until a named person approves. Agents cannot approve, dispatch or close.": "जब तक कोई नामित व्यक्ति स्वीकृत नहीं करता, कुछ नहीं चलता। एजेंट स्वीकृत, रवाना या बंद नहीं कर सकते।",
+    "Sign-in is not configured.": "साइन-इन कॉन्फ़िगर नहीं है।",
     "Choose a demo role": "डेमो भूमिका चुनें", "Check and open case": "जाँचें और मामला खोलें", "Facility": "सुविधा", "Medicine": "दवा",
     "Replay agent run": "एजेंट रन दोबारा देखें", "Confirm": "पुष्टि करें", "Cancel": "रद्द करें", "Back": "वापस",
     "AI briefing": "AI सारांश", "Standard summary": "मानक सारांश", "Report a shortage ": "कमी दर्ज करें",
@@ -340,36 +349,35 @@ const googleG = () => s("svg", { viewBox: "0 0 18 18", width: 20, height: 20, "a
 async function renderLogin(app) {
   const cfg = state.authConfig = await api("/auth/config").catch(() => ({ demo: true, google: false, password: false }));
   const personas = cfg.demo ? await api("/auth/personas").catch(() => null) : null;
-  const a = state.health && state.health.agents;
   const problem = state.authError ? (AUTH_ERRORS[state.authError] || AUTH_ERRORS.default) : null;
   state.authError = null;
-  const step = (n, title, body) => h("li", {}, h("span", { class: "n" }, n), h("div", {}, h("b", {}, title), body));
-  app.replaceChildren(h("div", { class: "auth" },
-    h("section", { class: "auth-brand", "aria-label": "About" },
-      h("div", { class: "tag" }, h("span", { class: "logo", "aria-hidden": "true" }, icon("shield")), "Aushadhi Relay"),
+  const step = (n, title, body) => h("li", {}, h("span", { class: "n" }, n), h("div", {}, h("b", {}, t(title)), t(body)));
+  app.replaceChildren(h("div", { class: "rl-auth" },
+    h("section", { class: "rl-auth-brand", "aria-label": "About" },
+      h("div", { class: "rl-row" }, h("span", { class: "rl-mark", "aria-hidden": "true" }, icon("plus", 20)), h("b", {}, "Aushadhi Relay")),
       h("h1", {}, state.lang === "hi" ? "दवा की कमी जल्दी पकड़ें, फ़ैसला इंसान का।" : "Medicine shortages, caught early and decided by people."),
-      h("p", {}, "Watches stock across a district's public health facilities, works out why a shortage is happening and proposes a transfer plan. An officer with the right authority approves every transfer."),
-      h("ul", { class: "trust" },
-        step("1", "AI proposes", " Agents investigate the cause and choose among options the rules already verified."),
-        step("2", "Code verifies", " Quantities, expiry, eligibility and approver rules come from deterministic code."),
-        step("3", "A person approves", " Nothing moves until a named person approves. Agents cannot approve, dispatch or close."))),
-    h("section", { class: "auth-panel", "aria-label": "Sign in" },
-      h("div", { class: "card-head", style: "margin:0" }, h("h2", {}, t(personas && !cfg.google ? "Choose a demo role" : "Sign in")),
-        a ? h("span", { class: "badge " + (a.enabled ? "ai" : "") }, a.enabled ? "AI agents on · " + a.mode : "AI agents off") : null),
-      problem ? h("div", { class: "error", role: "alert" }, problem) : null,
-      cfg.google ? h("a", { class: "btn-google", href: "/auth/google/start" }, googleG(), "Continue with Google") : null,
-      cfg.google ? h("p", { class: "auth-note" }, "Use the Google account your district officer added. Google confirms who you are; what you may do is set by your administrator.") : null,
-      cfg.google && (personas || cfg.password) ? h("div", { class: "divider" }, "or") : null,
-      personas ? h("div", { class: "personas" }, personas.map((p) => h("button", { class: "persona", onclick: () => signIn(p.id) },
-        h("span", { class: "avatar", "aria-hidden": "true" }, initials(p.name)),
-        h("span", {}, h("strong", {}, shortName(p.name)), h("div", { class: "small muted" }, human(p.role) + (p.facility_id ? " · " + p.facility_id : " · district")))))) : null,
-      personas ? h("p", { class: "auth-note" }, "Demo only: all people, facilities and stock here are invented.") : null,
+      h("p", {}, t("Watches stock across a district's public health facilities, works out why a shortage is happening and proposes a transfer plan. An officer with the right authority approves every transfer.")),
+      h("ul", { class: "rl-trust" },
+        step("1", "AI proposes", "Agents investigate the cause and choose among options the rules already verified."),
+        step("2", "Code verifies", "Quantities, expiry, eligibility and approver rules come from deterministic code."),
+        step("3", "A person approves", "Nothing moves until a named person approves. Agents cannot approve, dispatch or close."))),
+    h("section", { class: "rl-auth-panel", "aria-label": "Sign in" },
+      h("div", {}, h("h2", { class: "rl-serif rl-auth-title" }, t(personas && !cfg.google ? "Choose a demo role" : "Sign in")),
+        cfg.google ? h("p", { class: "rl-muted" }, t("Use the Google account your district officer added. What you may do is set by your administrator.")) : null),
+      problem ? h("div", { class: "rl-alert", role: "alert" }, problem) : null,
+      cfg.google ? h("a", { class: "rl-btn primary lg", href: "/auth/google/start" }, googleG(), t("Continue with Google")) : null,
+      cfg.google && (personas || cfg.password) ? h("div", { class: "rl-label rl-center" }, t("or choose a demo role")) : null,
+      personas ? h("div", { class: "rl-grid" }, personas.map((p) => h("button", { type: "button", class: "rl-role", onclick: () => signIn(p.id) },
+        h("span", { class: "rl-avatar", "aria-hidden": "true" }, initials(p.name)),
+        h("span", {}, h("b", {}, shortName(p.name)), h("div", { class: "rl-muted rl-sm" }, human(p.role) + (p.facility_id ? " · " + p.facility_id : " · " + t("district")))),
+        icon("chevron", 16)))) : null,
+      personas ? h("p", { class: "rl-muted rl-sm" }, t("Demo only: all people, facilities and stock here are invented.")) : null,
       cfg.password && !personas ? passwordForm() : null,
-      !cfg.google && !personas && !cfg.password ? h("p", { class: "muted" }, "Sign-in is not configured.") : null)));
+      !cfg.google && !personas && !cfg.password ? h("p", { class: "rl-muted" }, t("Sign-in is not configured.")) : null)));
 }
 function passwordForm() {
   const id = h("input", { placeholder: "user id", required: true, "aria-label": "User id" }), pw = h("input", { type: "password", placeholder: "password", "aria-label": "Password" });
-  return h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); signIn(id.value, pw.value); } }, id, pw, h("button", { class: "btn primary" }, "Sign in"));
+  return h("form", { class: "row", onsubmit: (e) => { e.preventDefault(); signIn(id.value, pw.value); } }, id, pw, h("button", { class: "rl-btn primary" }, t("Sign in")));
 }
 async function signIn(userId, password) {
   try {
