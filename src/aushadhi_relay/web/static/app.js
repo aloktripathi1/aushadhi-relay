@@ -289,7 +289,7 @@ function districtMap({ W = 640, H = 360, routes = [], live = {}, focus = [], rec
   for (const f of Object.values(state.facilities)) if (f.latitude != null) { const q = proj(f); if (!fit || (q.x > 4 && q.x < W - 4 && q.y > 4 && q.y < H - 4)) pos[f.id] = q; }
   const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, class: "map", role: "img", "aria-label": "Map of the district's facilities" });
   svg.append(s("defs", {},
-    ...[["chosen", "var(--ok)"], ["alt", "var(--muted)"]].map(([k, c]) => s("marker", { id: "arrow-" + k, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M0 0L10 5L0 10z", fill: c })))));
+    ...[["chosen", "var(--ok)"], ["alt", "var(--ink-muted)"]].map(([k, c]) => s("marker", { id: "arrow-" + k, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, s("path", { d: "M0 0L10 5L0 10z", fill: c })))));
   for (const f of Object.values(state.facilities)) if (f.parent_id && pos[f.id] && pos[f.parent_id]) svg.append(s("line", { class: "tree", x1: pos[f.id].x, y1: pos[f.id].y, x2: pos[f.parent_id].x, y2: pos[f.parent_id].y }));
   for (const r of routes) {
     if (!pos[r.from] || !pos[r.to]) continue;
@@ -539,7 +539,7 @@ async function renderAccess(app) {
     h("td", {}, h("span", { class: "role-pill" }, human(g.role))),
     h("td", {}, g.facility_id ? fname(g.facility_id) : "District"),
     h("td", { class: "small muted" }, g.last_login_at ? ago(g.last_login_at) : "never"),
-    h("td", {}, h("span", { class: "chip " + (g.active ? "state-resolved" : "") }, g.active ? "Active" : "Switched off")),
+    h("td", {}, badge(g.active ? "ok" : "neutral", g.active ? "Active" : "Switched off")),
     h("td", {}, h("button", { class: "rl-btn ghost", onclick: () => save({ email: g.email, name: g.name, role: g.role, facility_id: g.facility_id, active: !g.active }, g.active ? "Access switched off" : "Access restored") }, g.active ? "Switch off" : "Restore"))));
   app.replaceChildren(
     h("h1", {}, "Access"),
