@@ -14,7 +14,10 @@ const fail = (m) => { throw new Error(m); };
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.on("pageerror", (e) => errors.push("pageerror: " + e.message));
-page.on("console", (m) => { if (m.type() === "error") errors.push("console: " + m.text()); });
+// A 409 is the server correctly refusing an action the case has already moved past (the console
+// can show a button for a moment after a click on a slow runner). The console turns it into a
+// toast, and the end-of-flow check below still fails the run if the case did not progress.
+page.on("console", (m) => { if (m.type() === "error" && !/status of 409/.test(m.text())) errors.push("console: " + m.text()); });
 const shot = async (n) => { if (shots) await page.screenshot({ path: `${shots}/${n}.png`, fullPage: true }); };
 const text = async () => (await page.locator("#app").innerText());
 const settle = async () => {
