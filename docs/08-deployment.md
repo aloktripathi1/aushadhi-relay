@@ -127,6 +127,25 @@ sudo aushadhi-restore db/daily/relay-<timestamp>.dump --replace-live-data   # re
 
 If the instance is lost, the data volume survives (it is not deleted with the instance) and has daily snapshots. If the whole volume is lost, restore the latest dump onto a new stack.
 
+### A public demo that calls the live model (D-066)
+
+By default the public demo replays recorded runs, so it can only show the agents on the recorded scenarios. To let anyone who reports a *new* shortage see the agents work on it live (the owner accepts the model cost), switch on the explicit opt-in. Spend stays capped: `LLM_BUDGET_USD` inside the app, and the OpenRouter key's own limit outside it. At the cap the agents fall back to the rules' standard text and the site keeps working.
+
+```bash
+deploy/scripts/put-secrets.sh --openrouter-key        # hidden prompt; the key never goes in chat or a file
+P=/aushadhi/prod/app
+aws ssm put-parameter --overwrite --type SecureString --name $P/LLM_MODE --value live
+aws ssm put-parameter --overwrite --type SecureString --name $P/ALLOW_PUBLIC_LIVE_LLM --value true
+aws ssm put-parameter --overwrite --type SecureString --name $P/LLM_BUDGET_USD --value 2.0
+# behind the vercel.app address every visitor arrives from the same few addresses, so raise the shared limits:
+aws ssm put-parameter --overwrite --type SecureString --name $P/RATE_LIMIT_LOGIN_PER_MINUTE --value 120
+aws ssm put-parameter --overwrite --type SecureString --name $P/RATE_LIMIT_WRITE_PER_MINUTE --value 120
+aws ssm put-parameter --overwrite --type SecureString --name $P/RATE_LIMIT_PER_MINUTE --value 1200
+deploy/scripts/deploy-remote.sh --instance <id> --reconcile
+```
+
+Check `GET /health` shows `"mode":"live"` and the console's AI-calls tile counts live calls. To stop spending at once, set `LLM_MODE` back to `replay` (or `ALLOW_PUBLIC_LIVE_LLM` to `false`, which makes the app refuse to start in live mode) and reconcile. Seeded demo cases are created by rules only, so they show "Rules proposed"; the model runs when a visitor reports a shortage.
+
 ### Switching to a private pilot
 
 The public demo is deliberately harmless. For a pilot with named people:
@@ -140,7 +159,7 @@ aws ssm put-parameter --overwrite --type SecureString --name /aushadhi/prod/app/
 deploy/scripts/deploy-remote.sh --instance <id> --reconcile
 ```
 
-The app **refuses to start** in production if the combination is unsafe (for example demo mode with a live model, or a pilot without a password).
+The app **refuses to start** in production if the combination is unsafe (for example demo mode with a live model but without the explicit opt-in above, or a pilot without a password).
 
 Do **not** simply narrow `web_ingress_cidrs` to your office range: Let's Encrypt must reach ports 80 and 443 from the internet to issue and renew the certificate, so a narrow range works for about two months and then HTTPS breaks. A pilot is protected by the password, the lockout and the rate limits instead; if you need network-level restriction, put the site behind a DNS-01 certificate setup or an ALB first (see the scale-up path).
 

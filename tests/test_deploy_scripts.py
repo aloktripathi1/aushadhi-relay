@@ -149,6 +149,19 @@ def test_unknown_and_misplaced_parameters_are_ignored_by_name_only(box: dict[str
     assert "SECRET_KEY" not in (Path(box["SECRETS_DIR"]) / "db.env").read_text()
 
 
+def test_the_public_live_switch_and_rate_limits_reach_the_app_only(box: dict[str, str]) -> None:
+    """D-066: these are allowed app parameters; in other groups they are ignored."""
+    names = ["ALLOW_PUBLIC_LIVE_LLM", "RATE_LIMIT_PER_MINUTE", "RATE_LIMIT_WRITE_PER_MINUTE"]
+    names.append("RATE_LIMIT_LOGIN_PER_MINUTE")
+    wanted = [param(f"app/{n}", "60") for n in names]
+    set_params(box, [*GOOD, *wanted, param("db/RATE_LIMIT_PER_MINUTE", "1")])
+    r = render(box)
+    assert r.returncode == 0, r.stderr
+    app = (Path(box["SECRETS_DIR"]) / "app.env").read_text()
+    assert all(f"{n}=60\n" in app for n in names)
+    assert "RATE_LIMIT" not in (Path(box["SECRETS_DIR"]) / "db.env").read_text()
+
+
 @pytest.mark.parametrize(
     "missing", ["app/SECRET_KEY", "db/POSTGRES_PASSWORD", "edge/SITE_ADDRESS", "edge/ACME_EMAIL"]
 )

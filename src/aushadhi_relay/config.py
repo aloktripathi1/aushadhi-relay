@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     demo_mode: bool = True
     # replay = cassettes only (free); record = replay, else call live and save; live = always call
     llm_mode: str = Field(default="replay", pattern="^(replay|record|live)$")
+    # D-066: a public (demo-mode) deployment may call a live model only when this is set on purpose.
+    allow_public_live_llm: bool = False
     cassette_dir: str = "cassettes"
     # Agents are opt-in: off, the system runs on the deterministic rules alone (D-006).
     agents_enabled: bool = False
@@ -113,7 +115,13 @@ class Settings(BaseSettings):
         if self.agent_engine == "langgraph" and find_spec("langgraph") is None:
             problems.append("AGENT_ENGINE=langgraph needs the optional extra `langgraph` installed")
         if self.demo_mode and self.llm_mode != "replay":
-            problems.append("a public demo must use LLM_MODE=replay (it must not be able to spend)")
+            if not self.allow_public_live_llm:
+                problems.append(
+                    "a public demo must use LLM_MODE=replay (it must not be able to spend), "
+                    "unless ALLOW_PUBLIC_LIVE_LLM=true is set on purpose (D-066)"
+                )
+            elif not self.openrouter_api_key:
+                problems.append("ALLOW_PUBLIC_LIVE_LLM needs OPENROUTER_API_KEY to be set")
         if self.password_login_enabled and not self.demo_mode:
             pw = self.demo_password.get_secret_value() if self.demo_password else ""
             if len(pw) < 12:

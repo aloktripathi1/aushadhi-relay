@@ -21,6 +21,7 @@ locals {
     AGENTS_ENABLED = "true"
     AGENT_ENGINE   = "native"
     LLM_BUDGET_USD = "2.0"
+    ALLOW_PUBLIC_LIVE_LLM = "false" # D-066: "true" lets the public demo call the live model (capped)
     SIMULATED_NOW  = "2026-12-01T08:00:00+00:00" # the synthetic data's fixed "now"
   }
 }

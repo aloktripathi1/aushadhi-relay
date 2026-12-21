@@ -89,6 +89,18 @@ def test_pilot_mode_allows_live_llm_with_a_real_password() -> None:
     assert s.production_problems() == []
 
 
+def test_a_public_demo_may_use_the_live_model_only_on_purpose_and_with_a_key() -> None:
+    """D-066: demo mode plus a spending model needs the explicit opt-in and an OpenRouter key."""
+    for mode in ("live", "record"):
+        assert any("ALLOW_PUBLIC_LIVE_LLM" in p for p in prod(llm_mode=mode).production_problems())
+    no_key = prod(llm_mode="live", allow_public_live_llm=True).production_problems()
+    assert any("OPENROUTER_API_KEY" in p for p in no_key), no_key
+    ok = prod(llm_mode="live", allow_public_live_llm=True, openrouter_api_key="sk-or-x")
+    assert ok.production_problems() == []
+    assert ok.demo_mode is True  # still the one-click personas; nothing else is relaxed
+    assert prod().allow_public_live_llm is False  # off unless set on purpose
+
+
 def test_app_refuses_to_start_on_unsafe_production_settings(engine: Engine) -> None:
     with pytest.raises(RuntimeError, match=r"unsafe production settings.*SECRET_KEY"):
         create_app(engine, prod(secret_key=None))
