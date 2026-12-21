@@ -15,14 +15,15 @@ resource "aws_ssm_parameter" "acme_email" {
 }
 
 locals {
+  # ALLOW_PUBLIC_LIVE_LLM=true lets the public demo call the live model, capped (D-066)
   app_defaults = {
-    DEMO_MODE      = "true"   # one-click synthetic personas; set false for a private pilot
-    LLM_MODE       = "replay" # replay = recorded runs, no spend. live/record need an OpenRouter key
-    AGENTS_ENABLED = "true"
-    AGENT_ENGINE   = "native"
-    LLM_BUDGET_USD = "2.0"
-    ALLOW_PUBLIC_LIVE_LLM = "false" # D-066: "true" lets the public demo call the live model (capped)
-    SIMULATED_NOW  = "2026-12-01T08:00:00+00:00" # the synthetic data's fixed "now"
+    DEMO_MODE             = "true"   # one-click synthetic personas; set false for a private pilot
+    LLM_MODE              = "replay" # replay = recorded runs, no spend. live/record need an OpenRouter key
+    AGENTS_ENABLED        = "true"
+    AGENT_ENGINE          = "native"
+    LLM_BUDGET_USD        = "2.0"
+    ALLOW_PUBLIC_LIVE_LLM = "false"
+    SIMULATED_NOW         = "2026-12-01T08:00:00+00:00" # the synthetic data's fixed "now"
   }
 }
 
