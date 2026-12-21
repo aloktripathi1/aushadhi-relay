@@ -92,6 +92,16 @@ The first deploy loads the synthetic scenario into the empty database (`seed_sce
 
 **A busier demo district (D-062).** `make seed-demo` loads week 31 of the simulated district-year and opens ten cases from its worst shortages, taken to different stages through the real gates (waiting for an approver, approved, in transit, resolved, waiting for the facility to confirm). It prints the `SIMULATED_NOW` to run the API with. The command is not wired into the deploy: moving the public demo onto it means replacing the database content and changing the `SIMULATED_NOW` parameter in `deploy/terraform/ssm.tf`, so do it between judging windows, not during one. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
 
+### A vercel.app address (D-064)
+
+The repo root holds a `vercel.json` that forwards every request to the AWS server, so the demo can also be reached at a `*.vercel.app` name. Nothing runs on Vercel and nothing is stored there.
+
+1. On vercel.com choose **Add New, Project** and import this repository. Leave the framework as **Other** and keep the defaults (no build command; the output folder `public` is already set in `vercel.json`).
+2. Pick the project name you want: the address is `https://<project-name>.vercel.app`.
+3. Open `https://<project-name>.vercel.app/` and check that the console loads and a demo role signs in.
+
+If the AWS address changes, edit the `destination` in `vercel.json` and push. If you turn on Google sign-in for the Vercel address, add `https://<project-name>.vercel.app/auth/google/callback` to the Google client and set `PUBLIC_BASE_URL` to the same host. The Vercel address works only while the AWS server is running.
+
 ## Everyday operations
 
 ### Rolling back

@@ -331,6 +331,7 @@ Limits you should know about:
 - The scenario and attack authors are the same person who built the system and prompts. The hidden suite reduces that bias for the rules but does not remove it, since its oracle implements the same written spec.
 - Public jailbreak corpora are generic. The domain-specific attacks target this system's tools but are hand-written.
 - Language models are non-deterministic, so live runs vary. Safety rests on code that cannot be talked out of its checks, not on the model behaving.
+- A `vercel.json` forwards a `*.vercel.app` address to the AWS server ([how](docs/08-deployment.md#a-vercelapp-address-d-064)). It is only a forwarder: the data, sign-in and agents stay on AWS.
 - The demo server is stopped when nobody is expected, to keep costs low. If the link does not answer, give it about two minutes.
 
 ---

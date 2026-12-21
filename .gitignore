@@ -41,3 +41,6 @@ terraform.tfvars
 backend.hcl
 .terraform.lock.hcl
 crash.log
+
+# Vercel
+.vercel
