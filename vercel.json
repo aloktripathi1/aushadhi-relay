@@ -4,8 +4,12 @@
   "buildCommand": null,
   "installCommand": null,
   "outputDirectory": "public",
+  "redirects": [
+    { "source": "/", "destination": "/ui/", "permanent": false },
+    { "source": "/ui", "destination": "/ui/", "permanent": false }
+  ],
   "rewrites": [
-    { "source": "/", "destination": "https://43-205-22-59.sslip.io/" },
+    { "source": "/ui/", "destination": "https://43-205-22-59.sslip.io/ui/" },
     { "source": "/:path*", "destination": "https://43-205-22-59.sslip.io/:path*" }
   ]
 }

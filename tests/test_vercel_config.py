@@ -10,9 +10,14 @@ def test_vercel_json_is_a_pure_forwarder() -> None:
     cfg = json.loads((ROOT / "vercel.json").read_text())
     assert cfg["buildCommand"] is None and cfg["installCommand"] is None
     assert "functions" not in cfg and "env" not in cfg
-    root, rest = cfg["rewrites"]
-    assert root["source"] == "/" and rest["source"] == "/:path*"
-    assert root["destination"].startswith("https://") and root["destination"].endswith("/")
-    assert rest["destination"] == root["destination"] + ":path*"
-    assert "trailingSlash" not in cfg  # forcing no slash loops with the server's /ui -> /ui/
+    index, rest = cfg["rewrites"]
+    origin = rest["destination"].removesuffix("/:path*")
+    assert origin.startswith("https://") and rest["source"] == "/:path*"
+    assert index == {"source": "/ui/", "destination": origin + "/ui/"}
+    # Send the bare site and /ui to /ui/ here: the server's own redirect would name its own host.
+    assert {(r["source"], r["destination"]) for r in cfg["redirects"]} == {
+        ("/", "/ui/"),
+        ("/ui", "/ui/"),
+    }
+    assert "trailingSlash" not in cfg
     assert (ROOT / cfg["outputDirectory"]).is_dir()
