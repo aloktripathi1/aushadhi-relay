@@ -23,6 +23,13 @@ def is_production() -> bool:
     return get_settings().environment == "production"
 
 
+def reset_allowed(args: argparse.Namespace) -> bool:
+    """A reset is fine outside production; in production only on purpose, in demo mode (D-065)."""
+    if not is_production():
+        return True
+    return bool(args.demo_reset) and get_settings().demo_mode
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aushadhi_relay.synth", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -41,6 +48,11 @@ def main(argv: list[str] | None = None) -> int:
                 "--if-empty",
                 action="store_true",
                 help="do nothing if the database already has facilities (safe to repeat)",
+            )
+            p.add_argument(
+                "--demo-reset",
+                action="store_true",
+                help="allow --reset in production, but only when DEMO_MODE is true (D-065)",
             )
             p.add_argument("--database-url", default=None)
             p.add_argument(
@@ -65,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     config = WorldConfig(seed=args.seed)
-    if args.cmd == "seed" and args.reset and (args.if_empty or is_production()):
+    if args.cmd == "seed" and args.reset and (args.if_empty or not reset_allowed(args)):
         print("refusing: --reset deletes data and is not allowed here", file=sys.stderr)
         return 2
     if args.cmd == "truth":

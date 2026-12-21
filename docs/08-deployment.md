@@ -90,7 +90,13 @@ Also turn on: Settings, Code security (Dependabot alerts, secret scanning with p
 
 The first deploy loads the synthetic scenario into the empty database (`seed_scenario`). Later deploys never touch data.
 
-**A busier demo district (D-062).** `make seed-demo` loads week 31 of the simulated district-year and opens ten cases from its worst shortages, taken to different stages through the real gates (waiting for an approver, approved, in transit, resolved, waiting for the facility to confirm). It prints the `SIMULATED_NOW` to run the API with. The command is not wired into the deploy: moving the public demo onto it means replacing the database content and changing the `SIMULATED_NOW` parameter in `deploy/terraform/ssm.tf`, so do it between judging windows, not during one. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
+**A busier demo district (D-062).** `make seed-demo` loads week 31 of the simulated district-year and opens ten cases from its worst shortages, taken to different stages through the real gates (waiting for an approver, approved, in transit, resolved, waiting for the facility to confirm). It prints the `SIMULATED_NOW` to run the API with. The deploy never does this by itself, because it replaces the database content. To move the live demo onto it (D-065), first deploy a build that contains the scripts below, then run this on your machine with your own AWS login:
+
+```bash
+deploy/scripts/reseed-demo-remote.sh --instance i-0123456789abcdef0   # asks you to type yes first
+```
+
+It (1) backs the database up and reseeds on the host, (2) writes the printed value to the `/aushadhi/prod/app/SIMULATED_NOW` parameter, and (3) re-applies the release so the app restarts with that clock; the site shows the new cases about a minute later. Sign-in grants and the AI call ledger are kept. It works only while `DEMO_MODE` is true: with it false (a private pilot) the seeder refuses, as before. If anything goes wrong, the backup it took first is restored with `restore.sh`. Do it between judging windows, not during one. Prefer the command line? `deploy/scripts/deploy-remote.sh --instance i-... --sha <commit> --image ghcr.io/aloktripathi1/aushadhi-relay@sha256:<digest>` does the same without GitHub (you then skip the human-approval gate yourself, so keep that for emergencies).
 
 ### A vercel.app address (D-064)
 
